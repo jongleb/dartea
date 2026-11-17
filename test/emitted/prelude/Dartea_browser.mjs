@@ -147,10 +147,11 @@ const $$Port$wiring = () =>
 const $$Time$every = (interval, tagger) => ({
   TAG: "Listen",
   _0: "Time.every:" + interval,
-  _1: (dispatch) => {
-    const id = setInterval(() => dispatch(tagger(Date.now())), interval);
+  _1: (emit) => {
+    const id = setInterval(() => emit(Date.now()), interval);
     return () => clearInterval(id);
   },
+  _2: (dispatch, now) => dispatch(tagger(now)),
 });
 
 const $$Dom$focus = (id) => async () => {
@@ -272,13 +273,13 @@ const $$Http$cancel = (tracker) => ({
 const $$Http$track = (tracker, toMsg) => ({
   TAG: "Listen",
   _0: "Http.track:" + tracker,
-  _1: (dispatch) => {
-    const send = (progress) => dispatch(toMsg(progress));
+  _1: (emit) => {
     const found = $$Http$watchers.get(tracker) ?? new Set();
-    found.add(send);
+    found.add(emit);
     $$Http$watchers.set(tracker, found);
-    return () => found.delete(send);
+    return () => found.delete(emit);
   },
+  _2: (dispatch, progress) => dispatch(toMsg(progress)),
 });
 
 const $$Http$toTask = (request) => async (signal) => {
@@ -413,31 +414,32 @@ const $$eventTarget = (name) => (name === "window" ? window : document);
 const $$Browser$on = (node, event, decoder) => ({
   TAG: "Listen",
   _0: "Browser.on:" + node + ":" + event,
-  _1: (dispatch) => {
+  _1: (emit) => {
     const target = $$eventTarget(node);
-    const listener = (happened) => {
-      const decoded = decoder._0(happened);
-      if (decoded.TAG === "Ok") dispatch(decoded._0);
-    };
-    target.addEventListener(event, listener);
-    return () => target.removeEventListener(event, listener);
+    target.addEventListener(event, emit);
+    return () => target.removeEventListener(event, emit);
+  },
+  _2: (dispatch, happened) => {
+    const decoded = decoder._0(happened);
+    if (decoded.TAG === "Ok") dispatch(decoded._0);
   },
 });
 
 const $$frames = (key, step) => ({
   TAG: "Listen",
   _0: key,
-  _1: (dispatch) => {
+  _1: (emit) => {
     let handle = 0;
     let previous = performance.now();
     const tick = (now) => {
       handle = requestAnimationFrame(tick);
-      dispatch(step(now, previous));
+      emit({ now, previous });
       previous = now;
     };
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
   },
+  _2: (dispatch, frame) => dispatch(step(frame.now, frame.previous)),
 });
 
 const $$Browser$onAnimationFrame = (toMsg) =>

@@ -128,6 +128,10 @@ let test_a_subscription_outlives_updates _ =
     "timers 1 | ticks 2 | still 1 | after stop 0 | silent 2"
     (printed_by ~program:Sample.ticking_program ~stub:Sample.ticking_stub)
 
+let test_a_subscription_uses_its_latest_tagger _ =
+  assert_equal ~printer:Fun.id "1 3 13 33 | timers 1 | keys 1"
+    (printed_by ~program:Sample.latest_program ~stub:Sample.latest_stub)
+
 let test_ports_carry_both_ways _ =
   assert_equal ~printer:Fun.id
     {|sendfromJsmore | outgoing ["out:fromJs"]|}
@@ -433,6 +437,8 @@ let suite =
     "a_point_change_writes_once" >:: test_a_point_change_writes_once;
     "tasks_run_in_order" >:: test_tasks_run_in_order;
     "ports_carry_both_ways" >:: test_ports_carry_both_ways;
+    "a_subscription_uses_its_latest_tagger"
+    >:: test_a_subscription_uses_its_latest_tagger;
     "a_subscription_outlives_updates" >:: test_a_subscription_outlives_updates;
     "a_mapped_command_keeps_its_tagger"
     >:: test_a_mapped_command_keeps_its_tagger;

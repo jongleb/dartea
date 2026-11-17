@@ -1366,3 +1366,75 @@ const kept =
   rows.flatMap((row) => row.childNodes).every((span, at) => span === spans[at]);
 console.log(steps.join(" | ") + " (replaced " + replaced + ", kept " + kept + ")");
 |}
+
+let latest_program = {|module Main exposing (main)
+
+import Browser
+import Browser.Events
+import Html exposing (button, div, text)
+import Html.Events exposing (onClick)
+import Json.Decode as Decode
+import Time
+
+
+type alias Model =
+    { step : Int, total : Int }
+
+
+type Msg
+    = Stepped
+    | Added Int
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Stepped ->
+            ( { model | step = model.step * 10 }, Cmd.none )
+
+        Added amount ->
+            ( { model | total = model.total + amount }, Cmd.none )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    Sub.batch
+        [ Time.every 1000 (\_ -> Added model.step)
+        , Sub.map Added
+            (Browser.Events.onKeyDown
+                (Decode.map (\code -> model.step * code) (Decode.field "keyCode" Decode.int))
+            )
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.document
+        { init = \_ -> ( { step = 1, total = 0 }, Cmd.none )
+        , view =
+            \model ->
+                { title = "latest"
+                , body = [ div [] [ button [ onClick Stepped ] [ text "step" ], text (String.fromInt model.total) ] ]
+                }
+        , update = update
+        , subscriptions = subscriptions
+        }
+|}
+
+let latest_stub = dom ^ {|const pressed = new Map();
+document.addEventListener = (type, listener) => pressed.set(type, listener);
+document.removeEventListener = (type) => pressed.delete(type);
+const host = await launched(null);
+const totals = [];
+const total = () => totals.push(shown(host.childNodes[0].childNodes[1]));
+ticked();
+total();
+pressed.get("keydown")({ keyCode: 2 });
+total();
+fired(tagged(host, "button")[0], "click");
+ticked();
+total();
+pressed.get("keydown")({ keyCode: 2 });
+total();
+console.log(totals.join(" ") + " | timers " + timers.size + " | keys " + pressed.size);
+|}

@@ -3,14 +3,14 @@ module Platform.Sub exposing (Sub, batch, map, none)
 import List
 
 
-type alias Watch msg =
-    (msg -> ()) -> () -> ()
+type Raw
+    = Raw
 
 
 type Sub msg
     = None
     | Batch (List (Sub msg))
-    | Listen String (Watch msg)
+    | Listen String ((Raw -> ()) -> () -> ()) ((msg -> ()) -> Raw -> ())
 
 
 none : Sub msg
@@ -32,6 +32,5 @@ map tagger subscription =
         Batch subscriptions ->
             Batch (List.map (map tagger) subscriptions)
 
-        Listen key watch ->
-            Listen key
-                (\dispatch -> watch (\value -> dispatch (tagger value)))
+        Listen key start deliver ->
+            Listen key start (\dispatch raw -> deliver (\value -> dispatch (tagger value)) raw)
