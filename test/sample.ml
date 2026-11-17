@@ -1254,3 +1254,115 @@ console.log(
     tagged(host, "span").map(shown).join(" "),
 );
 |}
+
+let forms_program = {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, span, text)
+import Html.Attributes exposing (class)
+import Html.Events exposing (onClick)
+
+
+type Status
+    = Running
+    | Queued
+    | Done
+    | NeedsYou
+    | Failed
+
+
+type alias Node =
+    { id : Int, status : Status }
+
+
+type Msg
+    = Advanced
+
+
+next : Status -> Status
+next status =
+    case status of
+        Running ->
+            Queued
+
+        Queued ->
+            Done
+
+        Done ->
+            NeedsYou
+
+        NeedsYou ->
+            Failed
+
+        Failed ->
+            Running
+
+
+update : Msg -> List Node -> List Node
+update msg nodes =
+    case msg of
+        Advanced ->
+            List.map (\node -> { node | status = next node.status }) nodes
+
+
+viewNode : Node -> Html Msg
+viewNode node =
+    case node.status of
+        Failed ->
+            div [] [ span [] [ text "down" ], span [] [ text (String.fromInt node.id) ] ]
+
+        _ ->
+            let
+                ( name, word ) =
+                    case node.status of
+                        Running ->
+                            ( "running", "работает" )
+
+                        Queued ->
+                            ( "queued", "в очереди" )
+
+                        Done ->
+                            ( "done", "готово" )
+
+                        _ ->
+                            ( "needs-you", "ждёт тебя" )
+            in
+            div [ class ("node " ++ name) ]
+                [ span [] [ text ("agent-" ++ String.fromInt node.id) ]
+                , span [] [ text word ]
+                ]
+
+
+view : List Node -> Html Msg
+view nodes =
+    div []
+        [ button [ onClick Advanced ] [ text "next" ]
+        , div [] (List.map viewNode nodes)
+        ]
+
+
+main : Program () (List Node) Msg
+main =
+    Browser.sandbox
+        { init = [ { id = 1, status = Running }, { id = 2, status = NeedsYou } ]
+        , update = update
+        , view = view
+        }
+|}
+
+let forms_stub = dom ^ {|const host = await mounted();
+const list = tagged(host, "div")[1];
+const rows = [...list.childNodes];
+const spans = rows.flatMap((row) => row.childNodes);
+const seen = () => rows.map((row) => (row.className ?? "-") + ":" + shown(row)).join(",");
+const steps = [seen()];
+replaced = 0;
+for (let step = 0; step < 5; step += 1) {
+  fired(tagged(host, "button")[0], "click");
+  steps.push(seen());
+}
+const kept =
+  list.childNodes.every((row, at) => row === rows[at]) &&
+  rows.flatMap((row) => row.childNodes).every((span, at) => span === spans[at]);
+console.log(steps.join(" | ") + " (replaced " + replaced + ", kept " + kept + ")");
+|}

@@ -153,6 +153,16 @@ let test_keyed_list_moves_nodes_instead_of_making_them _ =
      10,9,8,7,6,5,4,3,2,1,-10 (created 0, kept true)"
     (printed_by ~program:Sample.keyed_program ~stub:Sample.keyed_stub)
 
+let test_a_case_patches_the_row_it_already_drew _ =
+  assert_equal ~printer:Fun.id
+    "node running:agent-1работает,node needs-you:agent-2ждёт тебя | node \
+     queued:agent-1в очереди,:down2 | node done:agent-1готово,node \
+     running:agent-2работает | node needs-you:agent-1ждёт тебя,node \
+     queued:agent-2в очереди | :down1,node done:agent-2готово | node \
+     running:agent-1работает,node needs-you:agent-2ждёт тебя (replaced 0, \
+     kept true)"
+    (printed_by ~program:Sample.forms_program ~stub:Sample.forms_stub)
+
 let test_value_lands_on_the_property _ =
   assert_equal ~printer:Fun.id
     {|property "3", attribute undefined, class "wrap"|}
@@ -437,6 +447,8 @@ let suite =
     >:: test_a_mapped_subtree_survives_being_replaced;
     "keyed_list_moves_nodes_instead_of_making_them"
     >:: test_keyed_list_moves_nodes_instead_of_making_them;
+    "a_case_patches_the_row_it_already_drew"
+    >:: test_a_case_patches_the_row_it_already_drew;
     "value_lands_on_the_property" >:: test_value_lands_on_the_property;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;
