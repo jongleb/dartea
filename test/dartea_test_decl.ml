@@ -3651,6 +3651,15 @@ let test_case_subject_binop _ =
       assert_equal (parse ("(" ^ subject ^ ")")) (parse subject))
     [ "[ 1, 2 ] |> List.length"; "a == b"; "a ++ b" ]
 
+let test_case_closed_on_last_arm _ =
+  let parse closing =
+    Printf.sprintf "f x =\n    g (case x of\n        A -> 1\n        B -> 2%s 3\n"
+      closing
+    |> Main.parse ~file:"Main.elm"
+    |> Utils.dummified
+  in
+  assert_equal (parse "\n    )") (parse ")")
+
 let test_lambda_simple _ =
   let expect_data =
     [
@@ -3933,6 +3942,7 @@ let suite =
     "test_complex_cons_pm" >:: test_complex_cons_pm;
     "test_pipe" >:: test_pipe;
     "test_case_subject_binop" >:: test_case_subject_binop;
+    "test_case_closed_on_last_arm" >:: test_case_closed_on_last_arm;
     "test_lambda_simple" >:: test_lambda_simple;
     "test_lambda_multiple_params" >:: test_lambda_multiple_params;
     "test_lambda_in_apply" >:: test_lambda_in_apply;

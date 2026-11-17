@@ -317,6 +317,38 @@ f = case x of
     ok
       "whitespace_only_line_in_block"
       "\nf: Int\nf = case x of\n  A -> 1\n   \n  B -> 2\n";
+    ok
+      "parenthesised_multiline_case"
+      {|
+f: Int
+f = (case x of
+  A -> 1
+  B -> 2)
+|};
+    ok
+      "parenthesised_case_closed_on_last_arm"
+      {|
+f x =
+    (case x of
+        A -> 1
+        B -> 2)
+|};
+    ok
+      "case_in_list_closed_on_last_arm"
+      {|
+f x =
+    [ case x of
+        A -> 1
+        B -> 2]
+|};
+    ok
+      "parenthesised_case_applied_after_last_arm"
+      {|
+f x =
+    g (case x of
+        A -> 1
+        B -> 2) 3
+|};
   ]
 
 (* -------------------------------------------------------------------------- *)
@@ -1095,16 +1127,6 @@ f = let x = case v of
   A -> 1
   B -> 2
 in x
-|};
-    (* A parenthesised, multi-line case: the closing `)` is inline, so no
-       newline triggers the DEDENT that would close the arm block. *)
-    known_limitation
-      "parenthesised_multiline_case"
-      {|
-f: Int
-f = (case x of
-  A -> 1
-  B -> 2)
 |};
     (* CRLF line endings: the lexer only recognises '\n'. *)
     known_limitation "crlf_line_endings" "f: Int\r\nf = 1\r\n";
