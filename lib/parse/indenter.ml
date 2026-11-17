@@ -201,7 +201,10 @@ let handle state lexbuf token =
       ([ ALIAS ], retag ~context:Type_alias state)
   | LPAREN ->
       let* state = begin_binding state lexbuf in
-      ([ LPAREN ], state)
+      ([ LPAREN ], mark ~column:(column state) ~context:Delimited state)
+  | LBRACKET -> ([ LBRACKET ], mark ~column:(column state) ~context:Delimited state)
+  | RPAREN -> close_through (function Delimited -> true | _ -> false) RPAREN state
+  | RBRACKET -> close_through (function Delimited -> true | _ -> false) RBRACKET state
   | LBRACE ->
       let* state = begin_binding state lexbuf in
       ([ LBRACE ], mark ~column:(column state) ~context:Delimited state)
