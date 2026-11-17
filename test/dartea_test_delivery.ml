@@ -167,6 +167,11 @@ let test_a_case_patches_the_row_it_already_drew _ =
      kept true)"
     (printed_by ~program:Sample.forms_program ~stub:Sample.forms_stub)
 
+let test_a_handler_sees_what_the_element_did_first _ =
+  assert_equal ~printer:Fun.id
+    "тест 0 | focused 0 | focused 1 (heard 1, escaped 0, stopped 1)"
+    (printed_by ~program:Sample.shadowed_program ~stub:Sample.shadowed_stub)
+
 let test_value_lands_on_the_property _ =
   assert_equal ~printer:Fun.id
     {|property "3", attribute undefined, class "wrap"|}
@@ -455,6 +460,8 @@ let suite =
     >:: test_keyed_list_moves_nodes_instead_of_making_them;
     "a_case_patches_the_row_it_already_drew"
     >:: test_a_case_patches_the_row_it_already_drew;
+    "a_handler_sees_what_the_element_did_first"
+    >:: test_a_handler_sees_what_the_element_did_first;
     "value_lands_on_the_property" >:: test_value_lands_on_the_property;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;

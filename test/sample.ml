@@ -217,8 +217,19 @@ class Made extends Linked {
   }
   removeAttributeNS(namespace, key) { delete this.attributes[key]; }
   removeAttribute(key) { erased += 1; delete this.attributes[key]; }
-  addEventListener(event, handler) { this.listeners[event] = handler; }
-  removeEventListener(event) { delete this.listeners[event]; }
+  addEventListener(event, handler, options) {
+    const capture = options?.capture === true;
+    const held = (this.listeners[event] ??= []);
+    if (!held.some((kept) => kept.handler === handler && kept.capture === capture)) {
+      held.push({ handler, capture, once: options?.once === true });
+    }
+  }
+  removeEventListener(event, handler, options) {
+    const capture = options?.capture === true;
+    this.listeners[event] = (this.listeners[event] ?? []).filter(
+      (kept) => kept.handler !== handler || kept.capture !== capture,
+    );
+  }
   cloneNode(deep) {
     const copy =
       this.namespace === undefined
@@ -248,6 +259,15 @@ const make = (tag) => {
   if (tag === "template") made.content = new Linked();
   return made;
 };
+
+class Shadow extends Linked {
+  constructor(host) {
+    super();
+    this.host = host;
+    this.listeners = {};
+    host.shadowRoot = this;
+  }
+}
 
 class Fragment extends Linked {
   constructor() {
@@ -284,13 +304,6 @@ const tagged = (node, tag, into = []) => {
 
 const found = (node, tag) => tagged(node, tag)[0];
 
-const happening = (extra) =>
-  Object.create({
-    ...extra,
-    stopPropagation() { stopped += 1; },
-    preventDefault() { prevented += 1; },
-  });
-
 const walked = (root, path) => {
   let node = root;
   for (const index of path) {
@@ -319,12 +332,42 @@ const handles = (node, type) => {
 };
 
 const fired = (node, type, extra = {}) => {
-  let root = node;
-  while (root.parentNode !== null) root = root.parentNode;
-  const listener = root.listeners?.[type];
-  if (listener === undefined) return false;
-  listener(happening({ ...extra, type, target: node, bubbles: type !== "blur" && type !== "focus" }));
-  return true;
+  const bubbles = type !== "blur" && type !== "focus";
+  const path = [];
+  for (let at = node, seen = node; at !== null && at !== undefined; ) {
+    path.push({ at, seen });
+    if (at.parentNode === null && at.host !== undefined) {
+      at = at.host;
+      seen = at;
+    } else {
+      at = at.parentNode;
+    }
+  }
+  let current = node;
+  let halted = false;
+  let heard = false;
+  const happened = {
+    ...extra,
+    type,
+    bubbles,
+    get target() { return current; },
+    stopPropagation() { stopped += 1; halted = true; },
+    preventDefault() { prevented += 1; },
+  };
+  const run = ({ at, seen }, capture) => {
+    current = seen;
+    for (const listener of [...(at.listeners?.[type] ?? [])]) {
+      if (listener.capture !== capture) continue;
+      heard = true;
+      if (listener.once) at.removeEventListener(type, listener.handler, { capture });
+      listener.handler(happened);
+    }
+  };
+  for (const step of [...path].reverse()) if (!halted) run(step, true);
+  for (const step of path) {
+    if (!halted && (bubbles || step.at === step.seen)) run(step, false);
+  }
+  return heard;
 };
 
 const typed = (node, written) => {
@@ -1437,4 +1480,79 @@ total();
 pressed.get("keydown")({ keyCode: 2 });
 total();
 console.log(totals.join(" ") + " | timers " + timers.size + " | keys " + pressed.size);
+|}
+
+let shadowed_program = {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, div, node, text)
+import Html.Attributes exposing (property)
+import Html.Events exposing (on, stopPropagationOn)
+import Json.Decode as Decode
+import Json.Encode as Encode
+
+
+type Msg
+    = Drafted String
+    | Pressed
+
+
+type alias Model =
+    { draft : String, pressed : Int }
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Drafted draft ->
+            { model | draft = draft }
+
+        Pressed ->
+            { model | pressed = model.pressed + 1 }
+
+
+drafted : Decode.Decoder Msg
+drafted =
+    Decode.map Drafted (Decode.at [ "target", "value" ] Decode.string)
+
+
+view : Model -> Html Msg
+view model =
+    div []
+        [ node "x-field"
+            [ property "value" (Encode.string model.draft)
+            , on "input" drafted
+            , on "focus" drafted
+            , stopPropagationOn "keydown" (Decode.succeed ( Pressed, True ))
+            ]
+            []
+        , div [] [ text (model.draft ++ " " ++ String.fromInt model.pressed) ]
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox { init = { draft = "", pressed = 0 }, update = update, view = view }
+|}
+
+let shadowed_stub = dom ^ {|const host = await mounted();
+const outside = make("html");
+outside.appendChild(host);
+let escaped = 0;
+outside.addEventListener("keydown", () => { escaped += 1; });
+const field = found(host, "x-field");
+const inner = new Shadow(field).appendChild(make("input"));
+let heard = 0;
+inner.addEventListener("input", () => { field.value = inner.value; });
+inner.addEventListener("focus", () => { field.value = "focused"; });
+inner.addEventListener("keydown", () => { heard += 1; });
+const steps = [];
+const seen = () => steps.push(shown(tagged(host, "div")[1]));
+typed(inner, "тест");
+seen();
+fired(inner, "focus");
+seen();
+fired(inner, "keydown");
+seen();
+console.log(steps.join(" | ") + " (heard " + heard + ", escaped " + escaped + ", stopped " + stopped + ")");
 |}
