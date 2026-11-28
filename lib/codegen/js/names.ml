@@ -121,6 +121,10 @@ let arity_of names name = Hashtbl.find_opt names.arities name
 let note_arity names name arity = Hashtbl.replace names.arities name arity
 let note_siblings names name sibs = Hashtbl.replace names.siblings name sibs
 
+let nullary_text name =
+  let written = Data.Name.base name in
+  Option.value (List.assoc_opt written Runtime.dict_colours) ~default:written
+
 let omits_tag names name =
   match siblings_of names name with
   | Some siblings -> begin
@@ -156,7 +160,7 @@ let constructor_to_object names name js_arguments =
   match shape names name js_arguments with
   | Boolean truth -> J.bool truth
   | Unit -> J.Literal J.Null
-  | Nullary -> J.string (Data.Name.base name)
+  | Nullary -> J.string (nullary_text name)
   | Tagless -> J.Object (payload_fields js_arguments)
   | Tagged ->
       J.Object (J.Field (Runtime.tag, J.string (Data.Name.base name)) :: payload_fields js_arguments)

@@ -52,10 +52,10 @@ import List exposing (..)
 -- DICTIONARIES
 
 
--- The color of a node. Leaves are considered Black.
+-- The color of a node. Leaves are considered Black_elm_builtin.
 type NColor
-    = Red
-    | Black
+    = Red_elm_builtin
+    | Black_elm_builtin
 
 
 {-| A dictionary of keys and values. So a `Dict String User` is a dictionary
@@ -163,10 +163,10 @@ isEmpty dict =
 a collision. -}
 insert : comparable -> v -> Dict comparable v -> Dict comparable v
 insert key value dict =
-  -- Root node is always Black
+  -- Root node is always Black_elm_builtin
   case insertHelp key value dict of
-    RBNode_elm_builtin Red k v l r ->
-      RBNode_elm_builtin Black k v l r
+    RBNode_elm_builtin Red_elm_builtin k v l r ->
+      RBNode_elm_builtin Black_elm_builtin k v l r
 
     x ->
       x
@@ -178,7 +178,7 @@ insertHelp key value dict =
     RBEmpty_elm_builtin ->
       -- New nodes are always red. If it violates the rules, it will be fixed
       -- when balancing.
-      RBNode_elm_builtin Red key value RBEmpty_elm_builtin RBEmpty_elm_builtin
+      RBNode_elm_builtin Red_elm_builtin key value RBEmpty_elm_builtin RBEmpty_elm_builtin
 
     RBNode_elm_builtin nColor nKey nValue nLeft nRight ->
       case compare key nKey of
@@ -195,28 +195,28 @@ insertHelp key value dict =
 balance : NColor -> k -> v -> Dict k v -> Dict k v -> Dict k v
 balance color key value left right =
   case right of
-    RBNode_elm_builtin Red rK rV rLeft rRight ->
+    RBNode_elm_builtin Red_elm_builtin rK rV rLeft rRight ->
       case left of
-        RBNode_elm_builtin Red lK lV lLeft lRight ->
+        RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight ->
           RBNode_elm_builtin
-            Red
+            Red_elm_builtin
             key
             value
-            (RBNode_elm_builtin Black lK lV lLeft lRight)
-            (RBNode_elm_builtin Black rK rV rLeft rRight)
+            (RBNode_elm_builtin Black_elm_builtin lK lV lLeft lRight)
+            (RBNode_elm_builtin Black_elm_builtin rK rV rLeft rRight)
 
         _ ->
-          RBNode_elm_builtin color rK rV (RBNode_elm_builtin Red key value left rLeft) rRight
+          RBNode_elm_builtin color rK rV (RBNode_elm_builtin Red_elm_builtin key value left rLeft) rRight
 
     _ ->
       case left of
-        RBNode_elm_builtin Red lK lV (RBNode_elm_builtin Red llK llV llLeft llRight) lRight ->
+        RBNode_elm_builtin Red_elm_builtin lK lV (RBNode_elm_builtin Red_elm_builtin llK llV llLeft llRight) lRight ->
           RBNode_elm_builtin
-            Red
+            Red_elm_builtin
             lK
             lV
-            (RBNode_elm_builtin Black llK llV llLeft llRight)
-            (RBNode_elm_builtin Black key value lRight right)
+            (RBNode_elm_builtin Black_elm_builtin llK llV llLeft llRight)
+            (RBNode_elm_builtin Black_elm_builtin key value lRight right)
 
         _ ->
           RBNode_elm_builtin color key value left right
@@ -226,10 +226,10 @@ balance color key value left right =
 no changes are made. -}
 remove : comparable -> Dict comparable v -> Dict comparable v
 remove key dict =
-  -- Root node is always Black
+  -- Root node is always Black_elm_builtin
   case removeHelp key dict of
-    RBNode_elm_builtin Red k v l r ->
-      RBNode_elm_builtin Black k v l r
+    RBNode_elm_builtin Red_elm_builtin k v l r ->
+      RBNode_elm_builtin Black_elm_builtin k v l r
 
     x ->
       x
@@ -250,9 +250,9 @@ removeHelp targetKey dict =
     RBNode_elm_builtin color key value left right ->
       if targetKey < key then
         case left of
-          RBNode_elm_builtin Black _ _ lLeft _ ->
+          RBNode_elm_builtin Black_elm_builtin _ _ lLeft _ ->
             case lLeft of
-              RBNode_elm_builtin Red _ _ _ _ ->
+              RBNode_elm_builtin Red_elm_builtin _ _ _ _ ->
                 RBNode_elm_builtin color key value (removeHelp targetKey left) right
 
               _ ->
@@ -272,20 +272,20 @@ removeHelp targetKey dict =
 removeHelpPrepEQGT : comparable -> Dict comparable v -> NColor -> comparable -> v -> Dict comparable v -> Dict comparable v -> Dict comparable v
 removeHelpPrepEQGT targetKey dict color key value left right =
   case left of
-    RBNode_elm_builtin Red lK lV lLeft lRight ->
+    RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight ->
       RBNode_elm_builtin
         color
         lK
         lV
         lLeft
-        (RBNode_elm_builtin Red key value lRight right)
+        (RBNode_elm_builtin Red_elm_builtin key value lRight right)
 
     _ ->
       case right of
-        RBNode_elm_builtin Black _ _ (RBNode_elm_builtin Black _ _ _ _) _ ->
+        RBNode_elm_builtin Black_elm_builtin _ _ (RBNode_elm_builtin Black_elm_builtin _ _ _ _) _ ->
           moveRedRight dict
 
-        RBNode_elm_builtin Black _ _ RBEmpty_elm_builtin _ ->
+        RBNode_elm_builtin Black_elm_builtin _ _ RBEmpty_elm_builtin _ ->
           moveRedRight dict
 
         _ ->
@@ -328,9 +328,9 @@ removeMin dict =
   case dict of
     RBNode_elm_builtin color key value ((RBNode_elm_builtin lColor _ _ lLeft _) as left) right ->
       case lColor of
-        Black ->
+        Black_elm_builtin ->
           case lLeft of
-            RBNode_elm_builtin Red _ _ _ _ ->
+            RBNode_elm_builtin Red_elm_builtin _ _ _ _ ->
               RBNode_elm_builtin color key value (removeMin left) right
 
             _ ->
@@ -351,31 +351,31 @@ removeMin dict =
 moveRedLeft : Dict k v -> Dict k v
 moveRedLeft dict =
   case dict of
-    RBNode_elm_builtin clr k v (RBNode_elm_builtin lClr lK lV lLeft lRight) (RBNode_elm_builtin rClr rK rV ((RBNode_elm_builtin Red rlK rlV rlL rlR) as rLeft) rRight) ->
+    RBNode_elm_builtin clr k v (RBNode_elm_builtin lClr lK lV lLeft lRight) (RBNode_elm_builtin rClr rK rV ((RBNode_elm_builtin Red_elm_builtin rlK rlV rlL rlR) as rLeft) rRight) ->
       RBNode_elm_builtin
-        Red
+        Red_elm_builtin
         rlK
         rlV
-        (RBNode_elm_builtin Black k v (RBNode_elm_builtin Red lK lV lLeft lRight) rlL)
-        (RBNode_elm_builtin Black rK rV rlR rRight)
+        (RBNode_elm_builtin Black_elm_builtin k v (RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight) rlL)
+        (RBNode_elm_builtin Black_elm_builtin rK rV rlR rRight)
 
     RBNode_elm_builtin clr k v (RBNode_elm_builtin lClr lK lV lLeft lRight) (RBNode_elm_builtin rClr rK rV rLeft rRight) ->
       case clr of
-        Black ->
+        Black_elm_builtin ->
           RBNode_elm_builtin
-            Black
+            Black_elm_builtin
             k
             v
-            (RBNode_elm_builtin Red lK lV lLeft lRight)
-            (RBNode_elm_builtin Red rK rV rLeft rRight)
+            (RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight)
+            (RBNode_elm_builtin Red_elm_builtin rK rV rLeft rRight)
 
-        Red ->
+        Red_elm_builtin ->
           RBNode_elm_builtin
-            Black
+            Black_elm_builtin
             k
             v
-            (RBNode_elm_builtin Red lK lV lLeft lRight)
-            (RBNode_elm_builtin Red rK rV rLeft rRight)
+            (RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight)
+            (RBNode_elm_builtin Red_elm_builtin rK rV rLeft rRight)
 
     _ ->
       dict
@@ -384,31 +384,31 @@ moveRedLeft dict =
 moveRedRight : Dict k v -> Dict k v
 moveRedRight dict =
   case dict of
-    RBNode_elm_builtin clr k v (RBNode_elm_builtin lClr lK lV (RBNode_elm_builtin Red llK llV llLeft llRight) lRight) (RBNode_elm_builtin rClr rK rV rLeft rRight) ->
+    RBNode_elm_builtin clr k v (RBNode_elm_builtin lClr lK lV (RBNode_elm_builtin Red_elm_builtin llK llV llLeft llRight) lRight) (RBNode_elm_builtin rClr rK rV rLeft rRight) ->
       RBNode_elm_builtin
-        Red
+        Red_elm_builtin
         lK
         lV
-        (RBNode_elm_builtin Black llK llV llLeft llRight)
-        (RBNode_elm_builtin Black k v lRight (RBNode_elm_builtin Red rK rV rLeft rRight))
+        (RBNode_elm_builtin Black_elm_builtin llK llV llLeft llRight)
+        (RBNode_elm_builtin Black_elm_builtin k v lRight (RBNode_elm_builtin Red_elm_builtin rK rV rLeft rRight))
 
     RBNode_elm_builtin clr k v (RBNode_elm_builtin lClr lK lV lLeft lRight) (RBNode_elm_builtin rClr rK rV rLeft rRight) ->
       case clr of
-        Black ->
+        Black_elm_builtin ->
           RBNode_elm_builtin
-            Black
+            Black_elm_builtin
             k
             v
-            (RBNode_elm_builtin Red lK lV lLeft lRight)
-            (RBNode_elm_builtin Red rK rV rLeft rRight)
+            (RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight)
+            (RBNode_elm_builtin Red_elm_builtin rK rV rLeft rRight)
 
-        Red ->
+        Red_elm_builtin ->
           RBNode_elm_builtin
-            Black
+            Black_elm_builtin
             k
             v
-            (RBNode_elm_builtin Red lK lV lLeft lRight)
-            (RBNode_elm_builtin Red rK rV rLeft rRight)
+            (RBNode_elm_builtin Red_elm_builtin lK lV lLeft lRight)
+            (RBNode_elm_builtin Red_elm_builtin rK rV rLeft rRight)
 
     _ ->
       dict
@@ -428,8 +428,8 @@ update targetKey alter dictionary =
 {-| Create a dictionary with one key-value pair. -}
 singleton : comparable -> v -> Dict comparable v
 singleton key value =
-  -- Root node is always Black
-  RBNode_elm_builtin Black key value RBEmpty_elm_builtin RBEmpty_elm_builtin
+  -- Root node is always Black_elm_builtin
+  RBNode_elm_builtin Black_elm_builtin key value RBEmpty_elm_builtin RBEmpty_elm_builtin
 
 
 -- COMBINE

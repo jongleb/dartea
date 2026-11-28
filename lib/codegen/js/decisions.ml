@@ -17,7 +17,7 @@ let occ_expr root (o : Occ.t) : J.expr =
 let ctor_literal name =
   match Primitives.bool_of_constructor name with
   | Some truth -> J.Bool truth
-  | None -> J.String (Data.Name.base name)
+  | None -> J.String (Names.nullary_text name)
 
 let js_eq left literal = J.binary J.StrictEqual left (J.Literal literal)
 
@@ -46,7 +46,7 @@ let switch_key env (test : DT.test) : (discriminant * J.literal) option =
       Some (By_tag, J.String (Data.Name.base n))
   | DT.Test_tag _ -> None
   | DT.Test_ctor n when not (Names.is_bool_constructor n) ->
-      Some (By_value, J.String (Data.Name.base n))
+      Some (By_value, J.String (Names.nullary_text n))
   | DT.Test_int n -> Some (By_value, J.Int n)
   | DT.Test_str s -> Some (By_value, J.String s)
   | DT.Test_chr c -> Some (By_value, J.String c)

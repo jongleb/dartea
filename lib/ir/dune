@@ -1,3 +1,3 @@
 (library
  (name ir)
- (libraries data optimized after_typed))
+ (libraries data optimized after_typed non_empty_list))

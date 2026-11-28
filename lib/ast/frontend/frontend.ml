@@ -145,6 +145,7 @@ module Expr = struct
     | Expr_ident of string
     | Expr_qualified of expr_qualified
     | Expr_pattern of expr_pattern
+    | Expr_let_pattern of expr_let_pattern
     | Expr_accessor of string Data.Located.t
     | Expr_access of expr_access
     | Expr_unop of expr_unop
@@ -174,6 +175,9 @@ module Expr = struct
   [@@deriving show]
 
   and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
+
+  and expr_let_pattern = { pattern : Pattern.t; value : t; body : t }
+  [@@deriving show]
 
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
   [@@deriving show]
@@ -242,8 +246,7 @@ module Expr = struct
             at
               (Data.Region.merge pattern.Data.Located.region
                  body.Data.Located.region)
-              (Expr_pattern
-                 { expr = value; pattern_data_items = [ { pattern; expr = body } ] }))
+              (Expr_let_pattern { pattern; value; body }))
       bindings body
 
   let make_expr_lambda ~region ~params body =

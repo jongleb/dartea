@@ -550,8 +550,65 @@ main =
       ]
     ~expr:"Main.main" ~expected:"3"
 
+let test_opaque_values_compare_by_content _ =
+  let email =
+    source "Email.elm"
+      {|
+module Email exposing (Email, Shape, fromString, pair, single)
+
+type Email
+    = Email String
+
+type Shape
+    = Single (Maybe Int)
+    | Pair (Maybe Int) (Maybe Int)
+
+fromString : String -> Email
+fromString =
+    Email
+
+single : Shape
+single =
+    Single (Just 1)
+
+pair : Shape
+pair =
+    Pair (Just 1) (Just 2)
+|}
+  in
+  let main =
+    source "Main.elm"
+      {|
+module Main exposing (results)
+
+import Dict
+import Email
+import Set
+
+same : a -> a -> Bool
+same x y =
+    x == y
+
+results : List Bool
+results =
+    [ Email.fromString "a@b" == Email.fromString ("a" ++ "@b")
+    , Dict.fromList [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ), ( 4, "d" ) ] == Dict.fromList [ ( 4, "d" ), ( 3, "c" ), ( 2, "b" ), ( 1, "a" ) ]
+    , { d = Dict.fromList [ ( 1, 1 ), ( 2, 2 ), ( 3, 3 ) ] } == { d = Dict.fromList [ ( 3, 3 ), ( 2, 2 ), ( 1, 1 ) ] }
+    , List.member (Set.fromList [ 1, 2, 3, 4, 5 ]) [ Set.fromList [ 5, 4, 3, 2, 1 ] ]
+    , same (Dict.singleton 1 (Dict.fromList [ ( 1, 1 ), ( 2, 2 ), ( 3, 3 ) ])) (Dict.singleton 1 (Dict.fromList [ ( 3, 3 ), ( 1, 1 ), ( 2, 2 ) ]))
+    , not (same Email.pair Email.single)
+    , not (same Email.single Email.pair)
+    , not (Dict.fromList [ ( 1, "a" ) ] == Dict.fromList [ ( 1, "b" ) ])
+    ]
+|}
+  in
+  assert_runs ~modules:[ email; main ]
+    ~expr:"(() => { const found = []; for (let r = Main.results; r !== 0; r = r.tl) found.push(r.hd); return found.join(); })()"
+    ~expected:{|"true,true,true,true,true,true,true,true"|}
+
 let suite =
   [
+    "opaque_values_compare_by_content" >:: test_opaque_values_compare_by_content;
     "dict_runs" >:: test_dict_runs;
     "virtual_dom_text_builds_a_node" >:: test_virtual_dom_text_builds_a_node;
     "virtual_dom_builds_a_tree" >:: test_virtual_dom_builds_a_tree;

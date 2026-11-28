@@ -294,6 +294,7 @@ module Expr = struct
     | Expr_constr of expr_constr
     | Expr_binop of expr_binop
     | Expr_let of expr_let
+    | Expr_let_group of expr_let_group
     | Expr_if_then_else of expr_if_then_else
     | Expr_record of expr_record_row list
     | Expr_record_update of expr_record_update
@@ -343,6 +344,9 @@ module Expr = struct
 
   and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
 
+  and expr_let_group = { bindings : expr_let_binding Non_empty_list.t; body : t }
+  [@@deriving show]
+
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
   [@@deriving show]
 
@@ -376,6 +380,14 @@ module Expr = struct
           Expr_let
             {
               binding = { bind_body = { name; body = inner body } };
+              body = inner rest;
+            }
+      | Expr_let_group { bindings; body = rest } ->
+          Expr_let_group
+            {
+              bindings =
+                Non_empty_list.map bindings ~f:(fun { bind_body = { name; body } } ->
+                    { bind_body = { name; body = inner body } });
               body = inner rest;
             }
       | Expr_if_then_else { if_exp; then_exp; else_exp } ->
@@ -432,7 +444,7 @@ module Expr = struct
     let rec collect arguments e =
       match e.expr with
       | Expr_apply { fn; arg } -> collect (arg :: arguments) fn
-      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
       | Expr_record _ | Expr_record_update _ | Expr_ident _ | Expr_pattern _
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _

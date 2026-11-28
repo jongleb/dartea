@@ -1,3 +1,3 @@
 (library
  (name after_typed)
- (libraries infer typed optimized reporting primitives))
+ (libraries infer typed optimized reporting primitives non_empty_list))

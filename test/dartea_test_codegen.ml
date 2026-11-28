@@ -4103,8 +4103,166 @@ updated =
   assert_js ~src ~expr:"[Main.literal, Main.built, Main.updated].map((r) => Object.keys(r).join())"
     ~expected:{|["alpha,zeta","alpha,zeta","alpha,zeta"]|}
 
+let test_object_and_array_decoders_answer_like_elm _ =
+  let src =
+    {|
+import Array
+import Dict
+import Json.Decode as D
+
+shown result =
+    case result of
+        Ok text ->
+            "OK " ++ text
+
+        Err error ->
+            "ERR " ++ D.errorToString error
+
+pairs =
+    String.join "," << List.map (\( k, v ) -> k ++ "=" ++ String.fromInt v)
+
+report =
+    String.join "|"
+        [ shown (D.decodeString (D.map pairs (D.keyValuePairs D.int)) """{"b":2,"a":1,"10":3}""")
+        , shown (D.decodeString (D.map (pairs << Dict.toList) (D.dict D.int)) """{"b":2,"a":1}""")
+        , shown (D.decodeString (D.map (String.join "," << List.map String.fromInt << Array.toList) (D.array D.int)) "[3,1,2]")
+        , shown (D.decodeString (D.map pairs (D.keyValuePairs D.int)) """{"x":1,"y":"no","z":"bad"}""")
+        , shown (D.decodeString (D.map (String.join "," << List.map String.fromInt) (D.list D.int)) """[1,"a",3,"b"]""")
+        ]
+|}
+  in
+  assert_js ~src ~expr:"Main.report"
+    ~expected:
+      {|"OK 10=3,b=2,a=1|OK a=1,b=2|OK 3,1,2|ERR Problem with the value at json.y:\n\n    \"no\"\n\nExpecting an INT|ERR Problem with the value at json[1]:\n\n    \"a\"\n\nExpecting an INT"|}
+
+let test_destructuring_takes_any_place_in_let _ =
+  let src =
+    {|
+chained : Int -> Int
+chained n =
+    let
+        result =
+            x * y
+
+        { x, y } =
+            point
+
+        ( point, _ ) =
+            ( { x = n, y = z }, 0 )
+
+        z =
+            3
+    in
+    result
+
+untouched : Int -> Int
+untouched a =
+    let
+        y =
+            a + 1
+    in
+    case ( 10, 20 ) of
+        ( a2, _ ) ->
+            y + a2
+|}
+  in
+  assert_js ~src ~expr:"[Main.chained(4), Main.untouched(1)]" ~expected:"[12,12]"
+
+let test_mutually_recursive_lets _ =
+  let src =
+    {|
+parity : Int -> String
+parity n =
+    let
+        isEven k =
+            if k == 0 then
+                True
+
+            else
+                isOdd (k - 1)
+
+        isOdd k =
+            if k == 0 then
+                False
+
+            else
+                isEven (k - 1)
+    in
+    if isEven n then
+        "even"
+
+    else
+        "odd"
+
+cycle3 : Int -> Int
+cycle3 n =
+    let
+        total =
+            a n 0
+
+        a k acc =
+            if k <= 0 then
+                acc
+
+            else
+                b (k - 1) (acc + step)
+
+        b k acc =
+            if k <= 0 then
+                acc
+
+            else
+                c (k - 1) (acc * 2)
+
+        c k acc =
+            if k <= 0 then
+                acc
+
+            else
+                a (k - 1) (acc - 1)
+
+        step =
+            n
+    in
+    total
+
+split : List Int -> ( List Int, List Int )
+split xs =
+    let
+        evens : List Int -> List Int
+        evens list =
+            case list of
+                [] ->
+                    []
+
+                first :: rest ->
+                    first :: odds rest
+
+        odds : List Int -> List Int
+        odds list =
+            case list of
+                [] ->
+                    []
+
+                _ :: rest ->
+                    evens rest
+    in
+    ( evens xs, odds xs )
+|}
+  in
+  assert_js ~src ~expr:"[Main.parity(10), Main.parity(7), Main.cycle3(7)]"
+    ~expected:{|["even","odd",46]|};
+  assert_js ~src
+    ~expr:"(() => { const list = (l) => { const found = []; for (let r = l; r !== 0; r = r.tl) found.push(r.hd); return found.join(); }; const [e, o] = Main.split({ hd: 1, tl: { hd: 2, tl: { hd: 3, tl: { hd: 4, tl: { hd: 5, tl: 0 } } } } }); return list(e) + '|' + list(o); })()"
+    ~expected:{|"1,3,5|2,4"|};
+  assert_bool "group members are plain const arrows"
+    (contains ~needle:"const isOdd = " (main_source src))
+
 let suite =
   [
+    "mutually_recursive_lets" >:: test_mutually_recursive_lets;
+    "destructuring_takes_any_place_in_let" >:: test_destructuring_takes_any_place_in_let;
+    "object_and_array_decoders_answer_like_elm" >:: test_object_and_array_decoders_answer_like_elm;
     "record_fields_come_in_name_order" >:: test_record_fields_come_in_name_order;
     "shader_is_its_source_and_inputs" >:: test_shader_is_its_source_and_inputs;
     "local_function_applied_past_its_type" >:: test_local_function_applied_past_its_type;

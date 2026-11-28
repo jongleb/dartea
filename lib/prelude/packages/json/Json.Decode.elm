@@ -1,12 +1,15 @@
 module Json.Decode exposing
     ( Decoder, Error(..), Value
-    , andThen, at, bool, decodeString, decodeValue, errorToString, fail, field
-    , float, index, int, lazy, list, map, map2, map3, map4, map5, map6, map7
-    , map8, maybe, null, nullable, oneOf, oneOrMore, string, succeed, value
+    , andThen, array, at, bool, decodeString, decodeValue, dict, errorToString
+    , fail, field, float, index, int, keyValuePairs, lazy, list, map, map2, map3
+    , map4, map5, map6, map7, map8, maybe, null, nullable, oneOf, oneOrMore
+    , string, succeed, value
     )
 
+import Array exposing (Array)
 import Basics exposing (..)
 import Char
+import Dict exposing (Dict)
 import Json.Encode
 import List
 import Maybe exposing (Maybe(..))
@@ -82,6 +85,11 @@ rawLength =
 rawIndex : Int -> Value -> Value
 rawIndex =
     Elm.Kernel.Json.unsafeIndex
+
+
+rawKeys : Value -> List String
+rawKeys =
+    Elm.Kernel.Json.keys
 
 
 asString : Value -> String
@@ -283,7 +291,65 @@ items decoder input at_ collected =
                 items decoder input (at_ - 1) (given :: collected)
 
             Err error ->
+                firstFailure decoder input 0 at_ error
+
+
+firstFailure : Decoder a -> Value -> Int -> Int -> Error -> Result Error b
+firstFailure decoder input at_ last lastError =
+    if at_ >= last then
+        Err (Index last lastError)
+
+    else
+        case run decoder (rawIndex at_ input) of
+            Ok _ ->
+                firstFailure decoder input (at_ + 1) last lastError
+
+            Err error ->
                 Err (Index at_ error)
+
+
+array : Decoder a -> Decoder (Array a)
+array decoder =
+    Decoder
+        (\input ->
+            if isArray input then
+                Result.map Array.fromList (items decoder input (rawLength input - 1) [])
+
+            else
+                Err (Failure "Expecting an ARRAY" input)
+        )
+
+
+pairs : Decoder a -> Value -> List String -> List ( String, a ) -> Result Error (List ( String, a ))
+pairs decoder input keys collected =
+    case keys of
+        [] ->
+            Ok (List.reverse collected)
+
+        key :: rest ->
+            case run decoder (rawField key input) of
+                Ok given ->
+                    pairs decoder input rest (( key, given ) :: collected)
+
+                Err error ->
+                    Err (Field key error)
+
+
+keyValuePairs : Decoder a -> Decoder (List ( String, a ))
+keyValuePairs decoder =
+    Decoder
+        (\input ->
+            if isObject input then
+                pairs decoder input (rawKeys input) []
+
+            else
+                Err (Failure "Expecting an OBJECT" input)
+        )
+
+
+dict : Decoder a -> Decoder (Dict String a)
+dict decoder =
+    map Dict.fromList (keyValuePairs decoder)
 
 
 list : Decoder a -> Decoder (List a)

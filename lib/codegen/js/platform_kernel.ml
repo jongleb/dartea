@@ -109,6 +109,7 @@ let table =
     (Json, Kernel_module.Json, "unsafeField", 2);
     (Json, Kernel_module.Json, "length", 1);
     (Json, Kernel_module.Json, "unsafeIndex", 2);
+    (Json, Kernel_module.Json, "keys", 1);
     (Json, Kernel_module.Json, "identity", 1);
     (Json, Kernel_module.Json, "stringify", 2);
     (Json, Kernel_module.Json, "isValid", 1);

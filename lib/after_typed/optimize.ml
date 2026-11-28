@@ -20,7 +20,7 @@ module Atom = struct
     | Expr_ident name -> Some (Ident name)
     | Expr_constr { name; arguments = [] } -> Some (Nullary name)
     | Expr_kernel (Kernel_value (Platform platform)) -> Some (Platform platform)
-    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit
@@ -50,7 +50,7 @@ let rec is_pure (e : Optimized.Expr.t) : bool =
       Optimized.Expr.operator_application e
       |> Option.fold ~none:false ~some:(fun (_, left, right) ->
              is_pure left && is_pure right)
-  | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+  | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
   | Expr_record _ | Expr_record_update _ | Expr_ident _ | Expr_accessor _
   | Expr_access _ | Expr_record_extend _ | Expr_record_select _
   | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _ | Expr_string _
@@ -61,7 +61,7 @@ let rec expression_size (e : Optimized.Expr.t) : int =
   match e.expr with
   | Expr_pattern { expr; pattern_data_items } ->
       1 + expression_size expr + cases_size pattern_data_items
-  | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+  | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
   | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -306,7 +306,7 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
     | Expr_constr _ | Expr_int _ | Expr_string _ | Expr_char _ | Expr_float _
     | Expr_unit | Expr_ident _ | Expr_tuple _ ->
         true
-    | Expr_binop _ | Expr_let _ | Expr_if_then_else _ | Expr_record _
+    | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _ | Expr_record _
     | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
     | Expr_access _ | Expr_record_extend _ | Expr_record_select _
     | Expr_record_empty | Expr_kernel _ | Expr_list _ | Expr_cons _
@@ -432,6 +432,15 @@ let rec eliminate_dead_lets (e : Optimized.Expr.t) : Optimized.Expr.t =
                  (Optimized.Expr.let_name binding)
                  (Optimized.Expr.free_variables ~bound:Data.Name.Set.empty body))
     ->
+      body
+  | Expr_let_group { bindings; body }
+    when List.for_all
+           (fun (binding : Optimized.Expr.expr_let_binding) -> is_pure binding.bind_body.body)
+           (Non_empty_list.to_list bindings)
+         && Data.Name.Set.disjoint
+              (Data.Name.Set.of_list
+                 (List.map Optimized.Expr.let_name (Non_empty_list.to_list bindings)))
+              (Optimized.Expr.free_variables ~bound:Data.Name.Set.empty body) ->
       body
   | _ -> e
 

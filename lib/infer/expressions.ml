@@ -204,8 +204,10 @@ let rec applied_to (fn : Canonical.Expr.t) =
       (callee, index + 1)
   | Expr_ident name -> (named_after name, 1)
   | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _
-  | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_if_then_else _
-  | Expr_record_update _ | Expr_pattern _ | Expr_accessor _ | Expr_access _
+  | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_let_group _
+  | Expr_if_then_else _
+  | Expr_record_update _ | Expr_pattern _ | Expr_let_pattern _ | Expr_accessor _
+  | Expr_access _
   | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty | Expr_unit
   | Expr_kernel _ | Expr_lambda _ ->
       (No_name, 1)
@@ -234,7 +236,8 @@ let rec category_of (exp : Canonical.Expr.t) : Reporting.Category.t =
       | Data.Name.Global _ -> Foreign name
     end
   | Expr_apply { fn; _ } -> Call_result (fst (applied_to fn))
-  | Expr_let { body; _ } -> category_of body
+  | Expr_let { body; _ } | Expr_let_pattern { body; _ } | Expr_let_group { body; _ } ->
+      category_of body
   | Expr_kernel _ -> Call_result No_name
 
 let expect ~expected (written : Canonical.Expr.t) found =
@@ -418,6 +421,48 @@ let rec infer_with_env (exp : Canonical.Expr.t) ctx (type_env : Type_env.t) :
              body = typed_body;
            })
         typed_body.typ
+  | Expr_let_group { bindings; body } ->
+      let typed_bindings =
+        infer_deeper (fun () ->
+            let owned =
+              Non_empty_list.map bindings ~f:(fun (binding : Canonical.Expr.expr_let_binding) ->
+                  (binding, fresh_variable None))
+            in
+            let visible_to_the_group =
+              List.fold_left
+                (fun ctx ((binding : Canonical.Expr.expr_let_binding), own_type) ->
+                  Value_env.bind_one binding.bind_body.name.thing own_type ctx)
+                ctx (Non_empty_list.to_list owned)
+            in
+            Non_empty_list.map owned ~f:(fun ((binding : Canonical.Expr.expr_let_binding), own_type) ->
+                let rhs = binding.bind_body.body in
+                let typed_bound = infer rhs visible_to_the_group in
+                expect ~expected:own_type rhs typed_bound.typ;
+                Option.iter
+                  (fun (annotation : Canonical.Expr.expr_let_binding_type) ->
+                    annotate ~region:rhs.region ~name:binding.bind_body.name.thing
+                      ~category:(category_of rhs)
+                      ~expected:
+                        (Type_env.expand_written ~region:rhs.region type_env annotation.content)
+                      typed_bound.typ)
+                  binding.bind_type;
+                { Typed.Expr.bind_body = { name = binding.bind_body.name; body = typed_bound } }))
+      in
+      let visible_to_the_body =
+        List.fold_left
+          (fun ctx (binding : Typed.Expr.expr_let_binding) ->
+            Value_env.bind
+              (Data.Name.local (Data.Located.unwrap binding.bind_body.name))
+              (generalize binding.bind_body.body.typ) ctx)
+          ctx (Non_empty_list.to_list typed_bindings)
+      in
+      let typed_body = infer body visible_to_the_body in
+      node (Expr_let_group { bindings = typed_bindings; body = typed_body }) typed_body.typ
+  | Expr_let_pattern { pattern; value; body } ->
+      go
+        (Data.Located.at region
+           (Canonical.Expr.Expr_pattern
+              { expr = value; pattern_data_items = [ { pattern; expr = body } ] }))
   | Expr_pattern { expr; pattern_data_items } -> begin
       let branch scrutinee cases
           ({ pattern; expr = branch_expr } : Canonical.Expr.expr_pattern_case) =

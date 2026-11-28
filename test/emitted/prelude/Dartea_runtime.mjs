@@ -55,13 +55,37 @@ const $$listLength = (xs) => {
   return count;
 };
 
+const $$entries = (dict) => {
+  const found = [];
+  const stack = [];
+  let node = dict;
+  for (;;) {
+    while (typeof node === "object") {
+      stack.push(node);
+      node = node._3;
+    }
+    if (stack.length === 0) return found;
+    node = stack.pop();
+    found.push(node._1, node._2);
+    node = node._4;
+  }
+};
+
 const $$eq = (x, y) => {
   const pending = [[x, y]];
   while (pending.length > 0) {
     const [left, right] = pending.pop();
     if (left === right) continue;
     if (typeof left === "function") throw new Error("Functions cannot be compared");
-    if (typeof left !== "object" || left === null || right === null) return false;
+    if (typeof left !== "object" || left === null) return false;
+    if (typeof right !== "object" || right === null) return false;
+    if (left._0 === "$R" || left._0 === "$B") {
+      const these = $$entries(left);
+      const those = $$entries(right);
+      if (these.length !== those.length) return false;
+      for (let index = 0; index < these.length; index += 1) pending.push([these[index], those[index]]);
+      continue;
+    }
     for (const key of Object.keys(left)) pending.push([left[key], right[key]]);
   }
   return true;

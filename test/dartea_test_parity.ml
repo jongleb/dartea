@@ -39,7 +39,7 @@ let expected =
     "Html.Keyed 3/3";
     "Html.Lazy 8/8";
     "Http 30/37";
-    "Json.Decode 32/35";
+    "Json.Decode 35/35";
     "Json.Encode 9/12";
     "List 37/37";
     "Math.Matrix4 26/26";

@@ -44,7 +44,7 @@ let record_spine expression =
         | Some field, [ value; rest ] -> walk ((field, value) :: fields) rest
         | Some _, _ | None, _ -> stop ()
       end
-    | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _
+    | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _
     | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
     | O.Expr.Expr_record_update _ | O.Expr.Expr_ident _ | O.Expr.Expr_pattern _
     | O.Expr.Expr_accessor _ | O.Expr.Expr_access _
@@ -116,7 +116,7 @@ let immediate context ~locals (e : O.Expr.t) =
     when wanted_by_constructor context name = 0 ->
       Some (A_constant name)
   | O.Expr.Expr_list (_ :: _) | O.Expr.Expr_constr _ | O.Expr.Expr_binop _
-  | O.Expr.Expr_let _ | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
+  | O.Expr.Expr_let _ | O.Expr.Expr_let_group _ | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
   | O.Expr.Expr_record_update _ | O.Expr.Expr_apply _ | O.Expr.Expr_pattern _
   | O.Expr.Expr_accessor _ | O.Expr.Expr_access _ | O.Expr.Expr_record_extend _
   | O.Expr.Expr_record_select _ | O.Expr.Expr_record_empty
@@ -173,6 +173,12 @@ let of_declaration context (source : O.Declaration.t) : declaration =
         emit k (selector_closure (Data.Located.unwrap field))
     | O.Expr.Expr_record_select field -> emit k (selector_closure field)
     | O.Expr.Expr_record_extend field -> emit k (extension_closure field)
+    | O.Expr.Expr_let_group { bindings; body } ->
+        normalize ~locals ~k
+          (List.fold_right
+             (fun binding (body : O.Expr.t) -> { body with expr = O.Expr.Expr_let { binding; body } })
+             (Non_empty_list.to_list bindings)
+             body)
     | O.Expr.Expr_let { binding = { bind_body = { name; body = bound } }; body }
       ->
         let text = Data.Located.unwrap name in

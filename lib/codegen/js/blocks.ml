@@ -81,7 +81,7 @@ type attribute = Static of static | Dynamic of hole_kind * Expr.t
 let unwrapped (e : Expr.t) =
   match e.expr with
   | Expr_apply { fn; arg } when Html_calls.is_string_encoder fn -> arg
-  | Expr_apply _ | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _
+  | Expr_apply _ | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_pattern _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _ | Expr_record_select _
   | Expr_record_empty | Expr_unit | Expr_lambda _ | Expr_char _ | Expr_string _
@@ -99,12 +99,16 @@ let slot_of name key =
   | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map ->
       None
 
-let attribute (e : Expr.t) =
-  match Html_calls.call e with
-  | Some (Html_calls.Known.On, [ { expr = Expr_string event; _ }; given ]) ->
+let attribute ~element (e : Expr.t) =
+  match (Html_calls.call e, element) with
+  | Some (Html_calls.Known.On, [ { expr = Expr_string event; _ }; given ]), _ ->
       let plain, value = Html_calls.handler given in
       Dynamic (Event { event; plain }, value)
-  | Some (name, [ key; value ]) -> begin
+  | Some (Html_calls.Known.Property, [ key; value ]), `Custom ->
+      Option.fold ~none:(Dynamic (Attribute, e))
+        ~some:(fun key -> Dynamic (Slot { key; way = Set_property }, unwrapped value))
+        (Html_calls.literal_string key)
+  | Some (name, [ key; value ]), (`Builtin | `Custom) -> begin
       match (Html_calls.literal_string key, Html_calls.literal_string value) with
       | Some key, Some value ->
           Option.fold ~none:(Dynamic (Attribute, e))
@@ -117,10 +121,11 @@ let attribute (e : Expr.t) =
         end
       | None, _ -> Dynamic (Attribute, e)
     end
-  | Some _ | None -> Dynamic (Attribute, e)
+  | (Some _ | None), (`Builtin | `Custom) -> Dynamic (Attribute, e)
 
-let attributes (e : Expr.t) =
-  Html_calls.literal_list e |> Option.map (List.map attribute)
+let attributes ~tag (e : Expr.t) =
+  let element = if String.contains tag '-' then `Custom else `Builtin in
+  Html_calls.literal_list e |> Option.map (List.map (attribute ~element))
 
 let map_call (e : Expr.t) =
   match Html_calls.call e with
@@ -207,7 +212,7 @@ and shape ~path ~keyed ~namespace ~tag attribute_list child_list =
     let children, child_holes = children ~path ~keyed child_list in
     ({ tag; namespace; attributes = static; children }, attribute_holes @ child_holes)
   in
-  if Html_calls.Guarded_tag.holds tag then None else Option.map form_of (attributes attribute_list)
+  if Html_calls.Guarded_tag.holds tag then None else Option.map form_of (attributes ~tag attribute_list)
 
 and children ~path ~keyed (e : Expr.t) : child list * hole list =
   let literal = if keyed then None else Html_calls.literal_list e in
@@ -243,7 +248,7 @@ module Guard = struct
         Option.map
           (fun (root, fields) -> (root, Data.Located.unwrap field :: fields))
           (chain ~local expr)
-    | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _
+    | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
     | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
     | Expr_pattern _ | Expr_accessor _ | Expr_record_extend _ | Expr_record_select _
     | Expr_record_empty | Expr_unit | Expr_lambda _ | Expr_char _ | Expr_string _
@@ -252,7 +257,7 @@ module Guard = struct
 
   let rec binds (e : Expr.t) =
     match e.expr with
-    | Expr_let _ | Expr_lambda _ | Expr_pattern _ -> true
+    | Expr_let _ | Expr_let_group _ | Expr_lambda _ | Expr_pattern _ -> true
     | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_accessor _ | Expr_access _
     | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty | Expr_unit
@@ -278,7 +283,7 @@ module Guard = struct
     | Expr_ident _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_unit
     | Expr_record_empty ->
         true
-    | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+    | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
     | Expr_access _ | Expr_record_extend _ | Expr_record_select _ | Expr_lambda _
     | Expr_list _ | Expr_cons _ | Expr_tuple _ ->

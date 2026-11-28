@@ -476,6 +476,7 @@ let agreeing_with_its_kernel (declaration : Canonical.Declaration.t) =
   | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _
   | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_if_then_else _
   | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_pattern _
+  | Expr_let_pattern _ | Expr_let_group _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _ ->
       Reported.return declaration

@@ -1,5 +1,5 @@
 (library
  (name typed)
- (libraries data canonical)
+ (libraries data canonical non_empty_list)
  (preprocess
   (pps ppx_jane ppx_deriving.show ppx_deriving.make)))

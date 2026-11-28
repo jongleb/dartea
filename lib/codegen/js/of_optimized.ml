@@ -116,7 +116,7 @@ and emitted_arity env (e : O.Expr.t) : arity =
         | Exactly n when n >= 1 -> Lower.arity_of_type e.typ
         | Exactly _ | At_least _ -> At_least 0
       end
-  | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_if_then_else _
+  | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _ | O.Expr.Expr_if_then_else _
   | O.Expr.Expr_record _ | O.Expr.Expr_record_update _
   | O.Expr.Expr_pattern _ | O.Expr.Expr_accessor _
   | O.Expr.Expr_access _ | O.Expr.Expr_record_extend _
@@ -210,6 +210,10 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
       let env', bound = emit_binding env binding in
       let sb, eb = emit_value env' body in
       (bound @ sb, eb)
+  | O.Expr.Expr_let_group { bindings; body } ->
+      let env', bound = emit_group env bindings in
+      let sb, eb = emit_value env' body in
+      (bound @ sb, eb)
   | O.Expr.Expr_pattern { expr; pattern_data_items } ->
       let ss, occ, sbind = emit_scrutinee env expr in
       let r = Env.temp env in
@@ -230,6 +234,37 @@ and emit_fields env (rows : O.Expr.expr_record_row list) :
       let s, v = emit_value env value in
       (s, J.Field (name, v)))
     rows
+
+and emit_group env (bindings : O.Expr.expr_let_binding Non_empty_list.t) =
+  let members = Non_empty_list.to_list bindings in
+  let source (binding : O.Expr.expr_let_binding) =
+    Data.Name.local (Data.Located.unwrap binding.bind_body.name)
+  in
+  let env', named =
+    List.fold_left
+      (fun (env, named) (binding : O.Expr.expr_let_binding) ->
+        let env, name = Env.bind_one env (source binding) in
+        let arity =
+          Option.fold ~none:(emitted_arity env binding.bind_body.body)
+            ~some:(fun (lambda : O.Expr.expr_lambda) -> Exactly (List.length lambda.params))
+            (O.Expr.lambda_of binding.bind_body.body)
+        in
+        (Env.with_local_arity env (source binding) arity, (binding, name) :: named))
+      (env, []) members
+  in
+  let declare ((binding : O.Expr.expr_let_binding), name) =
+    let bound = binding.bind_body.body in
+    Option.fold
+      ~none:
+        (let sv, ev = emit_value env' bound in
+         sv @ [ J.ConstDecl { name; init = ev } ])
+      ~some:(fun ({ params; body } : O.Expr.expr_lambda) ->
+        let env_fn, param_names = bind_lambda_params env' params in
+        let tc = { fn = source binding; js = name; params = param_names; triggered = false } in
+        [ J.ConstDecl { name; init = J.arrow_of_body param_names (loop_body env_fn tc body) } ])
+      (O.Expr.lambda_of bound)
+  in
+  (env', List.concat_map declare (List.rev named))
 
 and emit_binding env (binding : O.Expr.expr_let_binding) =
   let src = Data.Name.local (Data.Located.unwrap binding.bind_body.name) in
@@ -401,7 +436,7 @@ and emit_call env (callee : O.Expr.t) args =
           (sc @ ss, Lower.curry_call ec es)
       | Some (Exactly _) | None -> emit_generic env callee args
     end
-  | ( ( O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _
+  | ( ( O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _
       | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
       | O.Expr.Expr_record_update _ | O.Expr.Expr_apply _
       | O.Expr.Expr_pattern _ | O.Expr.Expr_accessor _
@@ -528,6 +563,9 @@ and emit_return env tc (e : O.Expr.t) : J.stmt list =
       | O.Expr.Expr_let { binding; body } ->
           let env', bound = emit_binding env binding in
           bound @ emit_return env' tc body
+      | O.Expr.Expr_let_group { bindings; body } ->
+          let env', bound = emit_group env bindings in
+          bound @ emit_return env' tc body
       | O.Expr.Expr_if_then_else { if_exp; then_exp; else_exp } ->
           let sc, ec = emit_value env if_exp in
           sc
@@ -567,7 +605,7 @@ and trivial_action (e : O.Expr.t) =
   | O.Expr.Expr_char _ | O.Expr.Expr_ident _ ->
       true
   | O.Expr.Expr_constr { arguments = []; _ } -> true
-  | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _
+  | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _
   | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
   | O.Expr.Expr_record_update _ | O.Expr.Expr_apply _ | O.Expr.Expr_pattern _
   | O.Expr.Expr_accessor _ | O.Expr.Expr_access _ | O.Expr.Expr_record_extend _

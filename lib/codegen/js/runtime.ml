@@ -19,6 +19,7 @@ let webgl_source = Runtime_source.dartea_webgl
 let mount = "$$mount"
 let still = "$$still"
 let tag = "TAG"
+let dict_colours = [ ("Red_elm_builtin", "$R"); ("Black_elm_builtin", "$B") ]
 let block = "block"
 let head = "hd"
 let tail = "tl"
