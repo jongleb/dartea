@@ -2967,6 +2967,100 @@ pattern n =
   assert_js ~src ~expr:"Main.field({ x: 4 })" ~expected:"4";
   assert_js ~src ~expr:"Main.pattern(-1)" ~expected:{|"minus one"|}
 
+let test_any_expression_is_a_scrutinee _ =
+  let src = {|
+result : String
+result =
+    let
+        _ =
+            ()
+
+        picked =
+            case [ 1, 2, 3 ] |> List.drop 1 of
+                two :: _ ->
+                    two
+
+                [] ->
+                    0
+    in
+    case String.fromInt <| picked * 10 of
+        "20" ->
+            "twenty"
+
+        _ ->
+            "other"
+|} in
+  assert_js ~src ~expr:"Main.result" ~expected:{|"twenty"|}
+
+let test_let_bindings_see_each_other _ =
+  let src = {|
+result : Int
+result =
+    let
+        total =
+            double base + one
+
+        base =
+            20
+
+        double x =
+            x * 2
+
+        one =
+            2
+    in
+    total
+|} in
+  assert_js ~src ~expr:"Main.result" ~expected:"42"
+
+let test_one_type_through_two_imports_is_not_ambiguous _ =
+  let src = {|
+module Main exposing (result)
+
+import Json.Decode exposing (Value)
+import Json.Encode exposing (Value)
+import Maybe exposing (Maybe(..))
+
+
+same : Value -> Value
+same value =
+    value
+
+
+result : String
+result =
+    Json.Encode.encode 0 (same (Json.Encode.int (Maybe.withDefault 0 (Just 7))))
+|} in
+  assert_js ~src ~expr:"Main.result" ~expected:{|"7"|}
+
+let test_an_extension_of_a_closed_record_merges_its_fields _ =
+  let src = {|
+module Main exposing (result)
+
+
+type alias Moving n =
+    { n | x : Float, speed : Float }
+
+
+type alias Ball =
+    { x : Float, speed : Float, colour : String }
+
+
+step : Moving Ball -> Ball
+step ball =
+    { ball | x = ball.x + ball.speed }
+
+
+result : String
+result =
+    let
+        ball =
+            step { x = 1, speed = 2, colour = "red" }
+    in
+    String.fromFloat ball.x ++ " " ++ ball.colour ++ " " ++ String.fromFloat (Tuple.first (fromPolar ( 2, 0 )))
+|} in
+  assert_js ~src ~expr:"Main.result" ~expected:{|"3 red 2"|}
+
 let test_float_literals_print_as_javascript _ =
   let src = {|
 whole = 2.0
@@ -3615,6 +3709,220 @@ result =
   in
   assert_js ~src ~expr:"Main.result" ~expected:{|"Ab😀c\n 2:3"|}
 
+let test_regex_matches_elm _ =
+  let src = {|
+module Main exposing (result)
+
+import Regex exposing (Regex)
+
+
+re : String -> Regex
+re pattern =
+    Maybe.withDefault Regex.never (Regex.fromString pattern)
+
+
+shown : Regex.Match -> String
+shown m =
+    m.match
+        ++ "@"
+        ++ String.fromInt m.index
+        ++ "#"
+        ++ String.fromInt m.number
+        ++ "["
+        ++ String.join "," (List.map (Maybe.withDefault "_") m.submatches)
+        ++ "]"
+
+
+result : String
+result =
+    String.join " | "
+        [ String.join ";" (List.map shown (Regex.find (re "(\\d)(\\d*)") "a1b22c333"))
+        , Regex.replace (re "(\\w+)@(\\w+)") (\m -> String.join "-" (List.map (Maybe.withDefault "") m.submatches)) "x me@home y you@work"
+        , String.join "," (Regex.split (re ",\\s*") "a, b,c ,  d")
+        , String.join "," (Regex.splitAtMost 2 (re ",") "a,b,c,d")
+        , String.join ";" (List.map shown (Regex.findAtMost 2 (re "o") "foo boo"))
+        , Regex.replaceAtMost 1 (re "o") (\_ -> "0") "foo"
+        , if Regex.contains (Maybe.withDefault Regex.never (Regex.fromStringWith { caseInsensitive = True, multiline = False } "HELLO")) "say hello" then "ci" else "no ci"
+        , case Regex.fromString "(" of
+            Just _ -> "bad accepted"
+            Nothing -> "bad refused"
+        , String.join ";" (List.map shown (Regex.find (re "(a)?(b)") "b ab"))
+        , String.join ";" (List.map shown (Regex.find (re "x*") "ab"))
+        , String.join ";" (List.map shown (Regex.find (Maybe.withDefault Regex.never (Regex.fromStringWith { caseInsensitive = False, multiline = True } "^\\w")) "one\ntwo"))
+        ]
+|} in
+  assert_js ~src ~expr:"Main.result"
+    ~expected:{|"1@1#1[1,_];22@3#2[2,2];333@6#3[3,33] | x me-home y you-work | a,b,c ,d | a,b,c,d | o@1#1[];o@2#2[] | f0o | ci | bad refused | b@0#1[_,b];ab@2#2[a,b] | @0#1[] | o@0#1[];t@4#2[]"|}
+
+let test_array_matches_elm _ =
+  let src = {|
+module Main exposing (result)
+
+import Array exposing (Array)
+
+
+sum : Array Int -> Int
+sum =
+    Array.foldl (+) 0
+
+
+shown : Array Int -> String
+shown array =
+    String.fromInt (Array.length array) ++ ":" ++ String.fromInt (sum array)
+
+
+big : Array Int
+big =
+    Array.initialize 2500 (\i -> i * 3)
+
+
+result : String
+result =
+    String.join " | "
+        [ shown big
+        , shown (Array.set 1500 0 big)
+        , shown (Array.push 7 big)
+        , shown (Array.slice 100 2100 big)
+        , shown (Array.slice -50 -1 big)
+        , shown (Array.append big (Array.fromList (List.range 1 40)))
+        , shown (Array.filter (\n -> modBy 2 n == 0) big)
+        , String.join "," (List.map String.fromInt (Array.toList (Array.slice 30 36 (Array.indexedMap (\i n -> i + n) big))))
+        , Maybe.withDefault "none" (Maybe.map String.fromInt (Array.get 2049 big))
+        , Maybe.withDefault "none" (Maybe.map String.fromInt (Array.get 2500 big))
+        , String.join "," (List.map String.fromInt (Array.foldr (::) [] (Array.fromList [ 1, 2, 3 ])))
+        , String.fromInt (List.length (Array.toIndexedList (Array.repeat 33 1)))
+        , shown (Array.map (\n -> n + 1) (Array.fromList (List.range 1 1100)))
+        , if Array.isEmpty Array.empty then "empty" else "not"
+        ]
+|} in
+  assert_js ~src ~expr:"Main.result"
+    ~expected:{|"2500:9371250 | 2500:9366750 | 2501:9371257 | 2000:6597000 | 49:363678 | 2540:9372070 | 1250:4683750 | 120,124,128,132,136,140 | 6147 | none | 1,2,3 | 33 | 1100:606650 | empty"|}
+
+let test_debug_shows_values_like_elm _ =
+  let src = {|
+module Main exposing (result)
+
+
+type Shape
+    = Circle Float
+    | Rect { w : Int, h : Int } (List Int)
+
+
+result : String
+result =
+    String.join " | "
+        [ Debug.toString { name = "a\"b", age = 3 }
+        , Debug.toString ( 1, "x", True )
+        , Debug.toString [ 1, 2, 3 ]
+        , Debug.toString (Rect { w = 1, h = 2 } [ 3 ])
+        , Debug.toString (Circle 1.5)
+        , Debug.toString (Ok 3 |> Result.map negate)
+        ]
+|} in
+  assert_js ~src ~expr:"Main.result"
+    ~expected:{|"{ age = 3, name = \"a\\\"b\" } | (1,\"x\",True) | [1,2,3] | Rect { h = 2, w = 1 } [3] | Circle 1.5 | Ok -3"|}
+
+let test_debug_log_prints_and_returns _ =
+  assert_js ~src:{|
+result : Int
+result =
+    Debug.log "seen" { count = 2 } |> .count
+|} ~expr:"Main.result" ~expected:"seen: { count = 2 }\n2"
+
+let test_bytes_match_elm _ =
+  let src = {|
+module Main exposing (result)
+
+import Bytes exposing (Bytes, Endianness(..))
+import Bytes.Decode as D
+import Bytes.Encode as E
+
+
+encoded : Bytes
+encoded =
+    E.encode
+        (E.sequence
+            [ E.signedInt8 -5
+            , E.unsignedInt16 BE 513
+            , E.signedInt32 LE -100000
+            , E.unsignedInt32 BE 4000000000
+            , E.float32 LE 1.5
+            , E.float64 BE 3.25
+            , E.unsignedInt8 (E.getStringWidth "hé😀")
+            , E.string "hé😀"
+            , E.bytes (E.encode (E.unsignedInt16 LE 258))
+            ]
+        )
+
+
+decoder : D.Decoder String
+decoder =
+    D.map5
+        (\a b c d e -> String.join "," [ String.fromInt a, String.fromInt b, String.fromInt c, String.fromInt d, String.fromFloat e ])
+        D.signedInt8
+        (D.unsignedInt16 BE)
+        (D.signedInt32 LE)
+        (D.unsignedInt32 BE)
+        (D.float32 LE)
+        |> D.andThen
+            (\front ->
+                D.map3 (\f s rest -> front ++ "," ++ String.fromFloat f ++ "," ++ s ++ "," ++ String.fromInt rest)
+                    (D.float64 BE)
+                    (D.unsignedInt8 |> D.andThen D.string)
+                    (D.unsignedInt16 LE)
+            )
+
+
+countdown : D.Decoder (List Int)
+countdown =
+    D.loop [] (\acc -> if List.length acc == 3 then D.succeed (D.Done (List.reverse acc)) else D.map (\n -> D.Loop (n :: acc)) D.unsignedInt8)
+
+
+result : String
+result =
+    String.join " | "
+        [ String.fromInt (Bytes.width encoded)
+        , Maybe.withDefault "failed" (D.decode decoder encoded)
+        , Maybe.withDefault "failed" (D.decode (D.map String.fromInt (D.unsignedInt32 LE) |> (\d -> D.map2 (\_ x -> x) (D.bytes 30) d)) encoded)
+        , Maybe.withDefault "none" (Maybe.map (List.map String.fromInt >> String.join ",") (D.decode countdown (E.encode (E.sequence (List.map E.unsignedInt8 [ 7, 8, 9, 10 ])))))
+        , Maybe.withDefault "none" (D.decode (D.fail |> D.map (\() -> "x")) encoded)
+        , Maybe.withDefault "none" (Maybe.map String.fromInt (D.decode (D.unsignedInt32 BE) (E.encode (E.unsignedInt8 1))))
+        , Maybe.withDefault "none" (D.decode (D.string 3) (E.encode (E.string "abc")))
+        ]
+|} in
+  assert_js ~src ~expr:"Main.result"
+    ~expected:{|"33 | -5,513,-100000,4000000000,1.5,3.25,hé😀,258 | failed | 7,8,9 | none | none | abc"|}
+
+let test_json_errors_read_like_elm _ =
+  let src = {|
+module Main exposing (result)
+
+import Json.Decode as D
+
+
+failure : D.Decoder a -> String -> String
+failure decoder json =
+    case D.decodeString decoder json of
+        Ok _ ->
+            "ok"
+
+        Err error ->
+            D.errorToString error
+
+
+result : String
+result =
+    String.join "\n=====\n"
+        [ failure D.int "\"x\""
+        , failure (D.field "a" (D.list D.int)) "{\"a\":[1,true]}"
+        , failure (D.oneOf [ D.field "x" D.int, D.map String.length (D.at [ "y", "z" ] D.string) ]) "{\"y\":{}}"
+        , failure (D.fail "custom" |> D.map (\() -> 1)) "{\"k\": [1, 2]}"
+        , failure D.int "{bad"
+        ]
+|} in
+  assert_js ~src ~expr:"Main.result"
+    ~expected:{|"Problem with the given value:\n\n\"x\"\n\nExpecting an INT\n=====\nProblem with the value at json.a[1]:\n\n    true\n\nExpecting an INT\n=====\nJson.Decode.oneOf failed in the following 2 ways:\n\n\n\n(1) Problem with the given value:\n    \n    {\n            \"y\": {}\n        }\n    \n    Expecting an OBJECT with a field named `x`\n\n\n\n(2) Problem with the value at json.y:\n    \n        {}\n    \n    Expecting an OBJECT with a field named `z`\n=====\nProblem with the given value:\n\n{\n        \"k\": [\n            1,\n            2\n        ]\n    }\n\ncustom\n=====\nProblem with the given value:\n\n\"{bad\"\n\nThis is not valid JSON! Expected property name or '}' in JSON at position 1 (line 1 column 2)"|}
+
 let test_list_head_of_empty_is_nothing _ =
   let src =
     {|
@@ -3708,8 +4016,98 @@ result =
   in
   assert_js ~src ~expr:"Main.result" ~expected:"3"
 
+let test_shader_is_its_source_and_inputs _ =
+  let src =
+    {|
+shader =
+    [glsl|
+        attribute vec3 position;
+        attribute highp vec3 color;
+        uniform mat4 perspective;
+        uniform bool flag;
+        uniform vec3 a, b;
+        uniform vec3 lights[4];
+        varying vec3 vcolor;
+        void main () { vcolor = color; }
+    |]
+|}
+  in
+  assert_js ~src ~expr:"[Main.shader.attributes, Main.shader.uniforms]"
+    ~expected:
+      {|[{"color":"color","position":"position"},{"lights":"lights","perspective":"perspective"}]|};
+  assert_js ~src ~expr:"Main.shader.src.includes('varying vec3 vcolor;')" ~expected:"true"
+
+let test_local_function_applied_past_its_type _ =
+  let src =
+    {|
+type W
+    = W Int
+
+
+expandW : W -> (Int -> a) -> a
+expandW (W x) fn =
+    fn x
+
+
+go : Int -> Int -> Int -> Int
+go a b c =
+    a * 100 + b * 10 + c
+
+
+composed : Int
+composed =
+    let
+        expand w =
+            expandW w >> identity
+    in
+    go 1 |> expand (W 2) |> expand (W 3)
+
+
+direct : Int -> Int
+direct n =
+    let
+        expand w =
+            expandW w
+
+        partial =
+            expand (W n)
+    in
+    (go 1 |> partial) 5 + List.sum (List.map (expand (W 7)) [ go 1 2 ])
+|}
+  in
+  assert_js ~src ~expr:"Main.composed" ~expected:"123";
+  assert_js ~src ~expr:"Main.direct(4)" ~expected:"272"
+
+let test_record_fields_come_in_name_order _ =
+  let src =
+    {|
+type alias Pair =
+    { zeta : Int, alpha : Int }
+
+
+literal : Pair
+literal =
+    { zeta = 1, alpha = 2 }
+
+
+built : Pair
+built =
+    Pair 1 2
+
+
+updated : Pair
+updated =
+    { literal | zeta = 3 }
+|}
+  in
+  assert_js ~src ~expr:"[Main.literal, Main.built, Main.updated].map((r) => Object.keys(r).join())"
+    ~expected:{|["alpha,zeta","alpha,zeta","alpha,zeta"]|}
+
 let suite =
   [
+    "record_fields_come_in_name_order" >:: test_record_fields_come_in_name_order;
+    "shader_is_its_source_and_inputs" >:: test_shader_is_its_source_and_inputs;
+    "local_function_applied_past_its_type" >:: test_local_function_applied_past_its_type;
     "result_carries_the_error_through" >:: test_result_carries_the_error_through;
     "result_maps_and_chains" >:: test_result_maps_and_chains;
     "string_splits_and_joins" >:: test_string_splits_and_joins;
@@ -3723,6 +4121,12 @@ let suite =
     "list_sort_is_stable_by_key" >:: test_list_sort_is_stable_by_key;
     "list_head_of_empty_is_nothing" >:: test_list_head_of_empty_is_nothing;
     "bitwise_follows_elm_core" >:: test_bitwise_follows_elm_core;
+    "regex_matches_elm" >:: test_regex_matches_elm;
+    "array_matches_elm" >:: test_array_matches_elm;
+    "bytes_match_elm" >:: test_bytes_match_elm;
+    "json_errors_read_like_elm" >:: test_json_errors_read_like_elm;
+    "debug_shows_values_like_elm" >:: test_debug_shows_values_like_elm;
+    "debug_log_prints_and_returns" >:: test_debug_log_prints_and_returns;
     "parser_keeps_and_ignores" >:: test_parser_keeps_and_ignores;
     "parser_reads_numbers_names_and_comments"
     >:: test_parser_reads_numbers_names_and_comments;
@@ -3826,6 +4230,12 @@ let suite =
     "hexadecimal_literals" >:: test_hexadecimal_literals;
     "a_minus_against_its_operand_negates_an_argument"
     >:: test_a_minus_against_its_operand_negates_an_argument;
+    "any_expression_is_a_scrutinee" >:: test_any_expression_is_a_scrutinee;
+    "let_bindings_see_each_other" >:: test_let_bindings_see_each_other;
+    "an_extension_of_a_closed_record_merges_its_fields"
+    >:: test_an_extension_of_a_closed_record_merges_its_fields;
+    "one_type_through_two_imports_is_not_ambiguous"
+    >:: test_one_type_through_two_imports_is_not_ambiguous;
     "float_literals_print_as_javascript"
     >:: test_float_literals_print_as_javascript;
     "float_annotation_is_a_real_type" >:: test_float_annotation_is_a_real_type;

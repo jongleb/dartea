@@ -27,6 +27,12 @@ let rec extract_record_fields (expr_node : O.Expr.t) : (string * O.Expr.t) list
   | Some field, [ value; rest ] -> (field, value) :: extract_record_fields rest
   | Some _, _ | None, _ -> []
 
+let by_name members =
+  let name_of (member : J.object_member) =
+    match member with J.Field (name, _) -> name | J.Spread _ -> ""
+  in
+  List.stable_sort (fun one other -> String.compare (name_of one) (name_of other)) members
+
 let applied_spine ~fn ~arg =
   let callee, arguments = O.Expr.spine fn in
   (callee, arguments @ [ arg ])
@@ -121,8 +127,8 @@ and emitted_arity env (e : O.Expr.t) : arity =
       Lower.arity_of_type e.typ
 
 and callee_arity env (callee : O.Expr.t) : arity =
-  Option.bind (O.Expr.ident_of callee) (Env.declared_arity env)
-  |> Option.fold ~none:(Lower.arity_of_type callee.typ) ~some:(fun n -> Exactly n)
+  Option.bind (O.Expr.ident_of callee) (Env.call_arity env)
+  |> Option.value ~default:(Lower.arity_of_type callee.typ)
 
 and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
   match e.expr with
@@ -234,13 +240,21 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
   in
   match bound.expr with
   | O.Expr.Expr_lambda { params; body } when recursive ->
+      let env' = Env.with_local_arity env' src (Exactly (List.length params)) in
       let env_fn, param_names = bind_lambda_params env' params in
       let tc = { fn = src; js = name; params = param_names; triggered = false } in
       let stmts = loop_body env_fn tc body in
       (env', [ J.ConstDecl { name; init = J.arrow_of_body param_names stmts } ])
   | _ ->
       let sv, ev = emit_value env' bound in
-      (env', sv @ [ J.ConstDecl { name; init = ev } ])
+      let own =
+        match (Lower.arity_of_type bound.typ, emitted_arity env' bound) with
+        | Exactly wanted, Exactly given
+          when wanted <> given && wanted >= 1 && given >= 1 ->
+            Exactly wanted
+        | (Exactly _ | At_least _), actual -> actual
+      in
+      (Env.with_local_arity env' src own, sv @ [ J.ConstDecl { name; init = ev } ])
 
 and record_labels (typ : O.Type.t) : string list option =
   let rec row (t : O.Type.t) =
@@ -268,7 +282,7 @@ and emit_record_update env typ (record : O.Expr.t) (fields : O.Expr.expr_record_
         |> List.filter (fun label -> not (List.mem label written))
         |> List.map (fun label -> J.Field (label, J.member er label))
       in
-      (sr @ share @ ss, J.Object (carried @ members))
+      (sr @ share @ ss, J.Object (by_name (carried @ members)))
   | None -> (sr @ ss @ share, J.Object (J.Spread er :: members))
 
 and emit_scrutinee env (expr : O.Expr.t) : J.stmt list * J.expr * J.stmt list =
@@ -375,13 +389,17 @@ and emit_call env (callee : O.Expr.t) args =
           (O.Type.result_after ~applied:arity callee.O.Expr.typ)
         args
   | O.Expr.Expr_ident name, _ -> begin
-      match Env.declared_arity env name with
-      | Some n when n >= 1 ->
+      match Env.call_arity env name with
+      | Some (Exactly n) when n >= 1 ->
           emit_known_call env (Env.jid_env env name) ~arity:n
             ~result_type:
               (O.Type.result_after ~applied:n callee.O.Expr.typ)
             args
-      | Some _ | None -> emit_generic env callee args
+      | Some (At_least _) ->
+          let sc, ec = emit_value env callee in
+          let ss, es = emit_values env args in
+          (sc @ ss, Lower.curry_call ec es)
+      | Some (Exactly _) | None -> emit_generic env callee args
     end
   | ( ( O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _
       | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
@@ -452,7 +470,7 @@ and emit_record_apply env fn arg =
             (s, J.Field (n, e)))
           (List.rev fields)
       in
-      (ss, J.Object members)
+      (ss, J.Object (by_name members))
 
 and bind_lambda_params env (params : O.Expr.expr_lambda_param list) =
   let names =
@@ -666,7 +684,7 @@ let prepare ~blocks ~arities ~constructors ~siblings ~typedecls decls =
     decls;
   List.iter (fun (name, sibs) -> Names.note_siblings names name sibs) siblings;
   let forms = if blocks then Some (Forms.create ()) else None in
-  { Env.scope = Scope.empty; names; instances = Instances.create typedecls; forms; home = None }
+  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create typedecls; forms; home = None }
 
 let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
     ~typedecls ~exports (decls : O.Declaration.t list) : J.program =
@@ -682,26 +700,47 @@ let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
   @ Instances.declarations env.Env.instances
   @ forms @ body @ export_stmts
 
-let import_lines imports =
-  match imports with
-  | [] -> ""
-  | modules ->
-      To_string.program_to_string
-        (List.map
-           (fun module_name ->
-             J.Import_namespace
-               {
-                 local = module_ident module_name;
-                 from = "./" ^ module_file module_name;
-               })
-           modules)
-
 let emit_module ~blocks ~arities ~constructors ~built ~siblings
     ~typedecls ~imports ~exports (decls : O.Declaration.t list) :
     string * (string * string list) list =
   let program =
     program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
       ~typedecls ~exports decls
+  in
+  let declared =
+    List.filter_map
+      (function
+        | J.ConstDecl { name; _ } | J.FunctionDecl { name; _ } -> Some name
+        | _ -> None)
+      program
+  in
+  let local_of module_name =
+    let ident = module_ident module_name in
+    if List.mem ident declared then ident ^ "$" else ident
+  in
+  let program =
+    J.map_program
+      (function
+        | J.Member { object_ = J.Identifier owner; property; computed }
+          when List.exists
+                 (fun module_name ->
+                   String.equal (module_ident module_name) owner
+                   && not (String.equal (local_of module_name) owner))
+                 imports ->
+            J.Member { object_ = J.Identifier (owner ^ "$"); property; computed }
+        | expression -> expression)
+      program
+  in
+  let import_lines imports =
+    match imports with
+    | [] -> ""
+    | modules ->
+        To_string.program_to_string
+          (List.map
+             (fun module_name ->
+               J.Import_namespace
+                 { local = local_of module_name; from = "./" ^ module_file module_name })
+             modules)
   in
   let runtimes =
     List.filter_map

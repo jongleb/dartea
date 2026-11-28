@@ -118,6 +118,59 @@ const $$stringSplit = (separator, text) => $$listOf(text.split(separator));
 const $$charFromCode = (code) =>
   code < 0 || 0x10ffff < code ? "\ufffd" : String.fromCodePoint(code);
 
+const $$debugSlashes = (text, quote) =>
+  text
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t")
+    .replace(/\r/g, "\\r")
+    .replace(/\v/g, "\\v")
+    .replace(/\0/g, "\\0")
+    .replaceAll(quote, "\\" + quote);
+
+const $$debugArgument = (value) => {
+  const shown = $$debugToString(value);
+  return !shown.includes(" ") || ("{([\"".includes(shown[0]) && !shown.startsWith("<ctor>"))
+    ? shown
+    : "(" + shown + ")";
+};
+
+const $$debugPayload = (value) =>
+  Object.keys(value)
+    .filter((key) => /^_\d+$/.test(key))
+    .sort((one, other) => Number(one.slice(1)) - Number(other.slice(1)))
+    .map((key) => " " + $$debugArgument(value[key]))
+    .join("");
+
+const $$debugToString = (value) => {
+  if (typeof value === "function") return "<function>";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return '"' + $$debugSlashes(value, '"') + '"';
+  if (Array.isArray(value)) return "(" + value.map($$debugToString).join(",") + ")";
+  if (typeof value !== "object" || value === null) return "<internals>";
+  if ("hd" in value && "tl" in value) {
+    const items = [];
+    for (let rest = value; rest !== 0; rest = rest.tl) items.push($$debugToString(rest.hd));
+    return "[" + items.join(",") + "]";
+  }
+  if ("TAG" in value) return value.TAG + $$debugPayload(value);
+  if ("_0" in value) return "<ctor>" + $$debugPayload(value);
+  const fields = Object.keys(value)
+    .sort()
+    .map((key) => key + " = " + $$debugToString(value[key]));
+  return fields.length === 0 ? "{}" : "{ " + fields.join(", ") + " }";
+};
+
+const $$debugLog = (tag, value) => {
+  console.log(tag + ": " + $$debugToString(value));
+  return value;
+};
+
+const $$debugTodo = (message) => {
+  throw new Error("TODO: " + message);
+};
+
 export {
   $$curry,
   $$apply1,
@@ -141,4 +194,7 @@ export {
   $$stringToList,
   $$stringFromList,
   $$stringSplit,
+  $$debugToString,
+  $$debugLog,
+  $$debugTodo,
 };

@@ -17,6 +17,7 @@
 %token <string> STRING
 %token <string> CHAR
 %token <float> FLOAT
+%token <Data.Shader.t> SHADER
 %token EQUAL
 %token EOF
 %token LPAREN
@@ -234,6 +235,8 @@ type_atom_no_parens:
     | UNIT { Typedef.Kind.Tkind_unit }
     | LBRACE fields=type_record_fields RBRACE
         { fields }
+    | LBRACE RBRACE
+        { Typedef.Kind.Tkind_record { Typedef.Type_record.values = []; row_type = None } }
 
 type_record_fields:
     | row=LCNAME PIPE field=type_record_field rest=type_record_fields_rest
@@ -328,6 +331,7 @@ expr_let_name_bind:
         { Bind_pattern { pattern; value } }
 
 destructuring_pattern:
+    | WILDCARD { at $loc P_anything }
     | LPAREN p=pattern RPAREN { p }
     | LPAREN p=pattern COMMA rest=separated_nonempty_list(COMMA, pattern) RPAREN
         { at $loc (P_tuple(p :: rest)) }
@@ -396,6 +400,7 @@ expr_applicable:
     | e=LCNAME { at $loc (Expr_ident e) }
     | e=STRING { at $loc (Expr_string e) }
     | e=CHAR { at $loc (Expr_char e) }
+    | e=SHADER { at $loc (Expr_shader e) }
     | field=loc(ACCESSOR) { at $loc (Expr_accessor field) }
     | e=INT { at $loc (Expr_int e) }
     | e=FLOAT { at $loc (Expr_float e) }

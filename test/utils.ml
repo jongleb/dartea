@@ -133,6 +133,7 @@ module Expr_util = struct
     Data.Located.at (f expr.region)
       (match expr.thing with
       | Expr_char letter -> Expr_char letter
+      | Expr_shader shader -> Expr_shader shader
       | Expr_string text -> Expr_string text
       | Expr_int value -> Expr_int value
       | Expr_float value -> Expr_float value
@@ -290,6 +291,7 @@ module Canonical_expr_util = struct
     Data.Located.dummy
       (match expr.thing with
       | Expr_char letter -> Expr_char letter
+      | Expr_shader shader -> Expr_shader shader
       | Expr_string text -> Expr_string text
       | Expr_int value -> Expr_int value
       | Expr_float value -> Expr_float value

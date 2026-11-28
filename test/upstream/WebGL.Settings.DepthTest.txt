@@ -1,0 +1,10 @@
+Options
+always
+default
+equal
+greater
+greaterOrEqual
+less
+lessOrEqual
+never
+notEqual

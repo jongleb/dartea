@@ -132,6 +132,69 @@ and fold_statement (visit : 'a -> expr -> 'a) (found : 'a) (s : stmt) : 'a =
         (inside found discriminant)
         cases
 
+let rec map_expression (f : expr -> expr) (e : expr) : expr =
+  let inside = map_expression f in
+  let block = List.map (map_statement f) in
+  f
+    (match e with
+    | Identifier _ | Literal _ -> e
+    | Binary { left; op; right } -> Binary { left = inside left; op; right = inside right }
+    | Unary { op; arg } -> Unary { op; arg = inside arg }
+    | Call { callee; args } -> Call { callee = inside callee; args = List.map inside args }
+    | New { callee; args } -> New { callee = inside callee; args = List.map inside args }
+    | Function { params; body } -> Function { params; body = block body }
+    | Arrow { params; body = ArrowExpr result } ->
+        Arrow { params; body = ArrowExpr (inside result) }
+    | Arrow { params; body = ArrowBlock body } -> Arrow { params; body = ArrowBlock (block body) }
+    | Member { object_; property; computed } ->
+        Member
+          {
+            object_ = inside object_;
+            property = (if computed then inside property else property);
+            computed;
+          }
+    | Conditional { test; consequent; alternate } ->
+        Conditional
+          { test = inside test; consequent = inside consequent; alternate = inside alternate }
+    | Object members ->
+        Object
+          (List.map
+             (function
+               | Field (name, value) -> Field (name, inside value)
+               | Spread value -> Spread (inside value))
+             members)
+    | Array items -> Array (List.map inside items)
+    | Assignment { left; right } -> Assignment { left = inside left; right = inside right })
+
+and map_statement (f : expr -> expr) (s : stmt) : stmt =
+  let inside = map_expression f in
+  let block = List.map (map_statement f) in
+  match s with
+  | ExprStmt e -> ExprStmt (inside e)
+  | Throw e -> Throw (inside e)
+  | Return result -> Return (Option.map inside result)
+  | VarDecl { name; init } -> VarDecl { name; init = Option.map inside init }
+  | ConstDecl { name; init } -> ConstDecl { name; init = inside init }
+  | FunctionDecl { name; params; body } -> FunctionDecl { name; params; body = block body }
+  | If { test; consequent; alternate } ->
+      If { test = inside test; consequent = block consequent; alternate = Option.map block alternate }
+  | Block body -> Block (block body)
+  | Switch { discriminant; cases } ->
+      Switch
+        {
+          discriminant = inside discriminant;
+          cases =
+            List.map
+              (fun { test; consequent } ->
+                { test = Option.map inside test; consequent = block consequent })
+              cases;
+        }
+  | While { test; body } -> While { test = inside test; body = block body }
+  | (Continue | Import_namespace _ | Export _ | Comment _) as leaf -> leaf
+
+let map_program (f : expr -> expr) (p : program) : program =
+  List.map (map_statement f) p
+
 let fold (visit : 'a -> expr -> 'a) (found : 'a) (p : program) : 'a =
   List.fold_left (fold_statement visit) found p
 

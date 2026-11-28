@@ -309,6 +309,7 @@ module Expr = struct
     | Expr_kernel of Data.Kernel.t
     | Expr_lambda of expr_lambda
     | Expr_char of string
+    | Expr_shader of Data.Shader.t
     | Expr_string of string
     | Expr_int of int
     | Expr_float of float
@@ -421,7 +422,7 @@ module Expr = struct
             }
       | ( Expr_ident _ | Expr_accessor _ | Expr_record_extend _
         | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
-        | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
+        | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
           leaf
     in
     { typ = Type.zonk e.typ; expr = expr; region = e.region }
@@ -435,7 +436,7 @@ module Expr = struct
       | Expr_record _ | Expr_record_update _ | Expr_ident _ | Expr_pattern _
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
-      | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
+      | Expr_lambda _ | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _
       | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
           (e, arguments)
     in

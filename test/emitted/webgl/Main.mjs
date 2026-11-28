@@ -1,0 +1,16 @@
+import * as Basics from "./Basics.mjs";
+import * as Browser from "./Browser.mjs";
+import * as Browser$Events from "./Browser.Events.mjs";
+import * as Math$Matrix4 from "./Math.Matrix4.mjs";
+import * as Math$Vector3 from "./Math.Vector3.mjs";
+import * as Platform$Cmd from "./Platform.Cmd.mjs";
+import * as $$String from "./String.mjs";
+import * as VirtualDom from "./VirtualDom.mjs";
+import * as WebGL from "./WebGL.mjs";
+const fragmentShader = { src: "\n\n        precision mediump float;\n        varying vec3 vcolor;\n\n        void main () {\n            gl_FragColor = vec4(vcolor, 1.0);\n        }\n\n    ", attributes: {}, uniforms: {} };
+const mesh = WebGL.triangles({ hd: [{ color: Math$Vector3.vec3(1, 0, 0), position: Math$Vector3.vec3(0, 0, 0) }, { color: Math$Vector3.vec3(0, 1, 0), position: Math$Vector3.vec3(1, 1, 0) }, { color: Math$Vector3.vec3(0, 0, 1), position: Math$Vector3.vec3(1, Basics.negate(1), 0) }], tl: 0 });
+const perspective = t => Math$Matrix4.mul(Math$Matrix4.makePerspective(45, 1, 0.01, 100), Math$Matrix4.makeLookAt(Math$Vector3.vec3(4 * Basics.cos(t), 0, 4 * Basics.sin(t)), Math$Vector3.vec3(0, 0, 0), Math$Vector3.vec3(0, 1, 0)));
+const vertexShader = { src: "\n\n        attribute vec3 position;\n        attribute vec3 color;\n        uniform mat4 perspective;\n        varying vec3 vcolor;\n\n        void main () {\n            gl_Position = perspective * vec4(position, 1.0);\n            vcolor = color;\n        }\n\n    ", attributes: { color: "color", position: "position" }, uniforms: { perspective: "perspective" } };
+const view = t$1 => WebGL.toHtml({ hd: VirtualDom.attribute("width", $$String.fromInt(400)), tl: { hd: VirtualDom.attribute("height", $$String.fromInt(400)), tl: { hd: VirtualDom.style("display", "block"), tl: 0 } } }, { hd: WebGL.entity(vertexShader, fragmentShader, mesh, { perspective: perspective(t$1 / 1000) }), tl: 0 });
+const main = Browser.element({ init: $p0 => [0, Platform$Cmd.none], subscriptions: $p0$1 => Browser$Events.onAnimationFrameDelta(Basics.identity), update: (elapsed, currentTime) => [elapsed + currentTime, Platform$Cmd.none], view: view });
+export { main };

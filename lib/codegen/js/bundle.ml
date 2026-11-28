@@ -3,36 +3,58 @@ type module_ = { name : string; source : string }
 let entry_file = "main.js"
 let page_file = "index.html"
 
-let body source =
-  String.split_on_char '\n' source
-  |> List.filter_map (fun line ->
-         if String.starts_with ~prefix:"import " line then None
-         else
-           let keyword = "export" in
-           if String.starts_with ~prefix:keyword line then
-             Some
-               ("return"
-               ^ String.sub line (String.length keyword)
-                   (String.length line - String.length keyword))
-           else Some line)
-  |> String.concat "\n" |> String.trim
-
 let wrap { name; source } =
-  Printf.sprintf "const %s = (() => {\n%s\n})();"
+  let lines = String.split_on_char '\n' source in
+  let renamed =
+    List.filter_map
+      (fun line ->
+        match String.split_on_char ' ' line with
+        | [ "import"; "*"; "as"; local; "from"; quoted ] ->
+            let file = String.sub quoted 3 (String.length quoted - 5) in
+            let ident = Of_optimized.module_ident (Filename.remove_extension file) in
+            if String.equal local ident then None else Some (local, ident)
+        | _ -> None)
+      lines
+  in
+  let body =
+    List.filter_map
+      (fun line ->
+        let keyword = "export" in
+        if String.starts_with ~prefix:"import " line then None
+        else if String.starts_with ~prefix:keyword line then
+          Some
+            ("return"
+            ^ String.sub line (String.length keyword)
+                (String.length line - String.length keyword))
+        else Some line)
+      lines
+    |> String.concat "\n" |> String.trim
+  in
+  Printf.sprintf "const %s = ((%s) => {\n%s\n})(%s);"
     (Of_optimized.module_ident name)
-    (body source)
+    (String.concat ", " (List.map fst renamed))
+    body
+    (String.concat ", " (List.map snd renamed))
 
 let global_name = "Dartea"
 
-let of_modules ~entry_module ~declaration ~flags modules =
+type start = Program of { flags : Ast.expr } | Still
+
+let of_modules ~entry_module ~declaration ~start modules =
+  let main = Of_optimized.module_ident entry_module ^ "." ^ declaration in
+  let mounted =
+    match start with
+    | Program { flags } ->
+        Printf.sprintf "%s, config.node, (%s)(config.flags, \"flags\")" main
+          (To_string.expr_to_string flags)
+    | Still -> Printf.sprintf "%s(%s), config.node, undefined" Runtime.still main
+  in
   Printf.sprintf
-    "%s\n\n%s\nglobalThis.%s = {\n  %s: {\n    init: (config) =>\n      %s(%s.%s, config.node, (%s)(config.flags, \"flags\")),\n  },\n};\n"
+    "%s\n\n%s\nglobalThis.%s = {\n  %s: {\n    init: (config) =>\n      %s(%s),\n  },\n};\n"
     (String.concat "\n\n" (List.map wrap modules))
     Runtime.engine_source global_name
     (Of_optimized.module_ident entry_module)
-    Runtime.mount
-    (Of_optimized.module_ident entry_module)
-    declaration (To_string.expr_to_string flags)
+    Runtime.mount mounted
 
 let sandwich ~title ~entry_module ~notice script =
   let heading = Option.fold ~none:"" ~some:(fun text -> "<!--\n" ^ text ^ "-->\n") notice in

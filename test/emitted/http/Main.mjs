@@ -17,7 +17,7 @@ const $$r0 = ($$b, $$put, $$v) => {
   $$put($$b, 2, model$1.failure);
   $$put($$b, 3, Fetch);
 };
-const init = $p0 => [{ greeting: "", answer: "", failure: "" }, Http.get({ url: "/hello", expect: Http.expectString(Got) })];
+const init = $p0 => [{ answer: "", failure: "", greeting: "" }, Http.get({ expect: Http.expectString(Got), url: "/hello" })];
 const describe = problem => {
   if (problem.TAG === "BadUrl") {
     const url = problem._0;
@@ -42,7 +42,7 @@ const describe = problem => {
 };
 const update = (msg, model) => {
   if (msg === "Fetch") {
-    return [model, Http.post({ url: "/double", body: Http.jsonBody(Json$Encode.object({ hd: ["n", Json$Encode.$$int(21)], tl: 0 })), expect: Http.expectJson(Posted, Json$Decode.field("doubled", Json$Decode.$$int)) })];
+    return [model, Http.post({ body: Http.jsonBody(Json$Encode.object({ hd: ["n", Json$Encode.$$int(21)], tl: 0 })), expect: Http.expectJson(Posted, Json$Decode.field("doubled", Json$Decode.$$int)), url: "/double" })];
   } else {
     if (msg.TAG === "Got") {
       switch (msg._0.TAG) {
@@ -51,21 +51,21 @@ const update = (msg, model) => {
           return [{ answer: model.answer, failure: model.failure, greeting: greeting }, Platform$Cmd.none];
         case "Err":
           const problem$2 = msg._0._0;
-          return [{ greeting: model.greeting, answer: model.answer, failure: describe(problem$2) }, Platform$Cmd.none];
+          return [{ answer: model.answer, failure: describe(problem$2), greeting: model.greeting }, Platform$Cmd.none];
       }
     } else {
       switch (msg._0.TAG) {
         case "Ok":
           const doubled = msg._0._0;
-          return [{ greeting: model.greeting, failure: model.failure, answer: $$String.fromInt(doubled) }, Platform$Cmd.none];
+          return [{ answer: $$String.fromInt(doubled), failure: model.failure, greeting: model.greeting }, Platform$Cmd.none];
         case "Err":
           const problem$1 = msg._0._0;
-          return [{ greeting: model.greeting, answer: model.answer, failure: describe(problem$1) }, Platform$Cmd.none];
+          return [{ answer: model.answer, failure: describe(problem$1), greeting: model.greeting }, Platform$Cmd.none];
       }
     }
   }
 };
 const view = model$1 => ({ TAG: "block", form: $$form0, refresh: $$r0, a0: model$1 });
-const main = Browser.element({ init: init, view: view, update: update, subscriptions: $p0$1 => Platform$Sub.none });
-const Model = ($a0, $a1, $a2) => ({ greeting: $a0, answer: $a1, failure: $a2 });
+const main = Browser.element({ init: init, subscriptions: $p0$1 => Platform$Sub.none, update: update, view: view });
+const Model = ($a0, $a1, $a2) => ({ answer: $a1, failure: $a2, greeting: $a0 });
 export { Fetch, Got, Model, Posted, main };

@@ -1,5 +1,6 @@
 import * as Dartea_runtime from "./Dartea_runtime.mjs";
 import * as Dartea_json from "./Dartea_json.mjs";
+import * as Char from "./Char.mjs";
 import * as Json$Encode from "./Json.Encode.mjs";
 import * as List from "./List.mjs";
 import * as Maybe from "./Maybe.mjs";
@@ -19,7 +20,7 @@ const decodeString = (decoder, text) => {
     const decode$1 = decoder._0;
     return decode$1(Dartea_json.$$Json$unsafeParse(text));
   } else {
-    return Result.Err(Failure("This is not valid JSON!", Dartea_json.$$Json$unsafeParse("null")));
+    return Result.Err(Failure("This is not valid JSON! " + Dartea_json.$$Json$problem(text), Json$Encode.string(text)));
   }
 };
 const succeed = given => Decoder($p0 => Result.Ok(given));
@@ -194,47 +195,101 @@ const nullable = decoder$10 => {
   const decoders$2 = { hd: $$null(Maybe.Nothing), tl: { hd: map(Maybe.Just, decoder$10), tl: 0 } };
   return Decoder(input$14 => tried(decoders$2, input$14, 0));
 };
-const errorToString = error$6 => {
-  switch (error$6.TAG) {
-    case "Field":
-      const name$1 = error$6._0;
-      const inner = error$6._1;
-      return "At field `" + (name$1 + ("`:\n" + ("    " + errorToString(inner))));
-    case "Index":
-      const spot = error$6._0;
-      const inner$1 = error$6._1;
-      return "At index " + ($$String.fromInt(spot) + (":\n" + ("    " + errorToString(inner$1))));
-    case "OneOf":
-      const failures$1 = error$6._0;
-      if (failures$1 === 0) {
-        return "Ran into a Json.Decode.oneOf with no possibilities!";
-      } else {
-        return "I ran into the following problems:\n" + $$String.join("\n", List.map(errorToString, failures$1));
-      }
-    case "Failure":
-      const message$1 = error$6._0;
-      const given$9 = error$6._1;
-      return message$1 + (", but instead got: " + Json$Encode.encode(0, given$9));
+const errorToStringHelp = (error$6, context) => {
+  while (true) {
+    switch (error$6.TAG) {
+      case "Field":
+        const f = error$6._0;
+        const err = error$6._1;
+        const $s18 = $$String.uncons(f);
+        let $s19;
+        if ($s18 === "Nothing") {
+          $s19 = false;
+        } else {
+          const $$char = $s18._0[0];
+          const rest$1 = $s18._0[1];
+          $s19 = Char.isAlpha($$char) && $$String.all(Char.isAlphaNum, rest$1);
+        }
+        const isSimple = $s19;
+        const fieldName = isSimple ? "." + f : "['" + (f + "']");
+        const $s20 = err;
+        const $s21 = { hd: fieldName, tl: context };
+        error$6 = $s20;
+        context = $s21;
+        continue;
+      case "Index":
+        const i = error$6._0;
+        const err$1 = error$6._1;
+        const indexName = "[" + ($$String.fromInt(i) + "]");
+        const $s22 = err$1;
+        const $s23 = { hd: indexName, tl: context };
+        error$6 = $s22;
+        context = $s23;
+        continue;
+      case "OneOf":
+        const errors = error$6._0;
+        if (errors === 0) {
+          let $s27;
+          if (context === 0) {
+            $s27 = "!";
+          } else {
+            $s27 = " at json" + $$String.join("", List.reverse(context));
+          }
+          return "Ran into a Json.Decode.oneOf with no possibilities" + $s27;
+        } else {
+          if (errors.tl === 0) {
+            const err$2 = errors.hd;
+            const $s25 = err$2;
+            const $s26 = context;
+            error$6 = $s25;
+            context = $s26;
+            continue;
+          } else {
+            let $s24;
+            if (context === 0) {
+              $s24 = "Json.Decode.oneOf";
+            } else {
+              $s24 = "The Json.Decode.oneOf at json" + $$String.join("", List.reverse(context));
+            }
+            const starter = $s24;
+            const introduction = starter + (" failed in the following " + ($$String.fromInt(List.length(errors)) + " ways:"));
+            return $$String.join("\n\n", { hd: introduction, tl: List.indexedMap(errorOneOf, errors) });
+          }
+        }
+      case "Failure":
+        const msg = error$6._0;
+        const json = error$6._1;
+        let $s28;
+        if (context === 0) {
+          $s28 = "Problem with the given value:\n\n";
+        } else {
+          $s28 = "Problem with the value at json" + ($$String.join("", List.reverse(context)) + ":\n\n    ");
+        }
+        const introduction$1 = $s28;
+        return introduction$1 + ($$String.join("\n    ", $$String.split("\n", Json$Encode.encode(4, json))) + ("\n\n" + msg));
+    }
   }
 };
+const errorOneOf = (i$1, error$7) => "\n\n(" + ($$String.fromInt(i$1 + 1) + (") " + $$String.join("\n    ", $$String.split("\n", errorToStringHelp(error$7, 0)))));
+const errorToString = error$8 => errorToStringHelp(error$8, 0);
 const map4 = (func, one$1, other, third$1, fourth) => andThen(a => map3(Dartea_runtime.$$apply1(func, a), other, third$1, fourth), one$1);
 const map5 = (func$1, one$2, other$1, third$2, fourth$1, fifth) => andThen(a$1 => map4(Dartea_runtime.$$apply1(func$1, a$1), other$1, third$2, fourth$1, fifth), one$2);
 const map6 = (func$2, one$3, other$2, third$3, fourth$2, fifth$1, sixth) => andThen(a$2 => map5(Dartea_runtime.$$apply1(func$2, a$2), other$2, third$3, fourth$2, fifth$1, sixth), one$3);
 const map7 = (func$3, one$4, other$3, third$4, fourth$3, fifth$2, sixth$1, seventh) => andThen(a$3 => map6(Dartea_runtime.$$apply1(func$3, a$3), other$3, third$4, fourth$3, fifth$2, sixth$1, seventh), one$4);
 const map8 = (func$4, one$5, other$4, third$5, fourth$4, fifth$3, sixth$2, seventh$1, eighth) => andThen(a$4 => map7(Dartea_runtime.$$apply1(func$4, a$4), other$4, third$5, fourth$4, fifth$3, sixth$2, seventh$1, eighth), one$5);
 const lazy = thunk => {
-  const given$10 = null;
-  return andThen(thunk, Decoder($p0$1 => Result.Ok(given$10)));
+  const given$9 = null;
+  return andThen(thunk, Decoder($p0$1 => Result.Ok(given$9)));
 };
 const oneOrMoreHelp = (func$5, values) => {
   if (values === 0) {
     return Decoder(input$15 => Result.Err(Failure("a ARRAY with at least ONE element", input$15)));
   } else {
     const first$2 = values.hd;
-    const rest$1 = values.tl;
-    const given$11 = Dartea_runtime.$$apply2(func$5, first$2, rest$1);
-    return Decoder($p0$2 => Result.Ok(given$11));
+    const rest$2 = values.tl;
+    const given$10 = Dartea_runtime.$$apply2(func$5, first$2, rest$2);
+    return Decoder($p0$2 => Result.Ok(given$10));
   }
 };
-const oneOrMore = (func$6, decoder$11) => andThen($s18 => oneOrMoreHelp(func$6, $s18), list(decoder$11));
+const oneOrMore = (func$6, decoder$11) => andThen($s29 => oneOrMoreHelp(func$6, $s29), list(decoder$11));
 export { Failure, Field, Index, OneOf, andThen, at, bool, decodeString, decodeValue, errorToString, fail, field, $$float, index, $$int, lazy, list, map, map2, map3, map4, map5, map6, map7, map8, maybe, $$null, nullable, oneOf, oneOrMore, string, succeed, value };

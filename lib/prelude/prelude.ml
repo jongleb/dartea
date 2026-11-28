@@ -21,6 +21,16 @@ type t =
   | Platform_sub [@rename "Platform.Sub"]
   | Result [@rename "Result"]
   | String [@rename "String"]
+  | Bytes [@rename "Bytes"]
+  | Bytes_encode [@rename "Bytes.Encode"]
+  | Bytes_decode [@rename "Bytes.Decode"]
+  | File [@rename "File"]
+  | File_download [@rename "File.Download"]
+  | File_select [@rename "File.Select"]
+  | Debug [@rename "Debug"]
+  | Array [@rename "Array"]
+  | Elm_jsarray [@rename "Elm.JsArray"]
+  | Regex [@rename "Regex"]
   | Random [@rename "Random"]
   | Parser [@rename "Parser"]
   | Parser_advanced [@rename "Parser.Advanced"]
@@ -40,6 +50,17 @@ type t =
   | Url_parser_internal [@rename "Url.Parser.Internal"]
   | Url_parser_query [@rename "Url.Parser.Query"]
   | VirtualDom [@rename "VirtualDom"]
+  | Math_vector2 [@rename "Math.Vector2"]
+  | Math_vector3 [@rename "Math.Vector3"]
+  | Math_vector4 [@rename "Math.Vector4"]
+  | Math_matrix4 [@rename "Math.Matrix4"]
+  | Webgl [@rename "WebGL"]
+  | Webgl_internal [@rename "WebGL.Internal"]
+  | Webgl_settings [@rename "WebGL.Settings"]
+  | Webgl_settings_blend [@rename "WebGL.Settings.Blend"]
+  | Webgl_settings_depthtest [@rename "WebGL.Settings.DepthTest"]
+  | Webgl_settings_stenciltest [@rename "WebGL.Settings.StencilTest"]
+  | Webgl_texture [@rename "WebGL.Texture"]
 [@@deriving enumerate, to_string]
 
 let name = to_string
@@ -53,7 +74,8 @@ let of_known (known : Primitives.Known_type.t) =
 let packages =
   [
     "elm/core"; "elm/json"; "elm/html"; "elm/browser"; "elm/time";
-    "elm/virtual-dom"; "elm/url"; "elm/http"; "elm/svg"; "elm/parser"; "elm/random";
+    "elm/virtual-dom"; "elm/url"; "elm/http"; "elm/svg"; "elm/parser"; "elm/random"; "elm/regex"; "elm/bytes"; "elm/file";
+    "elm-explorations/linear-algebra"; "elm-explorations/webgl";
   ]
 
 let derived_from source copyright =
@@ -66,19 +88,29 @@ let derived_from source copyright =
 let derived module_ =
   match module_ with
   | Html_attributes -> derived_from "elm/html" "Copyright (c) 2014-present Evan Czaplicki"
-  | Browser | Browser_events | Browser_navigation ->
+  | Browser | Browser_dom | Browser_events | Browser_navigation ->
       derived_from "elm/browser" "Copyright 2017-present Evan Czaplicki"
   | Url | Url_builder | Url_parser | Url_parser_internal | Url_parser_query ->
       derived_from "elm/url" "Copyright 2017-present Evan Czaplicki"
   | Http -> derived_from "elm/http" "Copyright 2014-present Evan Czaplicki"
+  | Bytes | Bytes_encode | Bytes_decode ->
+      derived_from "elm/bytes" "Copyright (c) 2018-present, Evan Czaplicki"
+  | File | File_download | File_select ->
+      derived_from "elm/file" "Copyright (c) 2018-present, Evan Czaplicki"
+  | Regex -> derived_from "elm/regex" "Copyright (c) 2017-present, Evan Czaplicki"
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 ->
+      derived_from "elm-explorations/linear-algebra" "Copyright (c) 2014, John P Mayer, Jr"
+  | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
+      derived_from "elm-explorations/webgl" "Copyright (c) 2014, John P Mayer, Jr"
   | Random -> derived_from "elm/random" "Copyright (c) 2018-present, Evan Czaplicki"
   | Parser | Parser_advanced ->
       derived_from "elm/parser" "Copyright (c) 2017-present, Evan Czaplicki"
   | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy ->
       derived_from "elm/svg" "Copyright (c) 2014-present, Evan Czaplicki"
-  | Basics | Bitwise | Char | Dict | List | Maybe | Result | Set | Tuple ->
+  | Array | Basics | Bitwise | Char | Debug | Dict | Elm_jsarray | List | Maybe
+  | Result | Set | Tuple ->
       derived_from "elm/core" "Copyright 2014-present Evan Czaplicki"
-  | VirtualDom | Html | Html_events | Html_keyed | Html_lazy | Browser_dom
+  | VirtualDom | Html | Html_events | Html_keyed | Html_lazy
   | Json_decode | Json_encode | Time | Platform | Platform_cmd | Platform_sub
   | String | Task ->
       []
@@ -110,6 +142,16 @@ let source = function
   | Result -> Prelude_source.result
   | String -> Prelude_source.string
   | Random -> Prelude_source.random
+  | Bytes -> Prelude_source.bytes
+  | Bytes_encode -> Prelude_source.bytes_encode
+  | Bytes_decode -> Prelude_source.bytes_decode
+  | File -> Prelude_source.file
+  | File_download -> Prelude_source.file_download
+  | File_select -> Prelude_source.file_select
+  | Debug -> Prelude_source.debug
+  | Array -> Prelude_source.array
+  | Elm_jsarray -> Prelude_source.elm_jsarray
+  | Regex -> Prelude_source.regex
   | Parser -> Prelude_source.parser
   | Parser_advanced -> Prelude_source.parser_advanced
   | Set -> Prelude_source.set
@@ -128,15 +170,27 @@ let source = function
   | Url_parser_internal -> Prelude_source.url_parser_internal
   | Url_parser_query -> Prelude_source.url_parser_query
   | VirtualDom -> Prelude_source.virtual_dom
+  | Math_vector2 -> Prelude_source.math_vector2
+  | Math_vector3 -> Prelude_source.math_vector3
+  | Math_vector4 -> Prelude_source.math_vector4
+  | Math_matrix4 -> Prelude_source.math_matrix4
+  | Webgl -> Prelude_source.webgl
+  | Webgl_internal -> Prelude_source.webgl_internal
+  | Webgl_settings -> Prelude_source.webgl_settings
+  | Webgl_settings_blend -> Prelude_source.webgl_settings_blend
+  | Webgl_settings_depthtest -> Prelude_source.webgl_settings_depthtest
+  | Webgl_settings_stenciltest -> Prelude_source.webgl_settings_stenciltest
+  | Webgl_texture -> Prelude_source.webgl_texture
 
 let imported_by_default = function
-  | Basics | Char | List | Maybe | Platform | Platform_cmd | Platform_sub | Result
-  | String | Tuple ->
+  | Basics | Char | Debug | List | Maybe | Platform | Platform_cmd | Platform_sub
+  | Result | String | Tuple ->
       true
   | Browser | Browser_dom | Browser_events | Browser_navigation | Dict | Html
   | Html_attributes | Html_events | Html_keyed | Html_lazy | Http | Json_decode
   | Json_encode | Task | Time | Url | Url_builder | Url_parser
-  | Url_parser_internal | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy ->
+  | Url_parser_internal | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       false
 
 let exposed_by_default = function
@@ -156,11 +210,12 @@ let exposed_by_default = function
   | Platform_sub ->
       Canonical.Exposed.Only
         [ Canonical.Exposed.Type { name = "Sub"; ctors_exposed = false } ]
-  | Browser | Browser_dom | Browser_events | Browser_navigation | Char | Dict
-  | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
+  | Browser | Browser_dom | Browser_events | Browser_navigation | Char | Debug
+  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
   | Json_decode | Json_encode | List | String | Task | Time | Tuple | Url
   | Url_builder | Url_parser | Url_parser_internal | Url_parser_query | VirtualDom
-  | Set | Bitwise | Parser | Parser_advanced | Random | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy ->
+  | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       Canonical.Exposed.Only []
 
 let alias_by_default module_ =
@@ -168,10 +223,11 @@ let alias_by_default module_ =
   | Platform_cmd -> Some "Cmd"
   | Platform_sub -> Some "Sub"
   | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
-  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
+  | Debug | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
   | Json_decode | Json_encode | List | Maybe | Platform | Result | String | Task
   | Time | Tuple | Url | Url_builder | Url_parser | Url_parser_internal
-  | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy ->
+  | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       None
 
 let default_imports : Canonical.Import.t list =
@@ -184,3 +240,19 @@ let default_imports : Canonical.Import.t list =
         region = Data.Region.nowhere;
       })
     (List.filter imported_by_default all)
+
+let implicit_imports module_ =
+  match module_ with
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl
+  | Webgl_internal | Webgl_settings | Webgl_settings_blend
+  | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
+      default_imports
+  | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
+  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
+  | Json_decode | Json_encode | List | Maybe | Platform | Platform_cmd
+  | Platform_sub | Result | String | Bytes | Bytes_encode | Bytes_decode | File
+  | File_download | File_select | Debug | Array | Elm_jsarray | Regex | Random
+  | Parser | Parser_advanced | Set | Bitwise | Svg | Svg_attributes | Svg_events
+  | Svg_keyed | Svg_lazy | Task | Time | Tuple | Url | Url_builder | Url_parser
+  | Url_parser_internal | Url_parser_query | VirtualDom ->
+      []

@@ -234,6 +234,131 @@ let test_our_own_packages_are_skipped _ =
   Sample.written ~folder ~path:"src/Main.elm" Sample.starter;
   assert_equal ~printer:Sample.names [ "Main" ] (names (sources_of folder))
 
+let test_a_package_file_nobody_imports_is_not_read _ =
+  let folder = Sample.folder () in
+  Sample.written ~folder ~path:"elm.json"
+    (depending_on [ ("gleb/thing", "1.0.0") ]);
+  Sample.written ~folder ~path:"src/Main.elm" main;
+  vendored ~folder ~package:"gleb/thing/1.0.0" ~path:"Deep/Thing.elm" thing;
+  vendored ~folder ~package:"gleb/thing/1.0.0" ~path:"Old/Syntax.elm"
+    "module Old.Syntax exposing (..)\n\nimport Regex exposing (HowMany(All))\n";
+  vendored ~folder ~package:"gleb/thing/1.0.0" ~path:"Main.elm"
+    "module Main exposing (main)\n\nmain = 0\n";
+  assert_bool "the project did not compile"
+    (List.mem "Deep.Thing" (compiled (sources_of folder)))
+
+let test_an_imported_broken_package_file_is_reported _ =
+  let folder = Sample.folder () in
+  Sample.written ~folder ~path:"elm.json"
+    (depending_on [ ("gleb/thing", "1.0.0") ]);
+  Sample.written ~folder ~path:"src/Main.elm" main;
+  vendored ~folder ~package:"gleb/thing/1.0.0" ~path:"Deep/Thing.elm"
+    "module Deep.Thing exposing (answer)\n\nanswer = (\n";
+  let outcome =
+    Dartea.Compiler.compile_modules ~entry:None (sources_of folder)
+  in
+  match outcome.errors with
+  | { problem = Syntax _; region; _ } :: _ ->
+      assert_equal ~printer:Fun.id
+        ".dartea/packages/gleb/thing/1.0.0/src/Deep/Thing.elm" region.file
+  | _ -> assert_failure "the broken package file was not reported"
+
+let test_an_alias_expands_through_a_hidden_alias _ =
+  let folder = Sample.folder () in
+  Sample.written ~folder ~path:"elm.json" (depending_on []);
+  Sample.written ~folder ~path:"src/Grid.elm"
+    {|module Grid exposing (Grid, origin)
+
+
+type alias Cell a =
+    { val : a, pos : ( Int, Int ) }
+
+
+type alias Grid a =
+    List (Cell a)
+
+
+origin : a -> Grid a
+origin value =
+    [ Cell value ( 0, 0 ) ]
+|};
+  Sample.written ~folder ~path:"src/Main.elm"
+    {|module Main exposing (main)
+
+import Grid exposing (Grid)
+
+
+cells : List (Grid Int)
+cells =
+    [ [ { val = 1, pos = ( 2, 3 ) } ], Grid.origin 4 ]
+
+
+main : Int
+main =
+    List.length cells
+|};
+  assert_bool "the hidden alias was not expanded"
+    (List.mem "Main" (compiled (sources_of folder)))
+
+let test_an_alias_expands_from_a_module_not_imported_here _ =
+  let folder = Sample.folder () in
+  Sample.written ~folder ~path:"elm.json" (depending_on []);
+  Sample.written ~folder ~path:"src/Channel.elm"
+    {|module Channel exposing (Channel, silent)
+
+
+type alias Channel =
+    { volume : Int }
+
+
+silent : Channel
+silent =
+    { volume = 0 }
+|};
+  Sample.written ~folder ~path:"src/Sound.elm"
+    {|module Sound exposing (Sound, quiet)
+
+import Channel exposing (Channel)
+
+
+type alias Sound =
+    { left : Channel, right : Channel }
+
+
+quiet : Sound
+quiet =
+    { left = Channel.silent, right = Channel.silent }
+|};
+  Sample.written ~folder ~path:"src/Main.elm"
+    {|module Main exposing (main)
+
+import Sound exposing (Sound)
+
+
+louder : Sound -> Sound
+louder sound =
+    { sound | left = { volume = sound.left.volume + 1 } }
+
+
+main : Int
+main =
+    (louder Sound.quiet).left.volume
+|};
+  assert_bool "the alias from a module not imported here was not expanded"
+    (List.mem "Main" (compiled (sources_of folder)))
+
+let test_two_modules_can_share_an_alias _ =
+  let folder = Sample.folder () in
+  Sample.written ~folder ~path:"elm.json" (depending_on []);
+  Sample.written ~folder ~path:"src/Codec/Encode.elm"
+    "module Codec.Encode exposing (encode)\n\n\nencode : Int -> Int\nencode n =\n    n + 1\n";
+  Sample.written ~folder ~path:"src/Codec/Decode.elm"
+    "module Codec.Decode exposing (decode)\n\n\ndecode : Int -> Int\ndecode n =\n    n - 1\n";
+  Sample.written ~folder ~path:"src/Main.elm"
+    "module Main exposing (main)\n\nimport Codec.Decode as Codec\nimport Codec.Encode as Codec\n\n\nmain : Int\nmain =\n    Codec.decode (Codec.encode 1)\n";
+  assert_bool "one alias over two modules did not resolve"
+    (List.mem "Main" (compiled (sources_of folder)))
+
 let test_a_missing_package_is_refused _ =
   let folder = Sample.folder () in
   Sample.written ~folder ~path:"elm.json"
@@ -472,6 +597,15 @@ let suite =
     "a_package_is_not_a_root" >:: test_a_package_is_not_a_root;
     "our_own_packages_are_skipped" >:: test_our_own_packages_are_skipped;
     "a_missing_package_is_refused" >:: test_a_missing_package_is_refused;
+    "a_package_file_nobody_imports_is_not_read"
+    >:: test_a_package_file_nobody_imports_is_not_read;
+    "an_imported_broken_package_file_is_reported"
+    >:: test_an_imported_broken_package_file_is_reported;
+    "an_alias_expands_through_a_hidden_alias"
+    >:: test_an_alias_expands_through_a_hidden_alias;
+    "an_alias_expands_from_a_module_not_imported_here"
+    >:: test_an_alias_expands_from_a_module_not_imported_here;
+    "two_modules_can_share_an_alias" >:: test_two_modules_can_share_an_alias;
     "a_manifest_and_a_lock_bring_a_package_in"
     >:: test_a_manifest_and_a_lock_bring_a_package_in;
     "a_manifest_without_a_lock_is_refused"

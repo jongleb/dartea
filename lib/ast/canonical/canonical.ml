@@ -245,6 +245,7 @@ module Expr = struct
 
   and expr =
     | Expr_char of string
+    | Expr_shader of Data.Shader.t
     | Expr_string of string
     | Expr_int of int
     | Expr_float of float
@@ -312,6 +313,7 @@ module Expr = struct
       | Expr_string text -> same (Expr_string text)
       | Expr_int value -> same (Expr_int value)
       | Expr_char letter -> same (Expr_char letter)
+      | Expr_shader shader -> same (Expr_shader shader)
       | Expr_unit -> same Expr_unit
       | Expr_accessor field -> same (Expr_accessor field)
       | Expr_access { expr; field } -> same (Expr_access { expr = go expr; field })

@@ -154,12 +154,75 @@ const $$Time$every = (interval, tagger) => ({
   _2: (dispatch, now) => dispatch(tagger(now)),
 });
 
-const $$Dom$focus = (id) => async () => {
-  const found = document.getElementById(id);
-  if (!found) throw { TAG: "NotFound", _0: id };
-  found.focus();
-  return null;
+const $$nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+const $$withNode = (id, doStuff) => async () => {
+  await $$nextFrame();
+  const node = document.getElementById(id);
+  if (!node) throw { _0: id };
+  return doStuff(node);
 };
+
+const $$Browser$withWindow = (doStuff) => async () => {
+  await $$nextFrame();
+  return doStuff();
+};
+
+const $$Browser$call = (functionName, id) =>
+  $$withNode(id, (node) => {
+    node[functionName]();
+    return null;
+  });
+
+const $$scene = () => {
+  const body = document.body;
+  const elem = document.documentElement;
+  return {
+    width: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
+    height: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight),
+  };
+};
+
+const $$Browser$getViewport = () => ({
+  scene: $$scene(),
+  viewport: {
+    x: window.pageXOffset,
+    y: window.pageYOffset,
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  },
+});
+
+const $$Browser$setViewport = (x, y) =>
+  $$Browser$withWindow(() => {
+    window.scroll(x, y);
+    return null;
+  });
+
+const $$Browser$getViewportOf = (id) =>
+  $$withNode(id, (node) => ({
+    scene: { width: node.scrollWidth, height: node.scrollHeight },
+    viewport: { x: node.scrollLeft, y: node.scrollTop, width: node.clientWidth, height: node.clientHeight },
+  }));
+
+const $$Browser$setViewportOf = (id, x, y) =>
+  $$withNode(id, (node) => {
+    node.scrollLeft = x;
+    node.scrollTop = y;
+    return null;
+  });
+
+const $$Browser$getElement = (id) =>
+  $$withNode(id, (node) => {
+    const rect = node.getBoundingClientRect();
+    const x = window.pageXOffset;
+    const y = window.pageYOffset;
+    return {
+      scene: $$scene(),
+      viewport: { x, y, width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
+      element: { x: x + rect.left, y: y + rect.top, width: rect.width, height: rect.height },
+    };
+  });
 
 const $$Http$requests = new Map();
 const $$Http$watchers = new Map();
@@ -451,6 +514,79 @@ const $$Browser$onAnimationFrameDelta = (toMsg) =>
 const $$VirtualDom$noJavaScriptUri = (value) =>
   /^javascript:/i.test(value.replace(/\s/g, "")) ? "" : value;
 
+const $$fileList = (items) => {
+  let list = 0;
+  for (let index = items.length - 1; index >= 0; index--) list = { hd: items[index], tl: list };
+  return list;
+};
+
+const $$File$fromValue = (value) =>
+  typeof File !== "undefined" && value instanceof File ? { _0: value } : "Nothing";
+
+const $$File$name = (file) => file.name;
+
+const $$File$mime = (file) => file.type;
+
+const $$File$size = (file) => file.size;
+
+const $$File$lastModified = (file) => file.lastModified;
+
+const $$fileLink = {};
+
+const $$fileClick = (node) => node.dispatchEvent(new MouseEvent("click"));
+
+const $$File$download = (name, mime, content) => () =>
+  new Promise(() => {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    $$fileLink.node ??= document.createElement("a");
+    $$fileLink.node.href = url;
+    $$fileLink.node.download = name;
+    $$fileClick($$fileLink.node);
+    URL.revokeObjectURL(url);
+  });
+
+const $$File$downloadUrl = (href) => () =>
+  new Promise(() => {
+    $$fileLink.node ??= document.createElement("a");
+    const node = $$fileLink.node;
+    node.href = href;
+    node.download = "";
+    if (node.origin !== location.origin) node.target = "_blank";
+    $$fileClick(node);
+  });
+
+const $$File$makeBytesSafeForInternetExplorer = (bytes) =>
+  new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+const $$filePicker = (mimes, multiple, chosen) => () =>
+  new Promise((resolve) => {
+    const node = document.createElement("input");
+    node.type = "file";
+    node.multiple = multiple;
+    node.accept = $$toArray(mimes).join(",");
+    node.addEventListener("change", (event) => resolve(chosen([...event.target.files])));
+    $$fileClick(node);
+  });
+
+const $$File$uploadOne = (mimes) => $$filePicker(mimes, false, (files) => files[0]);
+
+const $$File$uploadOneOrMore = (mimes) =>
+  $$filePicker(mimes, true, ([first, ...rest]) => [first, $$fileList(rest)]);
+
+const $$fileRead = (blob, read, result) => (signal) =>
+  new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.addEventListener("loadend", () => resolve(result(reader.result)));
+    signal?.addEventListener("abort", () => reader.abort());
+    reader[read](blob);
+  });
+
+const $$File$toString = (blob) => $$fileRead(blob, "readAsText", (text) => text);
+
+const $$File$toBytes = (blob) => $$fileRead(blob, "readAsArrayBuffer", (buffer) => new DataView(buffer));
+
+const $$File$toUrl = (blob) => $$fileRead(blob, "readAsDataURL", (url) => url);
+
 const $$Url$percentEncode = (text) => encodeURIComponent(text);
 
 const $$Url$percentDecode = (text) => {
@@ -475,6 +611,19 @@ export {
   $$Browser$onAnimationFrame,
   $$Browser$onAnimationFrameDelta,
   $$VirtualDom$noJavaScriptUri,
+  $$File$fromValue,
+  $$File$name,
+  $$File$mime,
+  $$File$size,
+  $$File$lastModified,
+  $$File$download,
+  $$File$downloadUrl,
+  $$File$makeBytesSafeForInternetExplorer,
+  $$File$uploadOne,
+  $$File$uploadOneOrMore,
+  $$File$toString,
+  $$File$toBytes,
+  $$File$toUrl,
   $$Url$percentEncode,
   $$Url$percentDecode,
   $$Http$emptyBody,
@@ -492,7 +641,13 @@ export {
   $$Task$onError,
   $$Task$attempt,
   $$Task$perform,
-  $$Dom$focus,
+  $$Browser$withWindow,
+  $$Browser$call,
+  $$Browser$getViewport,
+  $$Browser$setViewport,
+  $$Browser$getViewportOf,
+  $$Browser$setViewportOf,
+  $$Browser$getElement,
   $$Time$every,
   $$Port$wiring,
   $$VirtualDom$on,

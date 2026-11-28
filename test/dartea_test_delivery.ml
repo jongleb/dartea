@@ -207,13 +207,13 @@ main =
       assert_equal ~printer:Fun.id "main" declaration
   | problem -> assert_failure (Diagnostic.Project_error.show problem)
 
-let test_browser_needs_a_program _ =
+let test_browser_needs_a_view_or_a_program _ =
   match
     refused ~delivery:page ~output:"index.html"
       (outcome_of ~entry:(Some "Main") Sample.starter)
   with
   | Bad_entry { expected; found; _ } ->
-      assert_equal ~printer:Fun.id "Platform.Program" expected;
+      assert_equal ~printer:Fun.id "Html, Svg, and Programs" expected;
       assert_equal ~printer:Fun.id "String" found
   | problem -> assert_failure (Diagnostic.Project_error.show problem)
 
@@ -429,8 +429,104 @@ let test_random_commands_share_one_seed _ =
     "rolls 3 in range seeded by the clock advancing"
     (printed_by ~program:random_program ~stub:random_stub)
 
+let still_stub =
+  Sample.dom
+  ^ {|const host = await mounted();
+console.log(shown(host) + " " + (found(host, "circle")?.namespace ?? "no svg"));
+|}
+
+let test_a_view_is_a_page _ =
+  assert_equal ~printer:Fun.id "Hello! no svg"
+    (printed_by
+       ~program:
+         {|module Main exposing (main)
+
+import Html exposing (div, text)
+
+
+main =
+    div [] [ text "Hello!" ]
+|}
+       ~stub:still_stub)
+
+let test_an_svg_is_a_page _ =
+  assert_equal ~printer:Fun.id "http://www.w3.org/2000/svg"
+    (printed_by
+       ~program:
+         {|module Main exposing (main)
+
+import Svg exposing (circle, svg)
+import Svg.Attributes exposing (r)
+
+
+main : Svg.Svg msg
+main =
+    svg [] [ circle [ r "4" ] [] ]
+|}
+       ~stub:still_stub)
+
+let file_program = {|module Main exposing (main)
+
+import Browser
+import File exposing (File)
+import Html exposing (Html, text)
+import Json.Decode as Decode
+import Time
+
+
+view : String -> Html ()
+view model =
+    text model
+
+
+shown : Decode.Value -> String
+shown flags =
+    case Decode.decodeValue (Decode.field "file" File.decoder) flags of
+        Ok file ->
+            String.join " "
+                [ File.name file
+                , File.mime file
+                , String.fromInt (File.size file)
+                , String.fromInt (Time.posixToMillis (File.lastModified file))
+                , case Decode.decodeValue File.decoder (Decode.field "file" Decode.value |> always flags) of
+                    Ok _ ->
+                        "an object is a file"
+
+                    Err error ->
+                        Decode.errorToString error |> String.lines |> List.reverse |> List.head |> Maybe.withDefault ""
+                ]
+
+        Err error ->
+            Decode.errorToString error
+
+
+main : Program Decode.Value String ()
+main =
+    Browser.element
+        { init = \flags -> ( shown flags, Cmd.none )
+        , view = view
+        , update = \_ model -> ( model, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+|}
+
+let file_stub =
+  Sample.dom
+  ^ {|const host = await launched({
+  file: new File(["hello"], "note.txt", { type: "text/plain", lastModified: 1234 }),
+});
+console.log(shown(host));
+|}
+
+let test_a_file_comes_in_through_flags _ =
+  assert_equal ~printer:Fun.id "note.txt text/plain 5 1234 Expecting a FILE"
+    (printed_by ~program:file_program ~stub:file_stub)
+
 let suite =
   [
+    "a_file_comes_in_through_flags" >:: test_a_file_comes_in_through_flags;
+    "a_view_is_a_page" >:: test_a_view_is_a_page;
+    "an_svg_is_a_page" >:: test_an_svg_is_a_page;
     "random_commands_share_one_seed" >:: test_random_commands_share_one_seed;
     "svg_lands_in_its_namespace" >:: test_svg_lands_in_its_namespace;
     "esm_folder_is_one_file_per_module"
@@ -465,5 +561,5 @@ let suite =
     "value_lands_on_the_property" >:: test_value_lands_on_the_property;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;
-    "browser_needs_a_program" >:: test_browser_needs_a_program;
+    "browser_needs_a_view_or_a_program" >:: test_browser_needs_a_view_or_a_program;
   ]

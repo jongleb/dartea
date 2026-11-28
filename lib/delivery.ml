@@ -54,10 +54,10 @@ module Esm_folder : S = struct
 end
 
 module Browser_program = struct
-  let program_type = "Platform.Program"
-
   let program =
     Data.Name.global ~module_name:"Platform" ~exported_name:"Program"
+
+  let node = Data.Name.global ~module_name:"VirtualDom" ~exported_name:"Node"
 
   let require_entry ~name = function
     | None ->
@@ -81,20 +81,6 @@ module Browser_program = struct
              declaration = entry.declaration;
            })
 
-  let showable ~name (entry : Entry.t) =
-    match Typed.Type.head entry.typ with
-    | Typed.Type.TCustom (found, _) when Data.Name.equal found program -> ()
-    | found ->
-        Diagnostic.Failure.raise_project_at ~region:entry.region
-          (Bad_entry
-             {
-               delivery = name;
-               module_name = entry.module_name;
-               declaration = entry.declaration;
-               expected = program_type;
-               found = Reporting.Message.of_type found;
-             })
-
   let bundle modules =
     List.map
       (fun (module_ : Compiler.artifact) ->
@@ -104,31 +90,42 @@ module Browser_program = struct
         })
       modules
 
-  let flags_type (entry : Entry.t) =
+  let start ~name (entry : Entry.t) =
     match Typed.Type.head entry.typ with
-    | Typed.Type.TCustom (_, taken :: _) -> taken
-    | _ -> Typed.Type.TUnit
-
-  let flags ~name (entry : Entry.t) =
-    match Codegen_js.Flags.decoder (flags_type entry) with
-    | Ok written -> written
-    | Error found ->
+    | Typed.Type.TCustom (found, arguments) when Data.Name.equal found program ->
+        let taken =
+          Option.value ~default:Typed.Type.TUnit (List.nth_opt arguments 0)
+        in
+        Result.fold
+          ~ok:(fun flags -> Codegen_js.Bundle.Program { flags })
+          ~error:(fun found ->
+            Diagnostic.Failure.raise_project_at ~region:entry.region
+              (Bad_flags
+                 {
+                   delivery = name;
+                   module_name = entry.module_name;
+                   declaration = entry.declaration;
+                   found;
+                 }))
+          (Codegen_js.Flags.decoder taken)
+    | Typed.Type.TCustom (found, _) when Data.Name.equal found node ->
+        Codegen_js.Bundle.Still
+    | found ->
         Diagnostic.Failure.raise_project_at ~region:entry.region
-          (Bad_flags
+          (Bad_entry
              {
                delivery = name;
                module_name = entry.module_name;
                declaration = entry.declaration;
-               found;
+               expected = "Html, Svg, and Programs";
+               found = Reporting.Message.of_type found;
              })
 
   let script ~name entry modules =
     check_exposure ~name entry modules;
-    showable ~name entry;
     Codegen_js.Bundle.of_modules ~entry_module:entry.module_name
-      ~declaration:entry.declaration ~flags:(flags ~name entry)
+      ~declaration:entry.declaration ~start:(start ~name entry)
       (bundle modules)
-
 end
 
 module Script : S = struct

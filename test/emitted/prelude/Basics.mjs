@@ -87,4 +87,14 @@ const never = nvr => {
     continue;
   }
 };
-export { EQ, GT, LT, abs, acos, always, apL, apR, asin, atan, atan2, ceiling, clamp, compare, composeL, composeR, cos, degrees, e, floor, identity, isInfinite, $$isNaN, logBase, max, min, modBy, negate, never, not, pi, radians, remainderBy, round, sin, sqrt, tan, toFloat, truncate, turns, xor };
+const fromPolar = $p0 => {
+  const radius = $p0[0];
+  const theta = $p0[1];
+  return [radius * cos(theta), radius * sin(theta)];
+};
+const toPolar = $p0$1 => {
+  const x$8 = $p0$1[0];
+  const y$3 = $p0$1[1];
+  return [sqrt((x$8 * x$8) + (y$3 * y$3)), atan2(y$3, x$8)];
+};
+export { EQ, GT, LT, abs, acos, always, apL, apR, asin, atan, atan2, ceiling, clamp, compare, composeL, composeR, cos, degrees, e, floor, fromPolar, identity, isInfinite, $$isNaN, logBase, max, min, modBy, negate, never, not, pi, radians, remainderBy, round, sin, sqrt, tan, toFloat, toPolar, truncate, turns, xor };

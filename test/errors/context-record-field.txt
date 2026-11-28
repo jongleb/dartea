@@ -11,6 +11,6 @@ This `r` value is a:
 
 But it should be:
 
-    { name : number, a }
+    { a | name : number }
 
 Hint: Try using String.toInt to convert it to an integer?

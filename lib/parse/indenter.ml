@@ -122,7 +122,7 @@ let begin_line state line_start =
 
 let ends_an_expression = function
   | LCNAME _ | UCNAME _ | UCNAME_PATH _ | QUAL_LCNAME _ | ACCESS _ | INT _
-  | FLOAT _ | STRING _ | CHAR _ | RPAREN | RBRACE | RBRACKET | UNIT ->
+  | FLOAT _ | STRING _ | CHAR _ | SHADER _ | RPAREN | RBRACE | RBRACKET | UNIT ->
       true
   | _ -> false
 
@@ -205,6 +205,9 @@ let handle state lexbuf token =
   | LBRACKET -> ([ LBRACKET ], mark ~column:(column state) ~context:Delimited state)
   | RPAREN -> close_through (function Delimited -> true | _ -> false) RPAREN state
   | RBRACKET -> close_through (function Delimited -> true | _ -> false) RBRACKET state
+  | WILDCARD ->
+      let* state = begin_binding state lexbuf in
+      ([ WILDCARD ], state)
   | LBRACE ->
       let* state = begin_binding state lexbuf in
       ([ LBRACE ], mark ~column:(column state) ~context:Delimited state)

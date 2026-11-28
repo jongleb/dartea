@@ -127,6 +127,7 @@ module Expr = struct
 
   and expr =
     | Expr_char of string
+    | Expr_shader of Data.Shader.t
     | Expr_string of string
     | Expr_int of int
     | Expr_float of float

@@ -399,7 +399,7 @@ problem =
       ]
     ~expr:"Main.problem"
     ~expected:
-      {|"At field `age`:\n    Expecting an INT, but instead got: \"seven\""|}
+      {|"Problem with the value at json.age:\n\n    \"seven\"\n\nExpecting an INT"|}
 
 let test_a_syntax_error_is_reported_not_raised _ =
   let outcome =

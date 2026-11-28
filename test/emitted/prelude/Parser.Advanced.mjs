@@ -80,7 +80,7 @@ const bagToList = (bag, list) => {
 };
 const run = ($p0, src) => {
   const parse = $p0._0;
-  const $s7 = parse({ src: src, offset: 0, indent: 1, context: 0, row: 1, col: 1 });
+  const $s7 = parse({ col: 1, context: 0, indent: 1, offset: 0, row: 1, src: src });
   switch ($s7.TAG) {
     case "Good":
       const value = $s7._1;
@@ -90,7 +90,7 @@ const run = ($p0, src) => {
       return Result.Err(bagToList(bag$1, 0));
   }
 };
-const DeadEnd = ($a0, $a1, $a2, $a3) => ({ row: $a0, col: $a1, problem: $a2, contextStack: $a3 });
+const DeadEnd = ($a0, $a1, $a2, $a3) => ({ col: $a1, contextStack: $a3, problem: $a2, row: $a0 });
 const fromState = (s, x$3) => AddRight(Empty, DeadEnd(s.row, s.col, x$3, s.context));
 const fromInfo = (row, col, x$4, context) => AddRight(Empty, DeadEnd(row, col, x$4, context));
 const succeed = a$1 => Parser(s$1 => Good(false, a$1, s$1));
@@ -241,7 +241,7 @@ const token = $p0$2 => {
   if (newOffset === Basics.negate(1)) {
     return Bad(false, fromState(s$7, expecting));
   } else {
-    return Good(progress, null, { src: s$7.src, offset: newOffset, indent: s$7.indent, context: s$7.context, row: newRow, col: newCol });
+    return Good(progress, null, { col: newCol, context: s$7.context, indent: s$7.indent, offset: newOffset, row: newRow, src: s$7.src });
   }
 });
 };
@@ -258,11 +258,11 @@ const keyword = $p0$3 => {
   if ((newOffset$1 === Basics.negate(1)) || (0 <= Dartea_parser.$$Parser$isSubChar(c => Char.isAlphaNum(c) || (c === "_"), newOffset$1, s$8.src))) {
     return Bad(false, fromState(s$8, expecting$1));
   } else {
-    return Good(progress$1, null, { src: s$8.src, offset: newOffset$1, indent: s$8.indent, context: s$8.context, row: newRow$1, col: newCol$1 });
+    return Good(progress$1, null, { col: newCol$1, context: s$8.context, indent: s$8.indent, offset: newOffset$1, row: newRow$1, src: s$8.src });
   }
 });
 };
-const bumpOffset = (newOffset$2, s$9) => ({ src: s$9.src, offset: newOffset$2, indent: s$9.indent, context: s$9.context, row: s$9.row, col: s$9.col + (newOffset$2 - s$9.offset) });
+const bumpOffset = (newOffset$2, s$9) => ({ col: s$9.col + (newOffset$2 - s$9.offset), context: s$9.context, indent: s$9.indent, offset: newOffset$2, row: s$9.row, src: s$9.src });
 const consumeExp = (offset, src$1) => {
   if (Dartea_parser.$$Parser$isAsciiCode(101, offset, src$1) || Dartea_parser.$$Parser$isAsciiCode(69, offset, src$1)) {
     const eOffset = offset + 1;
@@ -351,8 +351,8 @@ const number = c$1 => Parser(s$12 => {
     return finalizeFloat(c$1.invalid, c$1.expecting, c$1.int, c$1.float, Dartea_parser.$$Parser$consumeBase(10, s$12.offset, s$12.src), s$12);
   }
 });
-const $$int = (expecting$3, invalid$2) => number({ int: Result.Ok(Basics.identity), hex: Result.Err(invalid$2), octal: Result.Err(invalid$2), binary: Result.Err(invalid$2), float: Result.Err(invalid$2), invalid: invalid$2, expecting: expecting$3 });
-const $$float = (expecting$4, invalid$3) => number({ int: Result.Ok(Basics.toFloat), hex: Result.Err(invalid$3), octal: Result.Err(invalid$3), binary: Result.Err(invalid$3), float: Result.Ok(Basics.identity), invalid: invalid$3, expecting: expecting$4 });
+const $$int = (expecting$3, invalid$2) => number({ binary: Result.Err(invalid$2), expecting: expecting$3, float: Result.Err(invalid$2), hex: Result.Err(invalid$2), int: Result.Ok(Basics.identity), invalid: invalid$2, octal: Result.Err(invalid$2) });
+const $$float = (expecting$4, invalid$3) => number({ binary: Result.Err(invalid$3), expecting: expecting$4, float: Result.Ok(Basics.identity), hex: Result.Err(invalid$3), int: Result.Ok(Basics.toFloat), invalid: invalid$3, octal: Result.Err(invalid$3) });
 const end = x$14 => Parser(s$13 => {
   if ($$String.length(s$13.src) === s$13.offset) {
     return Good(false, null, s$13);
@@ -384,9 +384,9 @@ const chompIf = (isGood, expecting$5) => Parser(s$14 => {
     return Bad(false, fromState(s$14, expecting$5));
   } else {
     if (newOffset$4 === Basics.negate(2)) {
-      return Good(true, null, { src: s$14.src, offset: s$14.offset + 1, indent: s$14.indent, context: s$14.context, row: s$14.row + 1, col: 1 });
+      return Good(true, null, { col: 1, context: s$14.context, indent: s$14.indent, offset: s$14.offset + 1, row: s$14.row + 1, src: s$14.src });
     } else {
-      return Good(true, null, { src: s$14.src, offset: newOffset$4, indent: s$14.indent, context: s$14.context, row: s$14.row, col: s$14.col + 1 });
+      return Good(true, null, { col: s$14.col + 1, context: s$14.context, indent: s$14.indent, offset: newOffset$4, row: s$14.row, src: s$14.src });
     }
   }
 });
@@ -394,7 +394,7 @@ const chompWhileHelp = (isGood$1, offset$2, row$1, col$1, s0$7) => {
   while (true) {
     const newOffset$5 = Dartea_parser.$$Parser$isSubChar(isGood$1, offset$2, s0$7.src);
     if (newOffset$5 === Basics.negate(1)) {
-      return Good(s0$7.offset < offset$2, null, { src: s0$7.src, offset: offset$2, indent: s0$7.indent, context: s0$7.context, row: row$1, col: col$1 });
+      return Good(s0$7.offset < offset$2, null, { col: col$1, context: s0$7.context, indent: s0$7.indent, offset: offset$2, row: row$1, src: s0$7.src });
     } else {
       if (newOffset$5 === Basics.negate(2)) {
         const $s33 = isGood$1;
@@ -436,7 +436,7 @@ const chompUntil = $p0$4 => {
   if (newOffset$6 === Basics.negate(1)) {
     return Bad(false, fromInfo(newRow$2, newCol$2, expecting$6, s$16.context));
   } else {
-    return Good(s$16.offset < newOffset$6, null, { src: s$16.src, offset: newOffset$6, indent: s$16.indent, context: s$16.context, row: newRow$2, col: newCol$2 });
+    return Good(s$16.offset < newOffset$6, null, { col: newCol$2, context: s$16.context, indent: s$16.indent, offset: newOffset$6, row: newRow$2, src: s$16.src });
   }
 });
 };
@@ -446,10 +446,10 @@ const chompUntilEndOr = str$2 => Parser(s$17 => {
   const newRow$3 = $s39[1];
   const newCol$3 = $s39[2];
   const adjustedOffset = (newOffset$7 < 0) ? $$String.length(s$17.src) : newOffset$7;
-  return Good(s$17.offset < adjustedOffset, null, { src: s$17.src, offset: adjustedOffset, indent: s$17.indent, context: s$17.context, row: newRow$3, col: newCol$3 });
+  return Good(s$17.offset < adjustedOffset, null, { col: newCol$3, context: s$17.context, indent: s$17.indent, offset: adjustedOffset, row: newRow$3, src: s$17.src });
 });
-const Located = ($a0$1, $a1$1, $a2$1) => ({ row: $a0$1, col: $a1$1, context: $a2$1 });
-const changeContext = (newContext, s$18) => ({ src: s$18.src, offset: s$18.offset, indent: s$18.indent, context: newContext, row: s$18.row, col: s$18.col });
+const Located = ($a0$1, $a1$1, $a2$1) => ({ col: $a1$1, context: $a2$1, row: $a0$1 });
+const changeContext = (newContext, s$18) => ({ col: s$18.col, context: newContext, indent: s$18.indent, offset: s$18.offset, row: s$18.row, src: s$18.src });
 const inContext = (context$1, $p1$4) => {
   const parse$7 = $p1$4._0;
   return Parser(s0$8 => {
@@ -467,7 +467,7 @@ const inContext = (context$1, $p1$4) => {
 });
 };
 const getIndent = Parser(s$19 => Good(false, s$19.indent, s$19));
-const changeIndent = (newIndent, s$20) => ({ src: s$20.src, offset: s$20.offset, indent: newIndent, context: s$20.context, row: s$20.row, col: s$20.col });
+const changeIndent = (newIndent, s$20) => ({ col: s$20.col, context: s$20.context, indent: newIndent, offset: s$20.offset, row: s$20.row, src: s$20.src });
 const withIndent = (newIndent$1, $p1$5) => {
   const parse$8 = $p1$5._0;
   return Parser(s0$9 => {
@@ -494,7 +494,7 @@ const varHelp = (isGood$3, offset$3, row$2, col$2, src$3, indent, context$2) => 
   while (true) {
     const newOffset$8 = Dartea_parser.$$Parser$isSubChar(isGood$3, offset$3, src$3);
     if (newOffset$8 === Basics.negate(1)) {
-      return { src: src$3, offset: offset$3, indent: indent, context: context$2, row: row$2, col: col$2 };
+      return { col: col$2, context: context$2, indent: indent, offset: offset$3, row: row$2, src: src$3 };
     } else {
       if (newOffset$8 === Basics.negate(2)) {
         const $s49 = isGood$3;

@@ -7,6 +7,7 @@ type t = {
   values : value list;
   types : Canonical.Typedecl.t list;
   type_aliases : Canonical.Typealias.t list;
+      (** Every alias the module and its imports know, so importers can expand them. *)
 }
 
 let arity (value : value) =
@@ -89,17 +90,13 @@ let of_module ~(values : (string * Typed.Type.scheme) list)
       scheme = Typed.Type.Scheme (parameters, inferred_type ~qualify ty);
     }
   in
-  let types, type_aliases =
+  let types =
     Exports.By_name.fold
-      (fun name exposure (types, aliases) ->
-        match
-          ( Canonical.Module.String_map.find_opt name m.type_declarations,
-            Canonical.Module.String_map.find_opt name m.type_aliases )
-        with
-        | Some td, _ -> (exported_typedecl name exposure td :: types, aliases)
-        | None, Some ta -> (types, exported_alias name ta :: aliases)
-        | None, None -> (types, aliases))
-      exports.types ([], [])
+      (fun name exposure types ->
+        Option.fold ~none:types
+          ~some:(fun td -> exported_typedecl name exposure td :: types)
+          (Canonical.Module.String_map.find_opt name m.type_declarations))
+      exports.types []
   in
   {
     module_name;
@@ -107,5 +104,8 @@ let of_module ~(values : (string * Typed.Type.scheme) list)
       List.filter (fun (name, _) -> Exports.Names.mem name exports.terms) values
       |> List.map exported_value;
     types = List.rev types;
-    type_aliases = List.rev type_aliases;
+    type_aliases =
+      Canonical.Module.String_map.fold
+        (fun name ta aliases -> exported_alias name ta :: aliases)
+        m.type_aliases [];
   }

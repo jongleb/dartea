@@ -11,6 +11,7 @@ type t =
   | Float
   | String
   | Char
+  | Shader
   | If
   | Case
   | Call_result of maybe_name

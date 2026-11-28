@@ -55,9 +55,21 @@
     | None -> position lexbuf
     | Some last -> position lexbuf - (String.length lexeme - last - 1)
 
-  let utf_8_encoded code =
+  let escaped lexbuf codes =
     let buffer = Buffer.create 4 in
-    Buffer.add_utf_8_uchar buffer (Uchar.of_int code);
+    let add code =
+      if Uchar.is_valid code then Buffer.add_utf_8_uchar buffer (Uchar.of_int code)
+      else
+        reject lexbuf
+          (Reporting.Syntax_error.Unknown_escape { found = Lexing.lexeme lexbuf })
+    in
+    begin
+      match codes with
+      | [ high; low ]
+        when 0xD800 <= high && high <= 0xDBFF && 0xDC00 <= low && low <= 0xDFFF ->
+          add (0x10000 + ((high - 0xD800) lsl 10) + (low - 0xDC00))
+      | codes -> List.iter add codes
+    end;
     Buffer.contents buffer
 
   let escaped_characters = [
@@ -122,6 +134,8 @@ rule token = parse
   | ")"             { Token (RPAREN) } 
   | "{"             { Token LBRACE }
   | "}"             { Token RBRACE }
+  | "[glsl|"        { let start = token_start lexbuf in
+                      Token (SHADER (from_token_start lexbuf (shader start (Buffer.create 256)))) }
   | "["             { Token (LBRACKET) }
   | "]"             { Token (RBRACKET) }
   | ","             { Token (COMMA) }
@@ -190,6 +204,32 @@ rule token = parse
   | '"'                 { block_string start (acc ^ "\"") lexbuf }
   | eof                 { reject_from start lexbuf (Reporting.Syntax_error.Unterminated { what = Block_text }) }
 
+  and shader start written = parse
+  | "|]"                { match Glsl.declarations (Buffer.contents written) with
+                          | Ok shader -> shader
+                          | Error { row; column; lines } ->
+                              let line = start.Lexing.pos_lnum + row - 1 in
+                              let column =
+                                if row = 1 then start.Lexing.pos_cnum - start.Lexing.pos_bol + 1 + 6 + column
+                                else column
+                              in
+                              let at = { Data.Region.offset = start.Lexing.pos_cnum; line; column } in
+                              raise (Reporting.Error.Found
+                                (Reporting.Error.syntax
+                                   ~region:{ Data.Region.file = start.Lexing.pos_fname; start = at;
+                                             stop = { at with column = column + 1 } }
+                                   (Reporting.Syntax_error.Shader_problem { lines }))) }
+  | [^ '|' '\n']+ as chunk
+                        { Buffer.add_string written chunk; shader start written lexbuf }
+  | '\n'                { advance_lines lexbuf "\n"; Buffer.add_char written '\n';
+                          shader start written lexbuf }
+  | '|'                 { Buffer.add_char written '|'; shader start written lexbuf }
+  | eof                 { let opening = { start with Lexing.pos_cnum = start.Lexing.pos_cnum + 6 } in
+                          raise (Reporting.Error.Found
+                            (Reporting.Error.syntax
+                               ~region:(Data.Region.of_lexing (start, opening))
+                               Reporting.Syntax_error.Endless_shader)) }
+
   and character start = parse
   | '\''                { reject_from start lexbuf Reporting.Syntax_error.Empty_character }
   | '\\'                { let esc = escape lexbuf in closing_quote start esc lexbuf }
@@ -212,8 +252,11 @@ rule token = parse
   | eof                 { reject_from start lexbuf (Reporting.Syntax_error.Unterminated { what = Text }) }
   
   and escape = parse
+  | 'u' '{' (hex_digit+ as high) '}' '\\' 'u' '{' (hex_digit+ as low) '}'
+                        { escaped lexbuf
+                            [ int_of_string ("0x" ^ high); int_of_string ("0x" ^ low) ] }
   | 'u' '{' (hex_digit+ as code) '}'
-                        { utf_8_encoded (int_of_string ("0x" ^ code)) }
+                        { escaped lexbuf [ int_of_string ("0x" ^ code) ] }
   | _                   { let str = Lexing.lexeme lexbuf in
                           try List.assoc str escaped_characters
                           with Not_found ->

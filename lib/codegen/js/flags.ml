@@ -17,13 +17,16 @@ let rec describe (ty : T.t) =
   | T.TVar _ -> "a type variable"
   | T.TRowExtend _ | T.TRowEmpty -> "a record row"
 
-let rec fields row =
-  match T.head row with
-  | T.TRowExtend (name, ty, rest) -> (name, ty) :: fields rest
-  | T.TRowEmpty -> []
-  | T.TVar _ | T.TInt | T.TFloat | T.TChar | T.TBool | T.TStr | T.TUnit
-  | T.TFun _ | T.TTup _ | T.TCustom _ | T.TRecord _ ->
-      []
+let fields row =
+  let rec along row =
+    match T.head row with
+    | T.TRowExtend (name, ty, rest) -> (name, ty) :: along rest
+    | T.TRowEmpty -> []
+    | T.TVar _ | T.TInt | T.TFloat | T.TChar | T.TBool | T.TStr | T.TUnit
+    | T.TFun _ | T.TTup _ | T.TCustom _ | T.TRecord _ ->
+        []
+  in
+  List.sort (fun (one, _) (other, _) -> String.compare one other) (along row)
 
 let arrow params body = J.Arrow { params; body = J.ArrowExpr body }
 let value_param = "value"

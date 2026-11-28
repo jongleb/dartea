@@ -18,9 +18,9 @@ const Timeout = "Timeout";
 const NetworkError = "NetworkError";
 const BadStatus = _0 => ({ TAG: "BadStatus", _0: _0 });
 const BadBody = _0 => ({ TAG: "BadBody", _0: _0 });
-const prepared = (risky, r) => ({ method: r.method, headers: r.headers, url: r.url, body: r.body, expect: r.expect, timeout: r.timeout, tracker: r.tracker, allowCookiesFromOtherDomains: risky });
-const get = r$1 => Dartea_browser.$$Http$request(prepared(false, { method: "GET", headers: 0, url: r$1.url, body: Dartea_browser.$$Http$emptyBody, expect: r$1.expect, timeout: Maybe.Nothing, tracker: Maybe.Nothing }));
-const post = r$2 => Dartea_browser.$$Http$request(prepared(false, { method: "POST", headers: 0, url: r$2.url, body: r$2.body, expect: r$2.expect, timeout: Maybe.Nothing, tracker: Maybe.Nothing }));
+const prepared = (risky, r) => ({ allowCookiesFromOtherDomains: risky, body: r.body, expect: r.expect, headers: r.headers, method: r.method, timeout: r.timeout, tracker: r.tracker, url: r.url });
+const get = r$1 => Dartea_browser.$$Http$request(prepared(false, { body: Dartea_browser.$$Http$emptyBody, expect: r$1.expect, headers: 0, method: "GET", timeout: Maybe.Nothing, tracker: Maybe.Nothing, url: r$1.url }));
+const post = r$2 => Dartea_browser.$$Http$request(prepared(false, { body: r$2.body, expect: r$2.expect, headers: 0, method: "POST", timeout: Maybe.Nothing, tracker: Maybe.Nothing, url: r$2.url }));
 const request = r$3 => Dartea_browser.$$Http$request(prepared(false, r$3));
 const riskyRequest = r$4 => Dartea_browser.$$Http$request(prepared(true, r$4));
 const header = (eta1, eta2) => Header(eta1, eta2);
@@ -30,7 +30,7 @@ const stringBody = Dartea_browser.$$Http$pair;
 const multipartBody = parts => Dartea_browser.$$Http$pair("", Dartea_browser.$$Http$toFormData(parts));
 const stringPart = Dartea_browser.$$Http$pair;
 const responseOf = raw => {
-  const metadata = { url: raw.url, statusCode: raw.statusCode, statusText: raw.statusText, headers: Dict.fromList(raw.headers) };
+  const metadata = { headers: Dict.fromList(raw.headers), statusCode: raw.statusCode, statusText: raw.statusText, url: raw.url };
   const $s1 = raw.kind;
   switch ($s1) {
     case "badUrl":
@@ -93,9 +93,9 @@ const fractionReceived = p$1 => {
     }
   }
 };
-const preparedTask = (risky$1, r$5) => ({ method: r$5.method, headers: r$5.headers, url: r$5.url, body: r$5.body, expect: r$5.resolver, timeout: r$5.timeout, tracker: Maybe.Nothing, allowCookiesFromOtherDomains: risky$1 });
+const preparedTask = (risky$1, r$5) => ({ allowCookiesFromOtherDomains: risky$1, body: r$5.body, expect: r$5.resolver, headers: r$5.headers, method: r$5.method, timeout: r$5.timeout, tracker: Maybe.Nothing, url: r$5.url });
 const task = r$6 => Dartea_browser.$$Http$toTask(preparedTask(false, r$6));
 const riskyTask = r$7 => Dartea_browser.$$Http$toTask(preparedTask(true, r$7));
 const stringResolver = toResult$2 => Dartea_browser.$$Http$expect($s8 => Basics.composeR(responseOf, toResult$2, $s8));
-const Metadata = ($a0, $a1, $a2, $a3) => ({ url: $a0, statusCode: $a1, statusText: $a2, headers: $a3 });
+const Metadata = ($a0, $a1, $a2, $a3) => ({ headers: $a3, statusCode: $a1, statusText: $a2, url: $a0 });
 export { BadBody, BadStatus, BadStatus_, BadUrl, BadUrl_, GoodStatus_, Metadata, NetworkError, NetworkError_, Receiving, Sending, Timeout, Timeout_, cancel, emptyBody, expectJson, expectString, expectStringResponse, expectWhatever, fractionReceived, fractionSent, get, header, jsonBody, multipartBody, post, request, riskyRequest, riskyTask, stringBody, stringPart, stringResolver, task, track };

@@ -519,7 +519,7 @@ let inline_calls ~(table : unfolding Data.Name.Map.t) ~(bound : Data.Name.Set.t)
     (e : Optimized.Expr.t) : Optimized.Expr.t =
   let shelter ~taken (pairs : (string Data.Located.t * Optimized.Expr.t) list) body =
     let outer, inner =
-      Optimized.Declaration.with_fresh_names ~taken pairs
+      Optimized.Expr.with_fresh_names ~taken pairs
       |> List.map
            (fun (fresh, ((parameter : string Data.Located.t), (argument : Optimized.Expr.t))) ->
              ( (Data.Located.at parameter.region fresh, argument),

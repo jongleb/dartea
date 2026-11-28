@@ -6,6 +6,7 @@ module Json.Decode exposing
     )
 
 import Basics exposing (..)
+import Char
 import Json.Encode
 import List
 import Maybe exposing (Maybe(..))
@@ -103,11 +104,6 @@ asFloat =
     Elm.Kernel.Json.identity
 
 
-shown : Value -> String
-shown value =
-    Json.Encode.encode 0 value
-
-
 isValidJson : String -> Bool
 isValidJson =
     Elm.Kernel.Json.isValid
@@ -136,7 +132,10 @@ decodeString decoder text =
         run decoder (parsed text)
 
     else
-        Err (Failure "This is not valid JSON!" (parsed "null"))
+        Err
+            (Failure ("This is not valid JSON! " ++ Elm.Kernel.Json.problem text)
+                (Json.Encode.string text)
+            )
 
 
 succeed : a -> Decoder a
@@ -337,31 +336,91 @@ nullable decoder =
     oneOf [ null Nothing, map Just decoder ]
 
 
-indented : String -> String
-indented text =
-    "    " ++ text
-
-
 errorToString : Error -> String
 errorToString error =
+    errorToStringHelp error []
+
+
+errorToStringHelp : Error -> List String -> String
+errorToStringHelp error context =
     case error of
-        Field name inner ->
-            "At field `" ++ name ++ "`:\n" ++ indented (errorToString inner)
+        Field f err ->
+            let
+                isSimple =
+                    case String.uncons f of
+                        Nothing ->
+                            False
 
-        Index spot inner ->
-            "At index " ++ String.fromInt spot ++ ":\n" ++ indented (errorToString inner)
+                        Just ( char, rest ) ->
+                            Char.isAlpha char && String.all Char.isAlphaNum rest
 
-        OneOf failures ->
-            case failures of
+                fieldName =
+                    if isSimple then
+                        "." ++ f
+
+                    else
+                        "['" ++ f ++ "']"
+            in
+            errorToStringHelp err (fieldName :: context)
+
+        Index i err ->
+            let
+                indexName =
+                    "[" ++ String.fromInt i ++ "]"
+            in
+            errorToStringHelp err (indexName :: context)
+
+        OneOf errors ->
+            case errors of
                 [] ->
-                    "Ran into a Json.Decode.oneOf with no possibilities!"
+                    "Ran into a Json.Decode.oneOf with no possibilities"
+                        ++ (case context of
+                                [] ->
+                                    "!"
+
+                                _ ->
+                                    " at json" ++ String.join "" (List.reverse context)
+                           )
+
+                [ err ] ->
+                    errorToStringHelp err context
 
                 _ ->
-                    "I ran into the following problems:\n"
-                        ++ String.join "\n" (List.map errorToString failures)
+                    let
+                        starter =
+                            case context of
+                                [] ->
+                                    "Json.Decode.oneOf"
 
-        Failure message given ->
-            message ++ ", but instead got: " ++ shown given
+                                _ ->
+                                    "The Json.Decode.oneOf at json" ++ String.join "" (List.reverse context)
+
+                        introduction =
+                            starter ++ " failed in the following " ++ String.fromInt (List.length errors) ++ " ways:"
+                    in
+                    String.join "\n\n" (introduction :: List.indexedMap errorOneOf errors)
+
+        Failure msg json ->
+            let
+                introduction =
+                    case context of
+                        [] ->
+                            "Problem with the given value:\n\n"
+
+                        _ ->
+                            "Problem with the value at json" ++ String.join "" (List.reverse context) ++ ":\n\n    "
+            in
+            introduction ++ indent (Json.Encode.encode 4 json) ++ "\n\n" ++ msg
+
+
+errorOneOf : Int -> Error -> String
+errorOneOf i error =
+    "\n\n(" ++ String.fromInt (i + 1) ++ ") " ++ indent (errorToString error)
+
+
+indent : String -> String
+indent str =
+    String.join "\n    " (String.split "\n" str)
 
 
 map4 :

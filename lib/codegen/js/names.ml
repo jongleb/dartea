@@ -13,7 +13,10 @@ let reserved_words =
     "void"; "volatile"; "while"; "with"; "yield"; "Array"; "Object"; "String";
     "Number"; "Boolean"; "Math"; "JSON"; "Date"; "RegExp"; "Map"; "Set";
     "Promise"; "Symbol"; "Error"; "console"; "globalThis"; "undefined"; "NaN";
-    "Infinity"; "parseInt"; "parseFloat"; "isNaN"; "isFinite";
+    "Infinity"; "parseInt"; "parseFloat"; "isNaN"; "isFinite"; "File"; "Blob";
+    "FileReader"; "URL"; "DataView"; "ArrayBuffer"; "Uint8Array"; "Uint32Array";
+    "FormData"; "Headers"; "MouseEvent"; "AbortController"; "AbortSignal";
+    "Proxy"; "WeakMap"; "TypeError";
   ]
 
 let is_keyword name = List.mem name reserved_words

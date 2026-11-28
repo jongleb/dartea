@@ -1,0 +1,14 @@
+-- TYPE MISMATCH ------------------------------------------------------ Main.elm
+
+Something is off with the body of the `x` definition:
+
+2| x = [glsl| attribute vec3 position; uniform float t; varying vec2 v; void main () {} |]
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The body is a GLSL shader of type:
+
+    Shader { a | position : Vec3 } { b | t : Float } { v : Vec2 }
+
+But the type annotation on `x` says it should be:
+
+    Int

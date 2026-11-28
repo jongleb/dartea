@@ -61,6 +61,7 @@ module type VISITOR = sig
   val reference : scope -> Data.Name.t Data.Located.t -> Canonical.Expr.t t
   val constructor : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
   val type_reference : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
+  val arrange : Canonical.Expr.t -> Canonical.Expr.t
 end
 
 module Traversal (V : VISITOR) = struct
@@ -127,6 +128,7 @@ module Traversal (V : VISITOR) = struct
 
   let rec expression scope (e : Canonical.Expr.t) : Canonical.Expr.t V.t =
     let open Canonical.Expr in
+    let e = V.arrange e in
     let same expr = Data.Located.at e.region expr in
     match e.thing with
     | Expr_ident name -> V.reference scope (Data.Located.at e.region name)
@@ -193,7 +195,7 @@ module Traversal (V : VISITOR) = struct
         same (Expr_record_update { record; fields })
     | ( Expr_accessor _ | Expr_record_extend _ | Expr_record_select _
       | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _
-      | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
+      | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
         V.return (same leaf)
 
   let declaration scope (d : Canonical.Declaration.t) :
@@ -233,9 +235,68 @@ module Mentions = struct
   let reference = mention
   let constructor = mention
   let type_reference _ _ = Names.empty
+  let arrange expr = expr
 end
 
 module Mentioned = Traversal (Mentions)
+
+module Arrangement = struct
+  type 'a t = 'a
+  type scope = unit
+
+  let return value = value
+  let map value ~f = f value
+  let both one other = (one, other)
+  let bind_scope scope _ inner = inner scope
+
+  let reference () (name : Data.Name.t Data.Located.t) =
+    Data.Located.at name.region (Canonical.Expr.Expr_ident name.thing)
+
+  let constructor () (name : Data.Name.t Data.Located.t) = name.thing
+  let type_reference () (name : Data.Name.t Data.Located.t) = name.thing
+
+  let arrange (e : Canonical.Expr.t) =
+    let rec chain (e : Canonical.Expr.t) =
+      match e.thing with
+      | Canonical.Expr.Expr_let { binding; body } ->
+          let bindings, rest = chain body in
+          ((e.region, binding) :: bindings, rest)
+      | _ -> ([], e)
+    in
+    let bindings, rest = chain e in
+    let name (_, (binding : Canonical.Expr.expr_let_binding)) =
+      Data.Name.local (Data.Located.unwrap binding.bind_body.name)
+    in
+    let own = Names.of_list (List.map name bindings) in
+    let depends_on (_, (binding : Canonical.Expr.expr_let_binding)) =
+      Names.inter (Mentioned.expression Names.empty binding.bind_body.body) own
+    in
+    let rec forward = function
+      | [] -> false
+      | binding :: later ->
+          (not
+             (Names.disjoint (depends_on binding)
+                (Names.of_list (List.map name later))))
+          || forward later
+    in
+    let components = Data.Components.of_graph ~name ~depends_on bindings in
+    let acyclic =
+      List.for_all
+        (function
+          | Data.Components.Acyclic _ | Data.Components.Cyclic [ _ ] -> true
+          | Data.Components.Cyclic _ -> false)
+        components
+    in
+    if forward bindings && acyclic then
+      List.fold_right
+        (fun (region, binding) body ->
+          Data.Located.at region (Canonical.Expr.Expr_let { binding; body }))
+        (List.concat_map Data.Components.members components)
+        rest
+    else e
+end
+
+module Arranged = Traversal (Arrangement)
 
 let free_in_declaration (d : Canonical.Declaration.t) : Names.t =
   Mentioned.declaration Names.empty d

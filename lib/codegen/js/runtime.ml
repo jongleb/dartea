@@ -6,7 +6,18 @@ let json_module_name = "Dartea_json"
 let json_source = Runtime_source.dartea_json
 let parser_module_name = "Dartea_parser"
 let parser_source = Runtime_source.dartea_parser
+let regex_module_name = "Dartea_regex"
+let regex_source = Runtime_source.dartea_regex
+let array_module_name = "Dartea_array"
+let array_source = Runtime_source.dartea_array
+let bytes_module_name = "Dartea_bytes"
+let bytes_source = Runtime_source.dartea_bytes
+let linear_module_name = "Dartea_linear"
+let linear_source = Runtime_source.dartea_linear
+let webgl_module_name = "Dartea_webgl"
+let webgl_source = Runtime_source.dartea_webgl
 let mount = "$$mount"
+let still = "$$still"
 let tag = "TAG"
 let block = "block"
 let head = "hd"
@@ -53,6 +64,9 @@ let list_filter = "$$listFilter"
 let list_reverse = "$$listReverse"
 let list_length = "$$listLength"
 let string_split = "$$stringSplit"
+let debug_to_string = "$$debugToString"
+let debug_log = "$$debugLog"
+let debug_todo = "$$debugTodo"
 
 let files =
   [
@@ -60,6 +74,11 @@ let files =
     (browser_module_name, browser_source);
     (json_module_name, json_source);
     (parser_module_name, parser_source);
+    (regex_module_name, regex_source);
+    (array_module_name, array_source);
+    (bytes_module_name, bytes_source);
+    (linear_module_name, linear_source);
+    (webgl_module_name, webgl_source);
   ]
 
 let all =
@@ -67,4 +86,5 @@ let all =
   @ [
       append; equal; compare; mod_by; char_to_code; char_from_code;
       string_to_list; string_from_list; string_split; list_map; list_indexed_map; list_filter; list_reverse; list_length;
+      debug_to_string; debug_log; debug_todo;
     ]

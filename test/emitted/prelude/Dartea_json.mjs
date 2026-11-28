@@ -21,6 +21,14 @@ const $$Json$isValid = (text) => {
   }
 };
 const $$Json$unsafeParse = (text) => JSON.parse(text);
+const $$Json$problem = (text) => {
+  try {
+    JSON.parse(text);
+    return "";
+  } catch (error) {
+    return error.message;
+  }
+};
 const $$Json$emptyArray = [];
 const $$Json$pushed = (item, array) => [...array, item];
 const $$Json$emptyObject = {};
@@ -42,6 +50,7 @@ export {
   $$Json$stringify,
   $$Json$isValid,
   $$Json$unsafeParse,
+  $$Json$problem,
   $$Json$emptyArray,
   $$Json$pushed,
   $$Json$emptyObject,

@@ -203,8 +203,8 @@ let rec applied_to (fn : Canonical.Expr.t) =
       let callee, index = applied_to inner in
       (callee, index + 1)
   | Expr_ident name -> (named_after name, 1)
-  | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _
-  | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_if_then_else _
+  | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _
+  | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_if_then_else _
   | Expr_record_update _ | Expr_pattern _ | Expr_accessor _ | Expr_access _
   | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty | Expr_unit
   | Expr_kernel _ | Expr_lambda _ ->
@@ -216,6 +216,7 @@ let rec category_of (exp : Canonical.Expr.t) : Reporting.Category.t =
   | Expr_float _ -> Float
   | Expr_string _ -> String
   | Expr_char _ -> Char
+  | Expr_shader _ -> Shader
   | Expr_unit -> Unit
   | Expr_list _ -> List
   | Expr_cons _ -> List
@@ -257,6 +258,41 @@ let rec infer_with_env (exp : Canonical.Expr.t) ctx (type_env : Type_env.t) :
   | Expr_float value -> node (Expr_float value) TFloat
   | Expr_string text -> node (Expr_string text) TStr
   | Expr_char letter -> node (Expr_char letter) TChar
+  | Expr_shader shader ->
+      let named module_name exported_name =
+        TCustom (Data.Name.global ~module_name ~exported_name, [])
+      in
+      let typed (input : Data.Shader.input) =
+        match input with
+        | Int -> TInt
+        | Float -> TFloat
+        | Vec2 -> named "Math.Vector2" "Vec2"
+        | Vec3 -> named "Math.Vector3" "Vec3"
+        | Vec4 -> named "Math.Vector4" "Vec4"
+        | Mat4 -> named "Math.Matrix4" "Mat4"
+        | Texture -> named "WebGL.Texture" "Texture"
+      in
+      let record storage ~tail ~alone =
+        match Data.Shader.inputs storage shader with
+        | [] -> alone
+        | inputs ->
+            TRecord
+              (List.fold_right
+                 (fun (name, input) row -> TRowExtend (name, typed input, row))
+                 inputs tail)
+      in
+      let extensible storage =
+        let rest = fresh_variable None in
+        record storage ~tail:rest ~alone:rest
+      in
+      node (Expr_shader shader)
+        (TCustom
+           ( Data.Name.global ~module_name:"WebGL" ~exported_name:"Shader",
+             [
+               extensible Attribute;
+               extensible Uniform;
+               record Varying ~tail:TRowEmpty ~alone:(TRecord TRowEmpty);
+             ] ))
   | Expr_unit -> node Typed.Expr.Expr_unit TUnit
   | Expr_kernel primitive -> node (Typed.Expr.Expr_kernel primitive) (fresh_variable None)
   | Expr_ident name -> begin

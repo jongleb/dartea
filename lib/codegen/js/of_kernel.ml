@@ -59,6 +59,8 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   | Char_to_upper -> method_call subject "toUpperCase" []
   | Char_to_lower -> method_call subject "toLowerCase" []
   | Bitwise_complement -> J.Unary { op = J.BitNot; arg = subject }
+  | Debug_to_string -> runtime Runtime.debug_to_string [ subject ]
+  | Debug_todo -> runtime Runtime.debug_todo [ subject ]
   | List_reverse -> runtime Runtime.list_reverse [ subject ]
   | List_length -> runtime Runtime.list_length [ subject ]
 
@@ -84,6 +86,7 @@ let binary_operation (kernel : Data.Kernel.binary) (left : J.expr)
   | Bitwise_shift_left_by -> binary right J.ShiftLeft left
   | Bitwise_shift_right_by -> binary right J.ShiftRight left
   | Bitwise_shift_right_zf_by -> binary right J.ShiftRightZf left
+  | Debug_log -> runtime Runtime.debug_log [ left; right ]
 
 let value (kernel : Data.Kernel.t) : J.expr =
   let arrow parameters body =

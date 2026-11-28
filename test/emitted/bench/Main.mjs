@@ -90,9 +90,9 @@ const build = (count$1, model) => {
   const next = $s5[1][0];
   const seed$3 = $s5[1][1];
   const rows$1 = $s5[0];
-  return [rows$1, { rows: model.rows, selected: model.selected, next: next, seed: seed$3 }];
+  return [rows$1, { next: next, rows: model.rows, seed: seed$3, selected: model.selected }];
 };
-const init = $p0 => [{ rows: 0, selected: 0, next: 1, seed: 0 }, Platform$Cmd.none];
+const init = $p0 => [{ next: 1, rows: 0, seed: 0, selected: 0 }, Platform$Cmd.none];
 const bump = (index, row) => {
   if (Basics.modBy(10, index) === 0) {
     return { id: row.id, label: row.label + " !!!" };
@@ -131,30 +131,30 @@ const update = (msg, model$1) => {
     const $s8 = build(count$3, model$1);
     const rows$4 = $s8[0];
     const next$2 = $s8[1];
-    return [{ selected: next$2.selected, next: next$2.next, seed: next$2.seed, rows: rows$4 }, Platform$Cmd.none];
+    return [{ next: next$2.next, rows: rows$4, seed: next$2.seed, selected: next$2.selected }, Platform$Cmd.none];
   } else {
     if (msg.TAG === "Append") {
       const count$2 = msg._0;
       const $s7 = build(count$2, model$1);
       const rows$3 = $s7[0];
       const next$1 = $s7[1];
-      return [{ selected: next$1.selected, next: next$1.next, seed: next$1.seed, rows: $append$List(model$1.rows, rows$3) }, Platform$Cmd.none];
+      return [{ next: next$1.next, rows: $append$List(model$1.rows, rows$3), seed: next$1.seed, selected: next$1.selected }, Platform$Cmd.none];
     } else {
       if (msg === "Update") {
-        return [{ selected: model$1.selected, next: model$1.next, seed: model$1.seed, rows: List.indexedMap(bump, model$1.rows) }, Platform$Cmd.none];
+        return [{ next: model$1.next, rows: List.indexedMap(bump, model$1.rows), seed: model$1.seed, selected: model$1.selected }, Platform$Cmd.none];
       } else {
         if (msg === "Clear") {
-          return [{ selected: model$1.selected, next: model$1.next, seed: model$1.seed, rows: 0 }, Platform$Cmd.none];
+          return [{ next: model$1.next, rows: 0, seed: model$1.seed, selected: model$1.selected }, Platform$Cmd.none];
         } else {
           if (msg === "Swap") {
-            return [{ selected: model$1.selected, next: model$1.next, seed: model$1.seed, rows: swap(model$1.rows) }, Platform$Cmd.none];
+            return [{ next: model$1.next, rows: swap(model$1.rows), seed: model$1.seed, selected: model$1.selected }, Platform$Cmd.none];
           } else {
             if (msg.TAG === "Select") {
               const rowId$2 = msg._0;
-              return [{ rows: model$1.rows, next: model$1.next, seed: model$1.seed, selected: rowId$2 }, Platform$Cmd.none];
+              return [{ next: model$1.next, rows: model$1.rows, seed: model$1.seed, selected: rowId$2 }, Platform$Cmd.none];
             } else {
               const rowId$1 = msg._0;
-              return [{ selected: model$1.selected, next: model$1.next, seed: model$1.seed, rows: List.filter(row$2 => row$2.id !== rowId$1, model$1.rows) }, Platform$Cmd.none];
+              return [{ next: model$1.next, rows: List.filter(row$2 => row$2.id !== rowId$1, model$1.rows), seed: model$1.seed, selected: model$1.selected }, Platform$Cmd.none];
             }
           }
         }
@@ -164,5 +164,5 @@ const update = (msg, model$1) => {
 };
 const viewRow = (selected, row$3) => [$$String.fromInt(row$3.id), { TAG: "block", form: $$form0, refresh: $$r0, a0: row$3, a1: selected }];
 const view = model$2 => ({ TAG: "block", form: $$form1, refresh: $$r1, a0: model$2 });
-const main = Browser.element({ init: init, view: view, update: update, subscriptions: $p0$1 => Platform$Sub.none });
+const main = Browser.element({ init: init, subscriptions: $p0$1 => Platform$Sub.none, update: update, view: view });
 export { main };

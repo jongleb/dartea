@@ -120,7 +120,7 @@ let imported_by (module_ : Canonical.Module.t) =
   List.map (fun (import : Canonical.Import.t) -> import.module_name)
     module_.imports
 
-let reachable ~demand prelude =
+let closure ~demand modules =
   let rec grown closure =
     let next =
       List.fold_left
@@ -129,15 +129,11 @@ let reachable ~demand prelude =
             Module_names.union found
               (Module_names.of_list (imported_by module_))
           else found)
-        closure prelude
+        closure modules
     in
     if Module_names.equal next closure then closure else grown next
   in
-  let closure = grown demand in
-  List.filter
-    (fun (module_ : Canonical.Module.t) ->
-      Module_names.mem module_.name closure)
-    prelude
+  grown demand
 
 let frontend_module ~file content =
   match Parse.Main.parse ~file content with
@@ -241,10 +237,13 @@ module Make (B : BACKEND) = struct
     lazy
       (List.map
          (fun module_ ->
-           parsed_module
-             ~file:(prelude_file module_)
-             ~fallback_name:(Prelude.name module_)
-             (Prelude.source module_))
+           let parsed =
+             parsed_module
+               ~file:(prelude_file module_)
+               ~fallback_name:(Prelude.name module_)
+               (Prelude.source module_)
+           in
+           { parsed with imports = Prelude.implicit_imports module_ @ parsed.imports })
          Prelude.all)
 
   let module_of (source : Project.Elm_file.t) =
@@ -472,7 +471,15 @@ module Make (B : BACKEND) = struct
                 {
                   deps with
                   interfaces =
-                    Infer.Declarations.interface_of resolved typed
+                    (let own = Infer.Declarations.interface_of resolved typed in
+                     {
+                       own with
+                       type_aliases =
+                         own.type_aliases
+                         @ List.concat_map
+                             (fun (interface : Interface.t) -> interface.type_aliases)
+                             imports;
+                     })
                     :: deps.interfaces;
                 }
               in
@@ -531,22 +538,55 @@ module Make (B : BACKEND) = struct
           { progress with errors = error :: progress.errors }
     in
     let ordered_modules () =
-      let written_modules = List.map module_of sources in
-      let demand =
-        Module_names.of_list (List.concat_map imported_by written_modules)
+      let own, packaged =
+        List.partition
+          (fun source -> Option.is_some (Project.Elm_file.written source))
+          sources
       in
+      let written_modules = List.map module_of own in
+      let pool =
+        List.map
+          (fun (source : Project.Elm_file.t) ->
+            match module_of source with
+            | parsed -> (source, Ok parsed)
+            | exception Reporting.Error.Found error -> (source, Error error))
+          packaged
+      in
+      let candidates =
+        Lazy.force prelude_modules
+        @ List.filter_map (fun (_, parsed) -> Result.to_option parsed) pool
+      in
+      let alive =
+        closure
+          ~demand:
+            (Module_names.of_list (List.concat_map imported_by written_modules))
+          candidates
+      in
+      let reached =
+        List.filter
+          (fun ((source : Project.Elm_file.t), _) ->
+            Module_names.mem source.name alive)
+          pool
+      in
+      Option.iter
+        (fun error -> raise (Reporting.Error.Found error))
+        (List.find_map
+           (fun (_, parsed) -> Result.fold ~ok:(Fun.const None) ~error:Option.some parsed)
+           reached);
+      Project.Sources.distinct (own @ List.map fst reached);
       Canonical.Module.in_dependency_order
-        (reachable ~demand (Lazy.force prelude_modules) @ written_modules)
+        (List.filter
+           (fun (module_ : Canonical.Module.t) -> Module_names.mem module_.name alive)
+           candidates
+        @ written_modules)
+    in
+    let refused error =
+      { modules = []; written = []; errors = [ error ]; sources = written; entry = None }
     in
     match ordered_modules () with
-    | exception Reporting.Error.Found error ->
-        {
-          modules = [];
-          written = [];
-          errors = [ error ];
-          sources = written;
-          entry = None;
-        }
+    | exception Reporting.Error.Found error -> refused error
+    | exception Diagnostic.Failure.Found failure ->
+        refused (Reporting.Error.of_failure failure)
     | Error (Canonical.Module.Import_cycle modules) ->
         {
           modules = [];

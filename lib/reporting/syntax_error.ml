@@ -14,6 +14,8 @@ type t =
   | Unknown_escape of { found : string }
   | Too_many_tuple_parts of { given : int }
   | Module_name_mismatch of { expected : string }
+  | Endless_shader
+  | Shader_problem of { lines : string list }
 [@@deriving show]
 
 let describe_open = string_of_unterminated

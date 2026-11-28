@@ -1,9 +1,13 @@
 (ocamllex
- (modules lexer))
+ (modules lexer glsl_lexer))
 
 (menhir
  (flags --strict --dump --explain)
  (modules parser))
+
+(menhir
+ (flags --strict --table --explain)
+ (modules glsl_parser))
 
 (library
  (name parse)

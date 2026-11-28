@@ -15,11 +15,12 @@ let expected =
     "counter 14/14 declarations, 2021/2021 bytes";
     "crossmod 10/10 declarations, 951/951 bytes";
     "currying 18/18 declarations, 1361/1361 bytes";
-    "elm_code 129/129 declarations, 23228/23228 bytes";
+    "elm_code 128/128 declarations, 23091/23091 bytes";
     "fib 4/4 declarations, 719/719 bytes";
-    "http 101/106 declarations, 19346/19652 bytes";
+    "http 129/134 declarations, 23858/24164 bytes";
     "spa 122/127 declarations, 33119/33425 bytes";
-    "todomvc 159/159 declarations, 30339/30339 bytes";
+    "todomvc 161/161 declarations, 30576/30576 bytes";
+    "webgl 131/131 declarations, 36033/36033 bytes";
   ]
 
 let test_playgrounds _ =

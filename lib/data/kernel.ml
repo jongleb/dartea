@@ -32,6 +32,8 @@ type unary =
   | List_reverse
   | List_length
   | Bitwise_complement
+  | Debug_to_string
+  | Debug_todo
 [@@deriving show, enumerate]
 
 type binary =
@@ -53,6 +55,7 @@ type binary =
   | Bitwise_shift_left_by
   | Bitwise_shift_right_by
   | Bitwise_shift_right_zf_by
+  | Debug_log
 [@@deriving show, enumerate]
 
 type language = Nullary of nullary | Unary of unary | Binary of binary
@@ -109,6 +112,8 @@ let origin = function
   | Unary List_reverse -> written_as "List" "reverse"
   | Unary List_length -> written_as "List" "length"
   | Unary Bitwise_complement -> bitwise "complement"
+  | Unary Debug_to_string -> written_as "Debug" "toString"
+  | Unary Debug_todo -> written_as "Debug" "todo"
   | Binary String_append -> string "append"
   | Binary String_split -> string "split"
   | Binary String_take_left -> string "takeLeft"
@@ -127,6 +132,7 @@ let origin = function
   | Binary Bitwise_shift_left_by -> bitwise "shiftLeftBy"
   | Binary Bitwise_shift_right_by -> bitwise "shiftRightBy"
   | Binary Bitwise_shift_right_zf_by -> bitwise "shiftRightZfBy"
+  | Binary Debug_log -> written_as "Debug" "log"
 
 let by_origin =
   Hashtbl.of_seq
