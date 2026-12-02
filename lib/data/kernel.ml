@@ -73,6 +73,7 @@ type agent =
   | Agent_enter
   | Agent_leave
   | Agent_merge
+  | Agent_through
   | Task_succeed
   | Task_fail
   | Task_and_then
@@ -86,7 +87,7 @@ let agent_arity = function
   | Agent_read | Agent_edit | Agent_grep | Agent_shell | Agent_hole | Agent_enter | Agent_leave
   | Agent_merge | Task_succeed | Task_fail | Task_batch ->
       1
-  | Agent_write | Agent_call | Task_and_then | Task_map | Task_map_err | Task_on_error -> 2
+  | Agent_write | Agent_call | Agent_through | Task_and_then | Task_map | Task_map_err | Task_on_error -> 2
 
 let language_arity = function Nullary _ -> 0 | Unary _ -> 1 | Binary _ -> 2
 
@@ -178,6 +179,7 @@ let agent_of_name =
                | Agent_enter -> "enter"
                | Agent_leave -> "leave"
                | Agent_merge -> "merge"
+               | Agent_through -> "through"
                | Task_succeed -> "succeed"
                | Task_fail -> "fail"
                | Task_and_then -> "andThen"
