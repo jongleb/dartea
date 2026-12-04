@@ -103,6 +103,39 @@ module Type = struct
   module Variables = Stdlib.Set.Make (Identity)
 
   let fresh_variable constrained = TVar (Variable.fresh constrained)
+
+  let of_shader shader =
+    let of_input (input : Data.Shader.input) =
+      let named module_name exported_name = TCustom (Data.Name.global ~module_name ~exported_name, []) in
+      match input with
+      | Int -> TInt
+      | Float -> TFloat
+      | Vec2 -> named "Math.Vector2" "Vec2"
+      | Vec3 -> named "Math.Vector3" "Vec3"
+      | Vec4 -> named "Math.Vector4" "Vec4"
+      | Mat4 -> named "Math.Matrix4" "Mat4"
+      | Texture -> named "WebGL.Texture" "Texture"
+    in
+    let record storage ~tail ~alone =
+      match Data.Shader.inputs storage shader with
+      | [] -> alone
+      | inputs ->
+          TRecord
+            (List.fold_right
+               (fun (name, input) row -> TRowExtend (name, of_input input, row))
+               inputs tail)
+    in
+    let extensible storage =
+      let rest = fresh_variable None in
+      record storage ~tail:rest ~alone:rest
+    in
+    TCustom
+      ( Data.Name.global ~module_name:"WebGL" ~exported_name:"Shader",
+        [
+          extensible Attribute;
+          extensible Uniform;
+          record Varying ~tail:TRowEmpty ~alone:(TRecord TRowEmpty);
+        ] )
   let list_name = Data.Name.local "List"
   let list_of element = TCustom (list_name, [ element ])
 

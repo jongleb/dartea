@@ -261,41 +261,7 @@ let rec infer_with_env (exp : Canonical.Expr.t) ctx (type_env : Type_env.t) :
   | Expr_float value -> node (Expr_float value) TFloat
   | Expr_string text -> node (Expr_string text) TStr
   | Expr_char letter -> node (Expr_char letter) TChar
-  | Expr_shader shader ->
-      let named module_name exported_name =
-        TCustom (Data.Name.global ~module_name ~exported_name, [])
-      in
-      let typed (input : Data.Shader.input) =
-        match input with
-        | Int -> TInt
-        | Float -> TFloat
-        | Vec2 -> named "Math.Vector2" "Vec2"
-        | Vec3 -> named "Math.Vector3" "Vec3"
-        | Vec4 -> named "Math.Vector4" "Vec4"
-        | Mat4 -> named "Math.Matrix4" "Mat4"
-        | Texture -> named "WebGL.Texture" "Texture"
-      in
-      let record storage ~tail ~alone =
-        match Data.Shader.inputs storage shader with
-        | [] -> alone
-        | inputs ->
-            TRecord
-              (List.fold_right
-                 (fun (name, input) row -> TRowExtend (name, typed input, row))
-                 inputs tail)
-      in
-      let extensible storage =
-        let rest = fresh_variable None in
-        record storage ~tail:rest ~alone:rest
-      in
-      node (Expr_shader shader)
-        (TCustom
-           ( Data.Name.global ~module_name:"WebGL" ~exported_name:"Shader",
-             [
-               extensible Attribute;
-               extensible Uniform;
-               record Varying ~tail:TRowEmpty ~alone:(TRecord TRowEmpty);
-             ] ))
+  | Expr_shader shader -> node (Expr_shader shader) (Typed.Type.of_shader shader)
   | Expr_unit -> node Typed.Expr.Expr_unit TUnit
   | Expr_kernel primitive -> node (Typed.Expr.Expr_kernel primitive) (fresh_variable None)
   | Expr_ident name -> begin

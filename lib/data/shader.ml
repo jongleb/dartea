@@ -1,4 +1,4 @@
-type input = Int | Float | Vec2 | Vec3 | Vec4 | Mat4 | Texture [@@deriving show]
+type input = Int | Float | Vec2 | Vec3 | Vec4 | Mat4 | Texture [@@deriving show, equal]
 type storage = Attribute | Uniform | Varying [@@deriving show, equal]
 
 type t = {
