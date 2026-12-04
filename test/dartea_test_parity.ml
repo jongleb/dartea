@@ -38,6 +38,7 @@ let expected =
     "Html.Events 20/20";
     "Html.Keyed 3/3";
     "Html.Lazy 8/8";
+    "Html.Split 1/1";
     "Http 30/37";
     "Json.Decode 35/35";
     "Json.Encode 9/12";

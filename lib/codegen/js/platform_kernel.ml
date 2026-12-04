@@ -36,6 +36,7 @@ let table =
     (Browser, Kernel_module.VirtualDom, "style", 2);
     (Browser, Kernel_module.VirtualDom, "on", 2);
     (Browser, Kernel_module.VirtualDom, "lazy", 2);
+    (Browser, Kernel_module.VirtualDom, "split", 3);
     (Browser, Kernel_module.VirtualDom, "lazy2", 3);
     (Browser, Kernel_module.VirtualDom, "lazy3", 4);
     (Browser, Kernel_module.VirtualDom, "lazy4", 5);

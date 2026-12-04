@@ -13,17 +13,21 @@ let licence_files ~at modules = if carries_derived modules then [ licence at ] e
 
 type size = Readable | Minified
 
-let sized ~size script =
-  match size with Readable -> script | Minified -> Codegen_js.Minify.script script
+let sized ~size kind script =
+  match size with Readable -> script | Minified -> Codegen_js.Minify.minified kind script
 
 module type S = sig
   val name : string
   val roots : Compiler.outcome -> Data.Name.t list
 
+  val link :
+    roots:Data.Name.t list -> Compiler.outcome -> Compiler.artifact list * Compiler.chunk list
+
   val files :
     entry:Entry.t option ->
     output:string ->
     size:size ->
+    chunks:Compiler.chunk list ->
     Compiler.artifact list ->
     file list
 end
@@ -45,7 +49,9 @@ module Esm_folder : S = struct
         else [])
       outcome.modules
 
-  let files ~entry:_ ~output ~size:_ modules =
+  let link ~roots outcome = (Compiler.link ~roots outcome, [])
+
+  let files ~entry:_ ~output ~size:_ ~chunks:_ modules =
     let inside path = Filename.concat output path in
     licence_files ~at:(inside licence_file) modules
     @ List.map
@@ -127,49 +133,87 @@ module Browser_program = struct
                found = Reporting.Message.of_type found;
              })
 
-  let script ~name entry modules =
+  let chunk_file ~output (chunk : Compiler.chunk) =
+    let safe =
+      String.map
+        (fun letter ->
+          match letter with
+          | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '.' | '_' | '-' -> letter
+          | _ -> '_')
+        chunk.name
+    in
+    Filename.remove_extension (Filename.basename output) ^ "." ^ safe ^ ".js"
+
+  let chunked ~output chunks =
+    List.map
+      (fun (chunk : Compiler.chunk) ->
+        { Codegen_js.Bundle.name = chunk.name; file = chunk_file ~output chunk; parts = bundle chunk.parts })
+      chunks
+
+  let script ~name ~output ~chunks entry modules =
     check_exposure ~name entry modules;
     Codegen_js.Bundle.of_modules ~entry_module:entry.module_name
       ~declaration:entry.declaration ~start:(start ~name entry)
-      (bundle modules)
+      ~chunks:(chunked ~output chunks) (bundle modules)
+
+  let chunk_files ~output ~size ~heading ~chunks modules =
+    let bundled = chunked ~output chunks in
+    List.map
+      (fun (chunk : Codegen_js.Bundle.chunk) ->
+        {
+          path = Filename.concat (Filename.dirname output) chunk.file;
+          content =
+            heading
+            ^ sized ~size Module (Codegen_js.Bundle.chunk_source ~chunks:bundled ~modules:(bundle modules) chunk);
+        })
+      bundled
 end
 
 module Script : S = struct
   let name = "script"
   let roots outcome = Browser_program.roots ~name outcome
+  let link ~roots outcome = Compiler.link_split ~roots outcome
 
   let banner =
     "/*! Licences of the runtime and standard library compiled in: see "
     ^ licence_file ^ " */\n"
 
-  let files ~entry ~output ~size modules =
+  let files ~entry ~output ~size ~chunks modules =
     let entry = Browser_program.require_entry ~name entry in
-    let heading = if carries_derived modules then banner else "" in
-    licence_files ~at:(beside output) modules
+    let carried = modules @ List.concat_map (fun (chunk : Compiler.chunk) -> chunk.parts) chunks in
+    let heading = if carries_derived carried then banner else "" in
+    licence_files ~at:(beside output) carried
     @ [
         {
           path = output;
-          content = heading ^ sized ~size (Browser_program.script ~name entry modules);
+          content = heading ^ sized ~size Script (Browser_program.script ~name ~output ~chunks entry modules);
         };
       ]
+    @ Browser_program.chunk_files ~output ~size ~heading ~chunks modules
 end
 
 module Sandwich : S = struct
   let name = "page"
   let roots outcome = Browser_program.roots ~name outcome
 
-  let files ~entry ~output ~size modules =
+  let link ~roots outcome = Compiler.link_split ~roots outcome
+
+  let files ~entry ~output ~size ~chunks modules =
     let entry = Browser_program.require_entry ~name entry in
+    let carried = modules @ List.concat_map (fun (chunk : Compiler.chunk) -> chunk.parts) chunks in
     [
       {
         path = output;
         content =
           Codegen_js.Bundle.sandwich ~title:entry.module_name
             ~entry_module:entry.module_name
-            ~notice:(if carries_derived modules then Some Licence_text.notice else None)
-            (sized ~size (Browser_program.script ~name entry modules));
+            ~notice:(if carries_derived carried then Some Licence_text.notice else None)
+            (sized ~size Script (Browser_program.script ~name ~output ~chunks entry modules));
       };
     ]
+    @ Browser_program.chunk_files ~output ~size
+        ~heading:(if carries_derived carried then "/*!\n" ^ Licence_text.notice ^ "*/\n" else "")
+        ~chunks modules
 end
 
 let default : (module S) = (module Esm_folder)
@@ -181,5 +225,5 @@ let for_output output =
 
 let produce ~delivery ~output ~size (outcome : Compiler.outcome) =
   let module Delivery = (val delivery : S) in
-  Delivery.files ~entry:outcome.entry ~output ~size
-    (Compiler.link ~roots:(Delivery.roots outcome) outcome)
+  let modules, chunks = Delivery.link ~roots:(Delivery.roots outcome) outcome in
+  Delivery.files ~entry:outcome.entry ~output ~size ~chunks modules

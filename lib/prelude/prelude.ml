@@ -11,6 +11,7 @@ type t =
   | Html_events [@rename "Html.Events"]
   | Html_keyed [@rename "Html.Keyed"]
   | Html_lazy [@rename "Html.Lazy"]
+  | Html_split [@rename "Html.Split"]
   | Http [@rename "Http"]
   | Json_decode [@rename "Json.Decode"]
   | Json_encode [@rename "Json.Encode"]
@@ -110,7 +111,7 @@ let derived module_ =
   | Array | Basics | Bitwise | Char | Debug | Dict | Elm_jsarray | List | Maybe
   | Result | Set | Tuple ->
       derived_from "elm/core" "Copyright 2014-present Evan Czaplicki"
-  | VirtualDom | Html | Html_events | Html_keyed | Html_lazy
+  | VirtualDom | Html | Html_events | Html_keyed | Html_lazy | Html_split
   | Json_decode | Json_encode | Time | Platform | Platform_cmd | Platform_sub
   | String | Task ->
       []
@@ -131,6 +132,7 @@ let source = function
   | Html_events -> Prelude_source.html_events
   | Html_keyed -> Prelude_source.html_keyed
   | Html_lazy -> Prelude_source.html_lazy
+  | Html_split -> Prelude_source.html_split
   | Http -> Prelude_source.http
   | Json_decode -> Prelude_source.json_decode
   | Json_encode -> Prelude_source.json_encode
@@ -187,7 +189,7 @@ let imported_by_default = function
   | Result | String | Tuple ->
       true
   | Browser | Browser_dom | Browser_events | Browser_navigation | Dict | Html
-  | Html_attributes | Html_events | Html_keyed | Html_lazy | Http | Json_decode
+  | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http | Json_decode
   | Json_encode | Task | Time | Url | Url_builder | Url_parser
   | Url_parser_internal | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
@@ -211,7 +213,7 @@ let exposed_by_default = function
       Canonical.Exposed.Only
         [ Canonical.Exposed.Type { name = "Sub"; ctors_exposed = false } ]
   | Browser | Browser_dom | Browser_events | Browser_navigation | Char | Debug
-  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
+  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | String | Task | Time | Tuple | Url
   | Url_builder | Url_parser | Url_parser_internal | Url_parser_query | VirtualDom
   | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
@@ -223,7 +225,7 @@ let alias_by_default module_ =
   | Platform_cmd -> Some "Cmd"
   | Platform_sub -> Some "Sub"
   | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
-  | Debug | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
+  | Debug | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | Maybe | Platform | Result | String | Task
   | Time | Tuple | Url | Url_builder | Url_parser | Url_parser_internal
   | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
@@ -248,7 +250,7 @@ let implicit_imports module_ =
   | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       default_imports
   | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
-  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Http
+  | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | Maybe | Platform | Platform_cmd
   | Platform_sub | Result | String | Bytes | Bytes_encode | Bytes_decode | File
   | File_download | File_select | Debug | Array | Elm_jsarray | Regex | Random

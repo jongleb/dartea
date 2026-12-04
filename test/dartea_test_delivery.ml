@@ -496,6 +496,139 @@ let test_a_selection_inside_a_helper_makes_two_rows _ =
     div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap option model.names) ]|})
        ~stub:counted_rows_stub)
 
+let split_program =
+  {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, text)
+import Html.Events exposing (onClick)
+import Html.Split
+
+
+type alias Model =
+    { open : Bool, name : String }
+
+
+type Msg
+    = Open
+
+
+shout : String -> String
+shout name =
+    String.toUpper name ++ "!"
+
+
+settings : String -> Html Msg
+settings name =
+    div [] [ text ("settings of " ++ shout name) ]
+
+
+view : Model -> Html Msg
+view model =
+    div []
+        [ button [ onClick Open ] [ text "open" ]
+        , if model.open then
+            Html.Split.view (text "loading") settings model.name
+
+          else
+            text "home"
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox { init = { open = False, name = "ann" }, update = \Open model -> { model | open = True }, view = view }
+|}
+
+let split_stub =
+  Sample.dom
+  ^ {|document.baseURI = import.meta.url;
+const host = await mounted();
+const texts = (node) =>
+  node.tag === undefined ? node.text : node.childNodes.map(texts).join("");
+const before = texts(host);
+fired(found(host, "button"), "click");
+await Promise.resolve();
+const waiting = texts(host);
+await new Promise((settle) => setTimeout(settle, 100));
+console.log(before + " | " + waiting + " | " + texts(host));
+|}
+
+let test_a_split_screen_loads_on_demand _ =
+  assert_equal ~printer:Fun.id "openhome | openloading | opensettings of ANN!"
+    (printed_by ~program:split_program ~stub:split_stub)
+
+let test_a_split_page_writes_its_chunk_beside _ =
+  assert_equal ~printer:Sample.names [ "build/index.Main.settings.js"; "build/index.html" ]
+    (paths
+       (delivered ~delivery:page ~output:"build/index.html"
+          (outcome_of ~entry:(Some "Main") split_program)))
+
+let lazy_split_program =
+  {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+import Html.Lazy
+import Html.Split
+
+
+type Msg
+    = Open
+
+
+settings : Int -> Html Msg
+settings count =
+    text ("settings " ++ String.fromInt count)
+
+
+body : Bool -> Html Msg
+body open =
+    if open then
+        ul [] (List.map (\count -> li [] [ Html.Split.view (text "loading") settings count ]) [ 1, 2 ])
+
+    else
+        text "home"
+
+
+main : Program () Bool Msg
+main =
+    Browser.sandbox
+        { init = False
+        , update = \Open _ -> True
+        , view = \open -> div [] [ button [ onClick Open ] [ text "open" ], Html.Lazy.lazy body open ]
+        }
+|}
+
+let test_a_split_screen_under_lazy_still_arrives _ =
+  assert_equal ~printer:Fun.id "openhome | openloadingloading | opensettings 1settings 2"
+    (printed_by ~program:lazy_split_program ~stub:split_stub)
+
+let test_a_split_screen_is_its_own_file _ =
+  let files =
+    delivered ~delivery:script ~output:"build/main.js"
+      (outcome_of ~entry:(Some "Main") split_program)
+  in
+  let content path =
+    List.find_map
+      (fun (file : Dartea.Delivery.file) -> if String.equal file.path path then Some file.content else None)
+      files
+    |> Option.value ~default:""
+  in
+  let holds text content =
+    match Str.search_forward (Str.regexp_string text) content 0 with
+    | _ -> "has " ^ text
+    | exception Not_found -> "lacks " ^ text
+  in
+  assert_equal ~printer:Fun.id
+    "build/dartea.LICENSE.txt, build/main.Main.settings.js, build/main.js | main lacks settings of | chunk has settings of | main lacks toUpper | chunk has toUpper"
+    (String.concat ", " (paths files)
+    ^ " | main " ^ holds "settings of" (content "build/main.js")
+    ^ " | chunk " ^ holds "settings of" (content "build/main.Main.settings.js")
+    ^ " | main " ^ holds "toUpper" (content "build/main.js")
+    ^ " | chunk " ^ holds "toUpper" (content "build/main.Main.settings.js"))
+
 let test_a_rebuilt_list_makes_two_rows _ =
   assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
     (printed_by
@@ -755,6 +888,10 @@ let suite =
     "a_selection_through_a_field_makes_two_rows"
     >:: test_a_selection_through_a_field_makes_two_rows;
     "a_rebuilt_list_makes_two_rows" >:: test_a_rebuilt_list_makes_two_rows;
+    "a_split_screen_loads_on_demand" >:: test_a_split_screen_loads_on_demand;
+    "a_split_screen_is_its_own_file" >:: test_a_split_screen_is_its_own_file;
+    "a_split_page_writes_its_chunk_beside" >:: test_a_split_page_writes_its_chunk_beside;
+    "a_split_screen_under_lazy_still_arrives" >:: test_a_split_screen_under_lazy_still_arrives;
     "a_selection_inside_a_helper_makes_two_rows" >:: test_a_selection_inside_a_helper_makes_two_rows;
     "a_selection_against_just_makes_two_rows" >:: test_a_selection_against_just_makes_two_rows;
     "a_selection_by_a_function_makes_two_rows" >:: test_a_selection_by_a_function_makes_two_rows;

@@ -32,7 +32,9 @@ type role =
   | Used of scope * string * shape
   | Resolved of binding * shape
 
-let script source =
+type kind = Script | Module
+
+let minified kind source =
   let tokens source =
     let punctuators =
       [
@@ -285,6 +287,11 @@ let script source =
       | Some (Word "async") when (match ahead 1 with Some (Word "function") -> true | _ -> false) ->
           advance ();
           function_declaration scope
+      | Some (Word "export") when (match ahead 1 with Some (Word "default") -> true | _ -> false) ->
+          advance ();
+          advance ();
+          expression scope;
+          optional ";"
       | Some (Word ("class" | "with" | "import" | "export")) -> fail ()
       | Some (Word "if") ->
           advance ();
@@ -897,7 +904,9 @@ let script source =
       tokens;
     Buffer.contents buffer
   in
-  let wrapped = "(() => {\n" ^ source ^ "\n})();\n" in
+  let wrapped =
+    match kind with Script -> "(() => {\n" ^ source ^ "\n})();\n" | Module -> source
+  in
   match tokens wrapped with
   | exception Unsupported -> source
   | tokens ->

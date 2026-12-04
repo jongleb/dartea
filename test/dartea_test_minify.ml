@@ -14,7 +14,7 @@ let run source =
 let behaves name ~renamed source =
   name
   >:: fun _ ->
-  let minified = Codegen_js.Minify.script source in
+  let minified = Codegen_js.Minify.minified Script source in
   assert_equal ~printer:Fun.id ~msg:minified (run source) (run minified);
   match Str.search_forward (Str.regexp ("\\b" ^ renamed ^ "\\b")) minified 0 with
   | _ -> assert_failure ("the local " ^ renamed ^ " is still there: " ^ minified)
