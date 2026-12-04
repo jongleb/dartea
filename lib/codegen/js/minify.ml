@@ -222,6 +222,8 @@ let minified kind source =
     in
     pair 0 [];
     let declared = ref [] in
+    let edits = ref [] in
+    let unbound = ref [] in
     let position = ref 0 in
     let current () = if !position < count then Some (fst tokens.(!position)) else None in
     let ahead offset =
@@ -238,6 +240,21 @@ let minified kind source =
     let is punct = match current () with Some (Punct found) -> String.equal found punct | _ -> false in
     let is_word word = match current () with Some (Word found) -> String.equal found word | _ -> false in
     let optional punct = if is punct then advance () in
+    let terminate () =
+      if is ";" then begin
+        begin
+          match ahead 1 with
+          | Some (Punct "}") -> edits := (!position, `Dropped) :: !edits
+          | _ -> ()
+        end;
+        advance ()
+      end
+    in
+    let spell ~into at pieces =
+      match current () with
+      | Some (Punct ("." | "?." | "[" | "(" | "**") | Template_whole _ | Template_head _) -> ()
+      | _ -> into := (at, `Spelled pieces) :: !into
+    in
     let declare scope ~shape name =
       let binding =
         match Hashtbl.find_opt scope.holds name with
@@ -280,7 +297,7 @@ let minified kind source =
           declarations scope ~target;
           if is ";" then begin
             declared := (keyword, start, Some !position) :: !declared;
-            advance ()
+            terminate ()
           end
           else declared := (keyword, start, None) :: !declared
       | Some (Word "function") -> function_declaration scope
@@ -291,7 +308,7 @@ let minified kind source =
           advance ();
           advance ();
           expression scope;
-          optional ";"
+          terminate ()
       | Some (Word ("class" | "with" | "import" | "export")) -> fail ()
       | Some (Word "if") ->
           advance ();
@@ -343,11 +360,11 @@ let minified kind source =
           expect "(";
           expression scope;
           expect ")";
-          optional ";"
+          terminate ()
       | Some (Word ("return" | "throw" | "yield")) ->
           advance ();
           if not (is ";" || is "}" || broken () || Option.is_none (current ())) then expression scope;
-          optional ";"
+          terminate ()
       | Some (Word ("break" | "continue")) ->
           advance ();
           begin
@@ -355,7 +372,7 @@ let minified kind source =
             | Some (Word _) when not (broken ()) -> advance ()
             | _ -> ()
           end;
-          optional ";"
+          terminate ()
       | Some (Word "try") ->
           advance ();
           statement scope ~body;
@@ -408,7 +425,7 @@ let minified kind source =
           statement scope ~body
       | Some _ ->
           expression scope;
-          optional ";"
+          terminate ()
     and statements scope ~body =
       while not (is "}" || Option.is_none (current ())) do
         statement scope ~body
@@ -607,10 +624,19 @@ let minified kind source =
           advance ();
           primary scope
       | Some (Word "class") -> fail ()
-      | Some (Word word) when List.exists (String.equal word) keywords -> advance ()
+      | Some (Word word) when List.exists (String.equal word) keywords -> begin
+          let at = !position in
+          advance ();
+          match word with
+          | "true" -> spell ~into:edits at [ Punct "!"; Number "0" ]
+          | "false" -> spell ~into:edits at [ Punct "!"; Number "1" ]
+          | _ -> ()
+        end
       | Some (Word name) ->
           if String.equal name "eval" then fail ();
-          use scope ~shape:Bare name
+          let at = !position in
+          use scope ~shape:Bare name;
+          if String.equal name "undefined" then spell ~into:unbound at [ Word "void"; Number "0" ]
       | Some (Number _ | Quoted _ | Regex _ | Template_whole _) -> advance ()
       | Some (Template_head _) -> template scope
       | Some (Punct "(") ->
@@ -765,6 +791,9 @@ let minified kind source =
             end
         | Plain | Declared _ | Resolved _ -> ())
       roles;
+    let spelled =
+      List.filter (fun (at, _) -> match roles.(at) with Used _ -> true | Plain | Declared _ | Resolved _ -> false) !unbound
+    in
     let joins =
       List.fold_left
         (fun (joins, later) (keyword, start, semicolon) ->
@@ -778,7 +807,7 @@ let minified kind source =
         ([], None) !declared
       |> fst
     in
-    (root, roles, joins)
+    (root, roles, joins, spelled @ !edits)
   in
   let rename root =
     let reserved =
@@ -833,7 +862,7 @@ let minified kind source =
     in
     assign root
   in
-  let print tokens roles joins =
+  let print tokens roles joins edits =
     let wordish token =
       match token with
       | Word _ | Number _ | Regex _ -> true
@@ -869,6 +898,7 @@ let minified kind source =
     in
     let shown = Array.map fst tokens in
     let kept = Array.make (Array.length tokens) `Shown in
+    List.iter (fun (at, edit) -> kept.(at) <- edit) edits;
     List.iter
       (fun semicolon ->
         shown.(semicolon) <- Punct ",";
@@ -876,31 +906,35 @@ let minified kind source =
       joins;
     let buffer = Buffer.create (Array.length tokens * 4) in
     let last = ref None in
+    let place gap token written =
+      Option.iter
+        (fun before ->
+          match gap with
+          | Broken when ends_statement before && starts_statement token -> Buffer.add_char buffer '\n'
+          | Broken | Joined -> if glued before token then Buffer.add_char buffer ' ')
+        !last;
+      Buffer.add_string buffer written;
+      last := Some token;
+      match token with Kept _ -> Buffer.add_char buffer '\n' | _ -> ()
+    in
     Array.iteri
       (fun index (_, gap) ->
         match kept.(index) with
         | `Dropped -> ()
+        | `Spelled pieces ->
+            List.iteri (fun at piece -> place (if at = 0 then gap else Joined) piece (text piece)) pieces
         | `Shown ->
             let token = shown.(index) in
-            let written =
-              match roles.(index) with
-              | Declared (binding, Shorthand) | Resolved (binding, Shorthand)
-                when not (String.equal binding.original binding.given) ->
-                  binding.original ^ ":" ^ binding.given
-              | Declared (binding, (Bare | Shorthand)) | Resolved (binding, (Bare | Shorthand)) ->
-                  binding.given
-              | Plain | Used _ -> text token
-            in
-            Option.iter
-              (fun before ->
-                match gap with
-                | Broken when ends_statement before && starts_statement token ->
-                    Buffer.add_char buffer '\n'
-                | Broken | Joined -> if glued before token then Buffer.add_char buffer ' ')
-              !last;
-            Buffer.add_string buffer written;
-            last := Some token;
-            match token with Kept _ -> Buffer.add_char buffer '\n' | _ -> ())
+            place gap token
+              begin
+                match roles.(index) with
+                | Declared (binding, Shorthand) | Resolved (binding, Shorthand)
+                  when not (String.equal binding.original binding.given) ->
+                    binding.original ^ ":" ^ binding.given
+                | Declared (binding, (Bare | Shorthand)) | Resolved (binding, (Bare | Shorthand)) ->
+                    binding.given
+                | Plain | Used _ -> text token
+              end)
       tokens;
     Buffer.contents buffer
   in
@@ -910,11 +944,11 @@ let minified kind source =
   match tokens wrapped with
   | exception Unsupported -> source
   | tokens ->
-      let roles, joins =
+      let roles, joins, edits =
         match resolve tokens with
-        | root, roles, joins ->
+        | root, roles, joins, edits ->
             rename root;
-            (roles, joins)
-        | exception Unsupported -> (Array.make (Array.length tokens) Plain, [])
+            (roles, joins, edits)
+        | exception Unsupported -> (Array.make (Array.length tokens) Plain, [], [])
       in
-      print tokens roles joins
+      print tokens roles joins edits

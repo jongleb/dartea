@@ -78,10 +78,23 @@ console.log(answer(1), answer(3), hoisted(3), [...items(3)], holder.value, holde
 later(21).then((doubled) => console.log(doubled, globalThis.Number.isFinite(doubled)));
 |}
 
+let literals =
+  {|const truthy = (flagged) => {
+  const blank = () => { if (flagged) ; };
+  blank();
+  return flagged === true ? true.toString() : String(false);
+};
+const shadowed = (undefined) => undefined;
+const holder = { true: 1, false: 2, undefined: 3 };
+const missing = [undefined, typeof undefined, 2 ** (true ? 1 : 0), !true, -false];
+console.log(truthy(true), truthy(false), shadowed(7), holder.true + holder.false + holder.undefined, JSON.stringify(missing), missing[0] === void 0);
+|}
+
 let suite =
   [
     behaves "shorthand_properties_keep_their_keys" ~renamed:"picked" shorthand;
     behaves "inner_names_shadow_like_before" ~renamed:"outerValue" shadowing;
     behaves "regex_templates_and_comments_survive" ~renamed:"divided" lexing;
     behaves "statements_keep_their_meaning" ~renamed:"found" statements;
+    behaves "literals_shrink_without_changing" ~renamed:"flagged" literals;
   ]
