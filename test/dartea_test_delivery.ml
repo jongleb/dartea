@@ -312,6 +312,132 @@ let test_a_selection_touches_two_rows _ =
   assert_equal ~printer:Fun.id "onoffoffoffoff -> offoffonoffoff writes 2"
     (printed_by ~program:aimed_rows_program ~stub:aimed_rows_stub)
 
+let counted_rows_stub =
+  Sample.dom
+  ^ {|const print = console.log;
+let made = 0;
+console.log = () => { made += 1; };
+const host = await mounted();
+const texts = (node) =>
+  node.tag === undefined ? node.text : node.childNodes.map(texts).join("");
+const list = found(host, "ul");
+const before = texts(list);
+made = 0;
+fired(found(host, "button"), "click");
+await new Promise((settle) => setTimeout(settle));
+print(before + " -> " + texts(list) + " rows " + made);
+|}
+
+let selection_program ~row ~rows =
+  {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+
+
+type alias Model =
+    { chosen : Int, clicks : Int, names : List String }
+
+
+type Msg
+    = Pick Int
+
+|}
+  ^ row
+  ^ {|
+
+view : Model -> Html Msg
+view model =
+|}
+  ^ rows
+  ^ {|
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox
+        { init = { chosen = 0, clicks = 0, names = [ "a", "b", "c", "d", "e" ] }
+        , update = \(Pick index) model -> { model | chosen = index, clicks = model.clicks + 1 }
+        , view = view
+        }
+|}
+
+let closure_rows ~items ~extra =
+  {|    let
+        option index name =
+            let
+                _ =
+                    Debug.log "row" index
+            in
+            li []
+                [ text
+                    (if index == model.chosen then
+                        name
+
+                     else
+                        "-"
+                    )
+                |}
+  ^ extra
+  ^ {|
+                ]
+    in
+    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap option |}
+  ^ items
+  ^ ") ]"
+
+let test_a_closure_selection_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:(selection_program ~row:"" ~rows:(closure_rows ~items:"model.names" ~extra:""))
+       ~stub:counted_rows_stub)
+
+let field_row =
+  {|viewRow : Model -> Int -> String -> Html Msg
+viewRow model index name =
+    let
+        _ =
+            Debug.log "row" index
+    in
+    li []
+        [ text
+            (if model.chosen == index then
+                name
+
+             else
+                "-"
+            )
+        ]
+|}
+
+let test_a_selection_through_a_field_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program ~row:field_row
+            ~rows:
+              {|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap (viewRow model) model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let test_a_rebuilt_list_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program ~row:""
+            ~rows:(closure_rows ~items:"(List.take 5 model.names)" ~extra:""))
+       ~stub:counted_rows_stub)
+
+let test_a_selection_read_elsewhere_redraws_every_row _ =
+  assert_equal ~printer:Fun.id "a0-0-0-0-0 -> -3-3-3d3-3 rows 5"
+    (printed_by
+       ~program:
+         (selection_program ~row:""
+            ~rows:
+              (closure_rows ~items:"model.names"
+                 ~extra:", text (String.fromInt model.chosen)"))
+       ~stub:counted_rows_stub)
+
 let svg_program = {|module Main exposing (main)
 
 import Browser
@@ -549,6 +675,12 @@ let suite =
     "a_let_bound_loop_runs_in_constant_stack"
     >:: test_a_let_bound_loop_runs_in_constant_stack;
     "a_selection_touches_two_rows" >:: test_a_selection_touches_two_rows;
+    "a_closure_selection_makes_two_rows" >:: test_a_closure_selection_makes_two_rows;
+    "a_selection_through_a_field_makes_two_rows"
+    >:: test_a_selection_through_a_field_makes_two_rows;
+    "a_rebuilt_list_makes_two_rows" >:: test_a_rebuilt_list_makes_two_rows;
+    "a_selection_read_elsewhere_redraws_every_row"
+    >:: test_a_selection_read_elsewhere_redraws_every_row;
     "lazy_skips_an_unchanged_subtree" >:: test_lazy_skips_an_unchanged_subtree;
     "a_mapped_subtree_survives_being_replaced"
     >:: test_a_mapped_subtree_survives_being_replaced;

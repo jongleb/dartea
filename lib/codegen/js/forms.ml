@@ -23,6 +23,8 @@ module Key = struct
     | At [@rename "at"]
     | Guards [@rename "guards"]
     | Get [@rename "get"]
+    | Pick [@rename "pick"]
+    | Indexed [@rename "indexed"]
   [@@deriving to_string]
 end
 
@@ -56,7 +58,7 @@ type shape = {
   guards : int;
 }
 
-type aim = { of_row : Data.Name.t; name : string; entries : J.expr }
+type aim = { of_row : Data.Name.t; mapping : Blocks.mapping; name : string; entries : J.expr }
 
 type t = {
   mutable known : (string * shape) list;
@@ -66,12 +68,15 @@ type t = {
 
 let create () = { known = []; refreshers = []; aims = [] }
 
-let aim table ~fn entries =
+let aim table ~fn ~mapping entries =
   let name = Runtime.aim (List.length table.aims) in
-  table.aims <- { of_row = fn; name; entries } :: table.aims
+  table.aims <- { of_row = fn; mapping; name; entries } :: table.aims;
+  name
 
-let aim_for table fn =
-  List.find_opt (fun aim -> Data.Name.equal aim.of_row fn) table.aims
+let aim_for table ~fn ~mapping =
+  List.find_opt
+    (fun aim -> Data.Name.equal aim.of_row fn && Blocks.equal_mapping aim.mapping mapping)
+    table.aims
   |> Option.map (fun aim -> aim.name)
 
 let refresher table arrow =
@@ -94,7 +99,8 @@ let of_form ~guards (form : Blocks.t) (holes : Blocks.hole list) =
 
 let kind_fields (kind : Blocks.hole_kind) =
   match kind with
-  | Children { keyed } | Rows { keyed } -> [ field Keyed (J.bool keyed) ]
+  | Children { keyed } | Rows { keyed; mapping = Each } -> [ field Keyed (J.bool keyed) ]
+  | Rows { keyed; mapping = Indexed } -> [ field Keyed (J.bool keyed); field Indexed (J.bool true) ]
   | Event { event; plain } -> [ field Event (J.string event); field Plain (J.bool plain) ]
   | Slot { key; way } -> [ field Key (J.string key); field Way (J.string (Blocks.string_of_way way)) ]
   | Text | Attribute | Subtree -> []

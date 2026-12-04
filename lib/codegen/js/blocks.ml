@@ -7,13 +7,22 @@ type way =
   | Set_style [@rename "style"]
 [@@deriving equal, to_string]
 
+type mapping = Each | Indexed
+
+let equal_mapping one other =
+  match (one, other) with
+  | Each, Each | Indexed, Indexed -> true
+  | (Each | Indexed), _ -> false
+
+let takes mapping = match mapping with Each -> 1 | Indexed -> 2
+
 type hole_kind =
   | Text
   | Attribute
   | Slot of { key : string; way : way }
   | Event of { event : string; plain : bool }
   | Children of { keyed : bool }
-  | Rows of { keyed : bool }
+  | Rows of { keyed : bool; mapping : mapping }
   | Subtree
 
 let equal_hole_kind one other =
@@ -23,9 +32,9 @@ let equal_hole_kind one other =
       String.equal key other_key && equal_way way other_way
   | Event { event; plain }, Event { event = other_event; plain = other_plain } ->
       String.equal event other_event && Bool.equal plain other_plain
-  | Children { keyed }, Children { keyed = other_keyed }
-  | Rows { keyed }, Rows { keyed = other_keyed } ->
-      Bool.equal keyed other_keyed
+  | Children { keyed }, Children { keyed = other_keyed } -> Bool.equal keyed other_keyed
+  | Rows { keyed; mapping }, Rows { keyed = other_keyed; mapping = other_mapping } ->
+      Bool.equal keyed other_keyed && equal_mapping mapping other_mapping
   | (Text | Attribute | Slot _ | Event _ | Subtree | Children _ | Rows _), _ -> false
 
 type hole = { path : int list; kind : hole_kind; value : Expr.t }
@@ -73,7 +82,8 @@ let static_of name key value =
       Some { key; value; way = Set_property }
   | Html_calls.Known.Attribute | Html_calls.Known.Property | Html_calls.Known.Node | Html_calls.Known.Keyed_node | Html_calls.Known.Node_ns
   | Html_calls.Known.Keyed_node_ns | Html_calls.Known.Text | Html_calls.Known.On | Html_calls.Known.Normal | Html_calls.Known.Decode_succeed
-  | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map ->
+  | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map
+  | Html_calls.Known.List_indexed_map ->
       None
 
 type attribute = Static of static | Dynamic of hole_kind * Expr.t
@@ -96,7 +106,8 @@ let slot_of name key =
   | Html_calls.Known.Property when Html_calls.Live.holds key -> Some Set_property
   | Html_calls.Known.Attribute | Html_calls.Known.Property | Html_calls.Known.Node | Html_calls.Known.Keyed_node | Html_calls.Known.Node_ns
   | Html_calls.Known.Keyed_node_ns | Html_calls.Known.Text | Html_calls.Known.On | Html_calls.Known.Normal | Html_calls.Known.Decode_succeed
-  | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map ->
+  | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map
+  | Html_calls.Known.List_indexed_map ->
       None
 
 let attribute ~element (e : Expr.t) =
@@ -127,40 +138,44 @@ let attributes ~tag (e : Expr.t) =
   let element = if String.contains tag '-' then `Custom else `Builtin in
   Html_calls.literal_list e |> Option.map (List.map (attribute ~element))
 
+type mapped = { mapping : mapping; row : Expr.t; items : Expr.t }
+
 let map_call (e : Expr.t) =
   match Html_calls.call e with
-  | Some (Html_calls.Known.List_map, [ row; items ]) -> Some (row, items)
+  | Some (Html_calls.Known.List_map, [ row; items ]) -> Some { mapping = Each; row; items }
+  | Some (Html_calls.Known.List_indexed_map, [ row; items ]) ->
+      Some { mapping = Indexed; row; items }
   | Some _ | None -> None
 
-let front arguments =
-  List.filteri (fun index _ -> index < List.length arguments - 1) arguments
-
-let last arguments = List.nth arguments (List.length arguments - 1)
-
-let row_call ~arity (row : Expr.t) =
+let row_call ~arity ~mapping (row : Expr.t) =
+  let taken = takes mapping in
   let lift callee arguments =
     match Expr.ident_of callee with
-    | Some fn when Option.equal Int.equal (arity fn) (Some (List.length arguments + 1)) ->
+    | Some fn when Option.equal Int.equal (arity fn) (Some (List.length arguments + taken)) ->
         Some (callee, arguments)
     | Some _ | None -> None
   in
   let through_lambda =
     match row.expr with
-    | Expr_lambda { params = [ param ]; body } -> begin
-        let name = Data.Name.local (Data.Located.unwrap param.name) in
-        let callee, arguments = Expr.spine body in
-        let captures (argument : Expr.t) =
-          Expr.Names.mem name (Expr.free_variables ~bound:Expr.Names.empty argument)
+    | Expr_lambda { params; body } when List.length params = taken -> begin
+        let names =
+          List.map (fun (param : Expr.expr_lambda_param) -> Data.Name.local (Data.Located.unwrap param.name)) params
         in
-        match arguments with
-        | [] -> None
-        | _ :: _ -> begin
-            match (last arguments).expr with
-            | Expr_ident held
-              when Data.Name.equal held name && not (List.exists captures (front arguments)) ->
-                lift callee (front arguments)
-            | _ -> None
-          end
+        let callee, arguments = Expr.spine body in
+        let kept = List.length arguments - taken in
+        let leading = List.filteri (fun index _ -> index < kept) arguments in
+        let trailing = List.filteri (fun index _ -> index >= kept) arguments in
+        let captures (argument : Expr.t) =
+          not
+            (Expr.Names.disjoint (Expr.Names.of_list names)
+               (Expr.free_variables ~bound:Expr.Names.empty argument))
+        in
+        let passes (argument : Expr.t) name =
+          Option.fold ~none:false ~some:(Data.Name.equal name) (Expr.ident_of argument)
+        in
+        if kept >= 0 && List.for_all2 passes trailing names && not (List.exists captures leading)
+        then lift callee leading
+        else None
       end
     | _ ->
         let callee, arguments = Expr.spine row in
@@ -219,7 +234,10 @@ and children ~path ~keyed (e : Expr.t) : child list * hole list =
   match literal with
   | None ->
       let kind =
-        if Option.is_some (map_call e) then Rows { keyed } else Children { keyed }
+        match map_call e with
+        | Some { mapping = Indexed; _ } when keyed -> Children { keyed }
+        | Some { mapping; _ } -> Rows { keyed; mapping }
+        | None -> Children { keyed }
       in
       ([], [ { path; kind; value = e } ])
   | Some items ->
@@ -309,54 +327,6 @@ module Guard = struct
         | Once -> total + 1
         | On seen -> total + List.length seen)
       0 holes
-end
-
-module Selector = struct
-  type t = { outer : Data.Name.t; item : Data.Name.t; field : string option }
-
-  let equality (e : Expr.t) =
-    match e.expr with
-    | Expr.Expr_binop { name = Data.Operator.Equal; operands = one, other } -> Some (one, other)
-    | _ -> begin
-        match Expr.spine e with
-        | { expr = Expr.Expr_ident name; _ }, [ one; other ]
-          when String.equal (Data.Name.base name) (Data.Operator.lexeme Data.Operator.Equal) ->
-            Some (one, other)
-        | _, _ -> None
-      end
-
-  let named (side : Expr.t) =
-    match side.expr with Expr.Expr_ident name -> Some name | _ -> None
-
-  let read (side : Expr.t) =
-    match side.expr with
-    | Expr.Expr_access { expr = { expr = Expr.Expr_ident name; _ }; field } ->
-        Some (name, Some (Data.Located.unwrap field))
-    | Expr.Expr_ident name -> Some (name, None)
-    | _ -> None
-
-  let of_test (e : Expr.t) =
-    match equality e with
-    | None -> None
-    | Some (one, other) -> begin
-        match (named one, read other, read one, named other) with
-        | Some outer, Some (item, field), _, _ -> Some { outer; item; field }
-        | _, _, Some (item, field), Some outer -> Some { outer; item; field }
-        | _, _, _, _ -> None
-      end
-
-  let rec inside (e : Expr.t) =
-    match of_test e with
-    | Some found -> Some found
-    | None ->
-        List.fold_left
-          (fun found part -> match found with Some _ -> found | None -> inside part)
-          None (Expr.children e)
-
-  let of_hole (hole : hole) =
-    match hole.kind with
-    | Text | Attribute | Slot _ -> inside hole.value
-    | Event _ | Children _ | Rows _ | Subtree -> None
 end
 
 let rec size (form : t) =

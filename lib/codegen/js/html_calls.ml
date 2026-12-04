@@ -16,6 +16,7 @@ module Known = struct
     | Encode_string [@rename "string"]
     | Json_identity [@rename "identity"]
     | List_map [@rename "map"]
+    | List_indexed_map [@rename "indexedMap"]
   [@@deriving enumerate, to_string]
 
   let home = function
@@ -24,7 +25,7 @@ module Known = struct
         Prelude.name Prelude.VirtualDom
     | Decode_succeed -> Prelude.name Prelude.Json_decode
     | Encode_string -> Prelude.name Prelude.Json_encode
-    | List_map -> Prelude.name Prelude.List
+    | List_map | List_indexed_map -> Prelude.name Prelude.List
     | Json_identity -> Platform_kernel.Kernel_module.to_string Json
 
   let of_name ~module_name ~exported_name =

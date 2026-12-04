@@ -33,6 +33,7 @@ let block_state = "$$b"
 let put = "$$put"
 let carrier = "$$v"
 let item = "$$i"
+let position = "$$k"
 let deps = "deps"
 
 let flag_prim = "$$flagPrim"
