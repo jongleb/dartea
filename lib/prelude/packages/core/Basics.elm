@@ -15,6 +15,7 @@ module Basics exposing
     , modBy, remainderBy, negate, abs, clamp, sqrt, logBase, e
     , pi, cos, sin, tan, acos, asin, atan, atan2
     , degrees, radians, turns
+    , toPolar, fromPolar
     , isNaN, isInfinite
     , composeL, composeR
     , apL, apR
@@ -257,3 +258,17 @@ never nvr =
     case nvr of
         JustOneMore inner ->
             never inner
+
+
+fromPolar : ( Float, Float ) -> ( Float, Float )
+fromPolar ( radius, theta ) =
+    ( radius * cos theta
+    , radius * sin theta
+    )
+
+
+toPolar : ( Float, Float ) -> ( Float, Float )
+toPolar ( x, y ) =
+    ( sqrt (x * x + y * y)
+    , atan2 y x
+    )

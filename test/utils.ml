@@ -133,6 +133,7 @@ module Expr_util = struct
     Data.Located.at (f expr.region)
       (match expr.thing with
       | Expr_char letter -> Expr_char letter
+      | Expr_shader shader -> Expr_shader shader
       | Expr_string text -> Expr_string text
       | Expr_int value -> Expr_int value
       | Expr_float value -> Expr_float value
@@ -180,6 +181,9 @@ module Expr_util = struct
       | Expr_constr_fixed name -> Expr_constr_fixed name
       | Expr_ident name -> Expr_ident name
       | Expr_qualified qualified -> Expr_qualified qualified
+      | Expr_let_pattern { pattern; value; body } ->
+          Expr_let_pattern
+            { pattern = Pattern_util.map_regions ~f pattern; value = inner value; body = inner body }
       | Expr_pattern { expr = scrutinee; pattern_data_items } ->
           Expr_pattern
             {
@@ -290,6 +294,7 @@ module Canonical_expr_util = struct
     Data.Located.dummy
       (match expr.thing with
       | Expr_char letter -> Expr_char letter
+      | Expr_shader shader -> Expr_shader shader
       | Expr_string text -> Expr_string text
       | Expr_int value -> Expr_int value
       | Expr_float value -> Expr_float value
@@ -335,6 +340,20 @@ module Canonical_expr_util = struct
                 };
               body = dummify body;
             }
+      | Expr_let_group { bindings; body } ->
+          Expr_let_group
+            {
+              bindings =
+                Non_empty_list.map bindings ~f:(fun ({ bind_type; bind_body } : expr_let_binding) ->
+                    {
+                      bind_type;
+                      bind_body = { name = anywhere bind_body.name; body = dummify bind_body.body };
+                    });
+              body = dummify body;
+            }
+      | Expr_let_pattern { pattern; value; body } ->
+          Expr_let_pattern
+            { pattern = Canonical_pattern_util.dummify pattern; value = dummify value; body = dummify body }
       | Expr_pattern { expr = scrutinee; pattern_data_items } ->
           Expr_pattern
             {

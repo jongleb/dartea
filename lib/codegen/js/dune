@@ -1,6 +1,6 @@
 (rule
  (target runtime_source.ml)
- (deps dartea_runtime.js dartea_browser.js dartea_json.js dartea_parser.js dartea_engine.js)
+ (deps dartea_runtime.js dartea_browser.js dartea_json.js dartea_parser.js dartea_regex.js dartea_array.js dartea_bytes.js dartea_linear.js dartea_webgl.js dartea_engine.js)
  (action
   (with-stdout-to
    runtime_source.ml
@@ -13,6 +13,16 @@
     (cat dartea_json.js)
     (echo "|js}\n\nlet dartea_parser = {js|")
     (cat dartea_parser.js)
+    (echo "|js}\n\nlet dartea_regex = {js|")
+    (cat dartea_regex.js)
+    (echo "|js}\n\nlet dartea_array = {js|")
+    (cat dartea_array.js)
+    (echo "|js}\n\nlet dartea_bytes = {js|")
+    (cat dartea_bytes.js)
+    (echo "|js}\n\nlet dartea_linear = {js|")
+    (cat dartea_linear.js)
+    (echo "|js}\n\nlet dartea_webgl = {js|")
+    (cat dartea_webgl.js)
     (echo "|js}\n\nlet dartea_engine = {js|")
     (cat dartea_engine.js)
     (echo "|js}\n")))))
@@ -20,6 +30,6 @@
 (library
  (name codegen_js)
  (public_name dartea.codegen_js)
- (libraries frontend optimized data typed after_typed primitives prelude)
+ (libraries frontend optimized data typed after_typed primitives prelude non_empty_list)
  (preprocess
   (pps ppx_jane ppx_deriving.show)))

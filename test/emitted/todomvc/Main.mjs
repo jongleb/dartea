@@ -184,19 +184,19 @@ const $$r8 = ($$b, $$put, $$v) => {
     $$put($$b, 2, Html$Lazy.lazy2(viewControls, model$2.visibility, model$2.entries));
   }
 };
-const emptyModel = { entries: 0, visibility: "All", field: "", uid: 0 };
+const emptyModel = { entries: 0, field: "", uid: 0, visibility: "All" };
 const init = maybeModel => [Maybe.withDefault(emptyModel, maybeModel), Platform$Cmd.none];
-const newEntry = (desc, id) => ({ description: desc, completed: false, editing: false, id: id });
+const newEntry = (desc, id) => ({ completed: false, description: desc, editing: false, id: id });
 const update = (msg, model) => {
   if (msg === "NoOp") {
     return [model, Platform$Cmd.none];
   } else {
     if (msg === "Add") {
-      return [{ visibility: model.visibility, uid: model.uid + 1, field: "", entries: $$String.isEmpty(model.field) ? model.entries : $append$List(model.entries, { hd: newEntry(model.field, model.uid), tl: 0 }) }, Platform$Cmd.none];
+      return [{ entries: $$String.isEmpty(model.field) ? model.entries : $append$List(model.entries, { hd: newEntry(model.field, model.uid), tl: 0 }), field: "", uid: model.uid + 1, visibility: model.visibility }, Platform$Cmd.none];
     } else {
       if (msg.TAG === "UpdateField") {
         const str = msg._0;
-        return [{ entries: model.entries, uid: model.uid, visibility: model.visibility, field: str }, Platform$Cmd.none];
+        return [{ entries: model.entries, field: str, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
       } else {
         if (msg.TAG === "EditingEntry") {
           const id$4 = msg._0;
@@ -209,7 +209,7 @@ const update = (msg, model) => {
   }
 };
           const focus = Browser$Dom.focus("todo-" + $$String.fromInt(id$4));
-          return [{ field: model.field, uid: model.uid, visibility: model.visibility, entries: List.map(updateEntry$3, model.entries) }, Task.attempt($p0 => NoOp, focus)];
+          return [{ entries: List.map(updateEntry$3, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Task.attempt($p0 => NoOp, focus)];
         } else {
           if (msg.TAG === "UpdateEntry") {
             const id$3 = msg._0;
@@ -221,14 +221,14 @@ const update = (msg, model) => {
     return t$3;
   }
 };
-            return [{ field: model.field, uid: model.uid, visibility: model.visibility, entries: List.map(updateEntry$2, model.entries) }, Platform$Cmd.none];
+            return [{ entries: List.map(updateEntry$2, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
           } else {
             if (msg.TAG === "Delete") {
               const id$2 = msg._0;
-              return [{ field: model.field, uid: model.uid, visibility: model.visibility, entries: List.filter(t$2 => t$2.id !== id$2, model.entries) }, Platform$Cmd.none];
+              return [{ entries: List.filter(t$2 => t$2.id !== id$2, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
             } else {
               if (msg === "DeleteComplete") {
-                return [{ field: model.field, uid: model.uid, visibility: model.visibility, entries: List.filter($s1 => Basics.composeL(Basics.not, r => r.completed, $s1), model.entries) }, Platform$Cmd.none];
+                return [{ entries: List.filter($s1 => Basics.composeL(Basics.not, r => r.completed, $s1), model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
               } else {
                 if (msg.TAG === "Check") {
                   const id$1 = msg._0;
@@ -240,12 +240,12 @@ const update = (msg, model) => {
     return t$1;
   }
 };
-                  return [{ field: model.field, uid: model.uid, visibility: model.visibility, entries: List.map(updateEntry$1, model.entries) }, Platform$Cmd.none];
+                  return [{ entries: List.map(updateEntry$1, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
                 } else {
                   if (msg.TAG === "CheckAll") {
                     const isCompleted = msg._0;
                     const updateEntry = t => ({ ...t, completed: isCompleted });
-                    return [{ field: model.field, uid: model.uid, visibility: model.visibility, entries: List.map(updateEntry, model.entries) }, Platform$Cmd.none];
+                    return [{ entries: List.map(updateEntry, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
                   } else {
                     const visibility = msg._0;
                     return [{ entries: model.entries, field: model.field, uid: model.uid, visibility: visibility }, Platform$Cmd.none];
@@ -306,8 +306,8 @@ const viewEntries = (visibility$4, entries$1) => {
 };
 const viewInput = task$1 => ({ TAG: "block", form: $$form7, refresh: $$r7, a0: task$1 });
 const view = model$2 => ({ TAG: "block", form: $$form8, refresh: $$r8, a0: model$2 });
-const main = Browser.document({ init: init, view: model$3 => ({ title: "Elm • TodoMVC", body: { hd: view(model$3), tl: 0 } }), update: updateWithStorage, subscriptions: $p0$1 => Platform$Sub.none });
+const main = Browser.document({ init: init, subscriptions: $p0$1 => Platform$Sub.none, update: updateWithStorage, view: model$3 => ({ body: { hd: view(model$3), tl: 0 }, title: "Elm • TodoMVC" }) });
 const setStorage = given => Dartea_browser.$$Port$outgoing("setStorage", (value => ({ entries: (value => $$portList(given => given, value))(value.entries), field: value.field, uid: value.uid, visibility: value.visibility }))(given));
-const Entry = ($a0, $a1, $a2, $a3) => ({ description: $a0, completed: $a1, editing: $a2, id: $a3 });
+const Entry = ($a0, $a1, $a2, $a3) => ({ completed: $a1, description: $a0, editing: $a2, id: $a3 });
 const Model = ($a0$1, $a1$1, $a2$1, $a3$1) => ({ entries: $a0$1, field: $a1$1, uid: $a2$1, visibility: $a3$1 });
 export { Add, ChangeVisibility, Check, CheckAll, Delete, DeleteComplete, EditingEntry, Entry, Model, NoOp, UpdateEntry, UpdateField, emptyModel, init, main, newEntry, onEnter, setStorage, update, updateWithStorage, view, viewControls, viewControlsClear, viewControlsCount, viewControlsFilters, viewEntries, viewEntry, viewInput, viewKeyedEntry, visibilitySwap };

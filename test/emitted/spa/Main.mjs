@@ -54,7 +54,7 @@ const title = found => {
     }
   }
 };
-const view = model$1 => ({ title: title(model$1.route), body: { hd: { TAG: "block", form: $$form0, refresh: $$r0, a0: model$1 }, tl: { hd: { TAG: "block", form: $$form1, refresh: $$r1 }, tl: 0 } } });
-const main = Browser.application({ init: init, view: view, update: update, subscriptions: $p0$1 => Platform$Sub.none, onUrlRequest: Clicked, onUrlChange: Changed });
+const view = model$1 => ({ body: { hd: { TAG: "block", form: $$form0, refresh: $$r0, a0: model$1 }, tl: { hd: { TAG: "block", form: $$form1, refresh: $$r1 }, tl: 0 } }, title: title(model$1.route) });
+const main = Browser.application({ init: init, onUrlChange: Changed, onUrlRequest: Clicked, subscriptions: $p0$1 => Platform$Sub.none, update: update, view: view });
 const Model = ($a0, $a1) => ({ key: $a0, route: $a1 });
 export { Changed, Clicked, Home, Model, Post, Unknown, main, routeOf };

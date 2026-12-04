@@ -5,3 +5,4 @@ val load :
 
 val of_list : Elm_file.t list -> t
 val files : t -> Elm_file.t list
+val distinct : Elm_file.t list -> unit

@@ -32,31 +32,35 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Third-party material
 
 
-This software contains material derived from eight projects by Evan
-Czaplicki, all licensed under the same BSD 3-Clause License reproduced above.
-Their copyright notices are retained here, as clause 1 requires, and apply to
-the files listed under each. Everything not listed -- the compiler, the
-JavaScript runtime and virtual DOM engine, and the remaining prelude modules --
-is dartea's own work.
+This software contains material derived from eleven projects by Evan
+Czaplicki, two projects by John P Mayer, Jr and one by Vo Minh Thu, all licensed
+under the same BSD 3-Clause License reproduced above, and one file derived from code under the MIT
+License, reproduced in full below. Their copyright notices are retained here,
+as the licences require, and apply to the files listed under each. Everything
+not listed -- the compiler, the JavaScript runtime and virtual DOM engine, and
+the remaining prelude modules -- is dartea's own work.
 
 
 elm/core -- https://github.com/elm/core
 Copyright 2014-present Evan Czaplicki
 
+    lib/prelude/packages/core/Array.elm
     lib/prelude/packages/core/Basics.elm
     lib/prelude/packages/core/Bitwise.elm
     lib/prelude/packages/core/Char.elm
+    lib/prelude/packages/core/Debug.elm
     lib/prelude/packages/core/Dict.elm
+    lib/prelude/packages/core/Elm.JsArray.elm
     lib/prelude/packages/core/List.elm
     lib/prelude/packages/core/Maybe.elm
     lib/prelude/packages/core/Result.elm
     lib/prelude/packages/core/Set.elm
     lib/prelude/packages/core/Tuple.elm
+    lib/codegen/js/dartea_array.js
 
-A program that imports these modules is compiled alongside Basics.mjs,
-Bitwise.mjs, Char.mjs, Dict.mjs, List.mjs, Maybe.mjs, Result.mjs, Set.mjs and
-Tuple.mjs, and redistributing that output redistributes material derived from
-elm/core.
+dartea_array.js follows the logic of the JsArray kernel of elm/core. A program
+that imports these modules is compiled alongside the matching .mjs files, and
+redistributing that output redistributes material derived from elm/core.
 
 
 elm/html -- https://github.com/elm/html
@@ -73,14 +77,17 @@ elm/browser -- https://github.com/elm/browser
 Copyright 2017-present Evan Czaplicki
 
     lib/prelude/packages/browser/Browser.elm
+    lib/prelude/packages/browser/Browser.Dom.elm
     lib/prelude/packages/browser/Browser.Events.elm
     lib/prelude/packages/browser/Browser.Navigation.elm
 
 The module names, types and signatures are reproduced; the update loop,
-navigation and event machinery are dartea's own. A program that imports these
-modules is compiled alongside Browser.mjs, Browser.Events.mjs and
-Browser.Navigation.mjs, and redistributing that output redistributes material
-derived from elm/browser.
+navigation and event machinery are dartea's own. Browser.Dom is reproduced
+verbatim, without its documentation comments, and its kernel in
+dartea_browser.js follows the logic of elm/browser. A program that imports
+these modules is compiled alongside Browser.mjs, Browser.Dom.mjs,
+Browser.Events.mjs and Browser.Navigation.mjs, and redistributing that output
+redistributes material derived from elm/browser.
 
 
 elm/url -- https://github.com/elm/url
@@ -146,6 +153,130 @@ The effect manager behind `generate` is replaced by dartea's own: one seed per
 program, taken from the clock on the first command. A program that imports
 Random is compiled alongside Random.mjs, and redistributing that output
 redistributes material derived from elm/random.
+
+
+elm/regex -- https://github.com/elm/regex
+Copyright (c) 2017-present, Evan Czaplicki
+
+    lib/prelude/packages/regex/Regex.elm
+    lib/codegen/js/dartea_regex.js
+
+The module is reproduced verbatim, without its documentation comments.
+dartea_regex.js follows the logic of the kernel of elm/regex. A program that
+imports Regex is compiled alongside Regex.mjs and Dartea_regex.mjs, and
+redistributing that output redistributes material derived from elm/regex.
+
+
+elm/bytes -- https://github.com/elm/bytes
+Copyright (c) 2018-present, Evan Czaplicki
+
+    lib/prelude/packages/bytes/Bytes.elm
+    lib/prelude/packages/bytes/Bytes.Encode.elm
+    lib/prelude/packages/bytes/Bytes.Decode.elm
+    lib/codegen/js/dartea_bytes.js
+
+The modules are reproduced verbatim, without their documentation comments,
+except that `Bytes.Encode.encode` hands `getWidth` and `write` to the kernel.
+dartea_bytes.js follows the logic of the kernel of elm/bytes. A program that
+imports these modules is compiled alongside the matching .mjs files, and
+redistributing that output redistributes material derived from elm/bytes.
+
+
+elm/file -- https://github.com/elm/file
+Copyright (c) 2018-present, Evan Czaplicki
+
+    lib/prelude/packages/file/File.elm
+    lib/prelude/packages/file/File.Download.elm
+    lib/prelude/packages/file/File.Select.elm
+
+The modules are reproduced verbatim, without their documentation comments,
+except that `File.decoder` and `File.lastModified` are written in Elm over a
+smaller kernel. The kernel in dartea_browser.js follows the logic of elm/file.
+A program that imports these modules is compiled alongside the matching .mjs
+files, and redistributing that output redistributes material derived from
+elm/file.
+
+
+elm-explorations/linear-algebra -- https://github.com/elm-explorations/linear-algebra
+Copyright (c) 2014, John P Mayer, Jr
+
+    lib/prelude/packages/linear-algebra/Math.Vector2.elm
+    lib/prelude/packages/linear-algebra/Math.Vector3.elm
+    lib/prelude/packages/linear-algebra/Math.Vector4.elm
+    lib/prelude/packages/linear-algebra/Math.Matrix4.elm
+    lib/codegen/js/dartea_linear.js
+
+The modules are reproduced verbatim, without their documentation comments.
+dartea_linear.js is the kernel of elm-explorations/linear-algebra rewritten
+into dartea's calling convention, and that kernel is itself derived from code
+under the MIT License:
+
+Copyright (c) 2010 Mozilla Corporation
+Copyright (c) 2010 Vladimir Vukicevic
+Copyright (c) 2013 John Mayer
+Copyright (c) 2018 Andrey Kuzmin
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+A program that imports these modules is compiled alongside the matching .mjs
+files and Dartea_linear.mjs, and redistributing that output redistributes
+material derived from elm-explorations/linear-algebra and from the code above.
+
+
+elm-explorations/webgl -- https://github.com/elm-explorations/webgl
+Copyright (c) 2014, John P Mayer, Jr
+
+    lib/prelude/packages/webgl/WebGL.elm
+    lib/prelude/packages/webgl/WebGL.Internal.elm
+    lib/prelude/packages/webgl/WebGL.Settings.elm
+    lib/prelude/packages/webgl/WebGL.Settings.Blend.elm
+    lib/prelude/packages/webgl/WebGL.Settings.DepthTest.elm
+    lib/prelude/packages/webgl/WebGL.Settings.StencilTest.elm
+    lib/prelude/packages/webgl/WebGL.Texture.elm
+    lib/codegen/js/dartea_webgl.js
+    playgrounds/webgl/Main.elm
+
+The modules are reproduced verbatim, without their documentation comments,
+except that `WebGL.toHtmlWith` hands `enableOption` and `enableSetting` to the
+kernel. dartea_webgl.js follows the logic of the kernel of
+elm-explorations/webgl. playgrounds/webgl/Main.elm is the upstream Triangle
+example with its module renamed to Main; it is a test fixture and is not
+redistributed in compiled output. A program that imports these modules is
+compiled alongside the matching .mjs files and Dartea_webgl.mjs, and
+redistributing that output redistributes material derived from
+elm-explorations/webgl.
+
+
+language-glsl -- https://hackage.haskell.org/package/language-glsl
+Copyright (c) Vo Minh Thu, 2010
+
+    lib/parse/glsl_lexer.mll
+    lib/parse/glsl_parser.mly
+
+The GLSL grammar, keyword lists and lexical rules of the Parsec parser in
+language-glsl 0.3.0, which the Elm compiler uses for [glsl| ... |] blocks, are
+translated into an ocamllex lexer and a Menhir grammar so that dartea accepts
+and refuses the same shaders. This is compiler code; it is not redistributed in
+compiled output.
 
 
 evancz/elm-todomvc -- https://github.com/evancz/elm-todomvc

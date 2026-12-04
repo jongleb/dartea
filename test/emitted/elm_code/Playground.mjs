@@ -113,7 +113,7 @@ const fib = n$3 => {
     }
   }
 };
-  return Dartea_runtime.$$apply3(go, n$3, 0, 1);
+  return go(n$3, 0, 1);
 };
 const fact = n$4 => {
   if (n$4 <= 1) {
@@ -197,7 +197,7 @@ const collatzSteps = n$10 => {
     }
   }
 };
-  return Dartea_runtime.$$apply2(go$3, n$10, 0);
+  return go$3(n$10, 0);
 };
 const ack = (m$2, n$11) => {
   while (true) {

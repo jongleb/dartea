@@ -1,0 +1,35 @@
+import * as Dartea_webgl from "./Dartea_webgl.mjs";
+const Wrap = _0 => ({ _0: _0 });
+const Resize = _0 => ({ _0: _0 });
+const LoadError = "LoadError";
+const SizeError = (_0, _1) => ({ _0: _0, _1: _1 });
+const linear = Resize(9729);
+const nearestMipmapLinear = Resize(9986);
+const repeat = Wrap(10497);
+const defaultOptions = { flipY: true, horizontalWrap: repeat, magnify: linear, minify: nearestMipmapLinear, verticalWrap: repeat };
+const loadWith = ($p0, url) => {
+  const flipY = $p0.flipY;
+  const verticalWrap = $p0.verticalWrap;
+  const horizontalWrap = $p0.horizontalWrap;
+  const minify = $p0.minify;
+  const magnify = $p0.magnify;
+  const expand = ($p0$1, $p1, $p2, $p3) => {
+  const mag = $p0$1._0;
+  const min = $p1._0;
+  const hor = $p2._0;
+  const vert = $p3._0;
+  return Dartea_webgl.$$Texture$load(mag, min, hor, vert, flipY, url);
+};
+  return expand(magnify, minify, horizontalWrap, verticalWrap);
+};
+const load = eta1 => loadWith(defaultOptions, eta1);
+const clampToEdge = Wrap(33071);
+const nearest = Resize(9728);
+const nonPowerOfTwoOptions = { flipY: true, horizontalWrap: clampToEdge, magnify: linear, minify: nearest, verticalWrap: clampToEdge };
+const nearestMipmapNearest = Resize(9984);
+const linearMipmapNearest = Resize(9985);
+const linearMipmapLinear = Resize(9987);
+const mirroredRepeat = Wrap(33648);
+const size = Dartea_webgl.$$Texture$size;
+const Options = ($a0, $a1, $a2, $a3, $a4) => ({ flipY: $a4, horizontalWrap: $a2, magnify: $a0, minify: $a1, verticalWrap: $a3 });
+export { LoadError, Options, SizeError, clampToEdge, defaultOptions, linear, linearMipmapLinear, linearMipmapNearest, load, loadWith, mirroredRepeat, nearest, nearestMipmapLinear, nearestMipmapNearest, nonPowerOfTwoOptions, repeat, size };

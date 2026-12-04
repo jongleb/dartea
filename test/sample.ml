@@ -217,8 +217,19 @@ class Made extends Linked {
   }
   removeAttributeNS(namespace, key) { delete this.attributes[key]; }
   removeAttribute(key) { erased += 1; delete this.attributes[key]; }
-  addEventListener(event, handler) { this.listeners[event] = handler; }
-  removeEventListener(event) { delete this.listeners[event]; }
+  addEventListener(event, handler, options) {
+    const capture = options?.capture === true;
+    const held = (this.listeners[event] ??= []);
+    if (!held.some((kept) => kept.handler === handler && kept.capture === capture)) {
+      held.push({ handler, capture, once: options?.once === true });
+    }
+  }
+  removeEventListener(event, handler, options) {
+    const capture = options?.capture === true;
+    this.listeners[event] = (this.listeners[event] ?? []).filter(
+      (kept) => kept.handler !== handler || kept.capture !== capture,
+    );
+  }
   cloneNode(deep) {
     const copy =
       this.namespace === undefined
@@ -248,6 +259,15 @@ const make = (tag) => {
   if (tag === "template") made.content = new Linked();
   return made;
 };
+
+class Shadow extends Linked {
+  constructor(host) {
+    super();
+    this.host = host;
+    this.listeners = {};
+    host.shadowRoot = this;
+  }
+}
 
 class Fragment extends Linked {
   constructor() {
@@ -284,13 +304,6 @@ const tagged = (node, tag, into = []) => {
 
 const found = (node, tag) => tagged(node, tag)[0];
 
-const happening = (extra) =>
-  Object.create({
-    ...extra,
-    stopPropagation() { stopped += 1; },
-    preventDefault() { prevented += 1; },
-  });
-
 const walked = (root, path) => {
   let node = root;
   for (const index of path) {
@@ -319,12 +332,42 @@ const handles = (node, type) => {
 };
 
 const fired = (node, type, extra = {}) => {
-  let root = node;
-  while (root.parentNode !== null) root = root.parentNode;
-  const listener = root.listeners?.[type];
-  if (listener === undefined) return false;
-  listener(happening({ ...extra, type, target: node, bubbles: type !== "blur" && type !== "focus" }));
-  return true;
+  const bubbles = type !== "blur" && type !== "focus";
+  const path = [];
+  for (let at = node, seen = node; at !== null && at !== undefined; ) {
+    path.push({ at, seen });
+    if (at.parentNode === null && at.host !== undefined) {
+      at = at.host;
+      seen = at;
+    } else {
+      at = at.parentNode;
+    }
+  }
+  let current = node;
+  let halted = false;
+  let heard = false;
+  const happened = {
+    ...extra,
+    type,
+    bubbles,
+    get target() { return current; },
+    stopPropagation() { stopped += 1; halted = true; },
+    preventDefault() { prevented += 1; },
+  };
+  const run = ({ at, seen }, capture) => {
+    current = seen;
+    for (const listener of [...(at.listeners?.[type] ?? [])]) {
+      if (listener.capture !== capture) continue;
+      heard = true;
+      if (listener.once) at.removeEventListener(type, listener.handler, { capture });
+      listener.handler(happened);
+    }
+  };
+  for (const step of [...path].reverse()) if (!halted) run(step, true);
+  for (const step of path) {
+    if (!halted && (bubbles || step.at === step.seen)) run(step, false);
+  }
+  return heard;
 };
 
 const typed = (node, written) => {
@@ -1253,4 +1296,263 @@ console.log(
     " | " +
     tagged(host, "span").map(shown).join(" "),
 );
+|}
+
+let forms_program = {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, span, text)
+import Html.Attributes exposing (class)
+import Html.Events exposing (onClick)
+
+
+type Status
+    = Running
+    | Queued
+    | Done
+    | NeedsYou
+    | Failed
+
+
+type alias Node =
+    { id : Int, status : Status }
+
+
+type Msg
+    = Advanced
+
+
+next : Status -> Status
+next status =
+    case status of
+        Running ->
+            Queued
+
+        Queued ->
+            Done
+
+        Done ->
+            NeedsYou
+
+        NeedsYou ->
+            Failed
+
+        Failed ->
+            Running
+
+
+update : Msg -> List Node -> List Node
+update msg nodes =
+    case msg of
+        Advanced ->
+            List.map (\node -> { node | status = next node.status }) nodes
+
+
+viewNode : Node -> Html Msg
+viewNode node =
+    case node.status of
+        Failed ->
+            div [] [ span [] [ text "down" ], span [] [ text (String.fromInt node.id) ] ]
+
+        _ ->
+            let
+                ( name, word ) =
+                    case node.status of
+                        Running ->
+                            ( "running", "работает" )
+
+                        Queued ->
+                            ( "queued", "в очереди" )
+
+                        Done ->
+                            ( "done", "готово" )
+
+                        _ ->
+                            ( "needs-you", "ждёт тебя" )
+            in
+            div [ class ("node " ++ name) ]
+                [ span [] [ text ("agent-" ++ String.fromInt node.id) ]
+                , span [] [ text word ]
+                ]
+
+
+view : List Node -> Html Msg
+view nodes =
+    div []
+        [ button [ onClick Advanced ] [ text "next" ]
+        , div [] (List.map viewNode nodes)
+        ]
+
+
+main : Program () (List Node) Msg
+main =
+    Browser.sandbox
+        { init = [ { id = 1, status = Running }, { id = 2, status = NeedsYou } ]
+        , update = update
+        , view = view
+        }
+|}
+
+let forms_stub = dom ^ {|const host = await mounted();
+const list = tagged(host, "div")[1];
+const rows = [...list.childNodes];
+const spans = rows.flatMap((row) => row.childNodes);
+const seen = () => rows.map((row) => (row.className ?? "-") + ":" + shown(row)).join(",");
+const steps = [seen()];
+replaced = 0;
+for (let step = 0; step < 5; step += 1) {
+  fired(tagged(host, "button")[0], "click");
+  steps.push(seen());
+}
+const kept =
+  list.childNodes.every((row, at) => row === rows[at]) &&
+  rows.flatMap((row) => row.childNodes).every((span, at) => span === spans[at]);
+console.log(steps.join(" | ") + " (replaced " + replaced + ", kept " + kept + ")");
+|}
+
+let latest_program = {|module Main exposing (main)
+
+import Browser
+import Browser.Events
+import Html exposing (button, div, text)
+import Html.Events exposing (onClick)
+import Json.Decode as Decode
+import Time
+
+
+type alias Model =
+    { step : Int, total : Int }
+
+
+type Msg
+    = Stepped
+    | Added Int
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Stepped ->
+            ( { model | step = model.step * 10 }, Cmd.none )
+
+        Added amount ->
+            ( { model | total = model.total + amount }, Cmd.none )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    Sub.batch
+        [ Time.every 1000 (\_ -> Added model.step)
+        , Sub.map Added
+            (Browser.Events.onKeyDown
+                (Decode.map (\code -> model.step * code) (Decode.field "keyCode" Decode.int))
+            )
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.document
+        { init = \_ -> ( { step = 1, total = 0 }, Cmd.none )
+        , view =
+            \model ->
+                { title = "latest"
+                , body = [ div [] [ button [ onClick Stepped ] [ text "step" ], text (String.fromInt model.total) ] ]
+                }
+        , update = update
+        , subscriptions = subscriptions
+        }
+|}
+
+let latest_stub = dom ^ {|const pressed = new Map();
+document.addEventListener = (type, listener) => pressed.set(type, listener);
+document.removeEventListener = (type) => pressed.delete(type);
+const host = await launched(null);
+const totals = [];
+const total = () => totals.push(shown(host.childNodes[0].childNodes[1]));
+ticked();
+total();
+pressed.get("keydown")({ keyCode: 2 });
+total();
+fired(tagged(host, "button")[0], "click");
+ticked();
+total();
+pressed.get("keydown")({ keyCode: 2 });
+total();
+console.log(totals.join(" ") + " | timers " + timers.size + " | keys " + pressed.size);
+|}
+
+let shadowed_program = {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, div, node, text)
+import Html.Attributes exposing (property)
+import Html.Events exposing (on, stopPropagationOn)
+import Json.Decode as Decode
+import Json.Encode as Encode
+
+
+type Msg
+    = Drafted String
+    | Pressed
+
+
+type alias Model =
+    { draft : String, pressed : Int }
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Drafted draft ->
+            { model | draft = draft }
+
+        Pressed ->
+            { model | pressed = model.pressed + 1 }
+
+
+drafted : Decode.Decoder Msg
+drafted =
+    Decode.map Drafted (Decode.at [ "target", "value" ] Decode.string)
+
+
+view : Model -> Html Msg
+view model =
+    div []
+        [ node "x-field"
+            [ property "value" (Encode.string model.draft)
+            , on "input" drafted
+            , on "focus" drafted
+            , stopPropagationOn "keydown" (Decode.succeed ( Pressed, True ))
+            ]
+            []
+        , div [] [ text (model.draft ++ " " ++ String.fromInt model.pressed) ]
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox { init = { draft = "", pressed = 0 }, update = update, view = view }
+|}
+
+let shadowed_stub = dom ^ {|const host = await mounted();
+const outside = make("html");
+outside.appendChild(host);
+let escaped = 0;
+outside.addEventListener("keydown", () => { escaped += 1; });
+const field = found(host, "x-field");
+const inner = new Shadow(field).appendChild(make("input"));
+let heard = 0;
+inner.addEventListener("input", () => { field.value = inner.value; });
+inner.addEventListener("focus", () => { field.value = "focused"; });
+inner.addEventListener("keydown", () => { heard += 1; });
+const steps = [];
+const seen = () => steps.push(shown(tagged(host, "div")[1]));
+typed(inner, "тест");
+seen();
+fired(inner, "focus");
+seen();
+fired(inner, "keydown");
+seen();
+console.log(steps.join(" | ") + " (heard " + heard + ", escaped " + escaped + ", stopped " + stopped + ")");
 |}

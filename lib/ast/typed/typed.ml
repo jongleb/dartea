@@ -103,6 +103,39 @@ module Type = struct
   module Variables = Stdlib.Set.Make (Identity)
 
   let fresh_variable constrained = TVar (Variable.fresh constrained)
+
+  let of_shader shader =
+    let of_input (input : Data.Shader.input) =
+      let named module_name exported_name = TCustom (Data.Name.global ~module_name ~exported_name, []) in
+      match input with
+      | Int -> TInt
+      | Float -> TFloat
+      | Vec2 -> named "Math.Vector2" "Vec2"
+      | Vec3 -> named "Math.Vector3" "Vec3"
+      | Vec4 -> named "Math.Vector4" "Vec4"
+      | Mat4 -> named "Math.Matrix4" "Mat4"
+      | Texture -> named "WebGL.Texture" "Texture"
+    in
+    let record storage ~tail ~alone =
+      match Data.Shader.inputs storage shader with
+      | [] -> alone
+      | inputs ->
+          TRecord
+            (List.fold_right
+               (fun (name, input) row -> TRowExtend (name, of_input input, row))
+               inputs tail)
+    in
+    let extensible storage =
+      let rest = fresh_variable None in
+      record storage ~tail:rest ~alone:rest
+    in
+    TCustom
+      ( Data.Name.global ~module_name:"WebGL" ~exported_name:"Shader",
+        [
+          extensible Attribute;
+          extensible Uniform;
+          record Varying ~tail:TRowEmpty ~alone:(TRecord TRowEmpty);
+        ] )
   let list_name = Data.Name.local "List"
   let list_of element = TCustom (list_name, [ element ])
 
@@ -294,6 +327,7 @@ module Expr = struct
     | Expr_constr of expr_constr
     | Expr_binop of expr_binop
     | Expr_let of expr_let
+    | Expr_let_group of expr_let_group
     | Expr_if_then_else of expr_if_then_else
     | Expr_record of expr_record_row list
     | Expr_record_update of expr_record_update
@@ -309,6 +343,7 @@ module Expr = struct
     | Expr_kernel of Data.Kernel.t
     | Expr_lambda of expr_lambda
     | Expr_char of string
+    | Expr_shader of Data.Shader.t
     | Expr_string of string
     | Expr_int of int
     | Expr_float of float
@@ -341,6 +376,9 @@ module Expr = struct
   [@@deriving show]
 
   and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
+
+  and expr_let_group = { bindings : expr_let_binding Non_empty_list.t; body : t }
+  [@@deriving show]
 
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
   [@@deriving show]
@@ -375,6 +413,14 @@ module Expr = struct
           Expr_let
             {
               binding = { bind_body = { name; body = inner body } };
+              body = inner rest;
+            }
+      | Expr_let_group { bindings; body = rest } ->
+          Expr_let_group
+            {
+              bindings =
+                Non_empty_list.map bindings ~f:(fun { bind_body = { name; body } } ->
+                    { bind_body = { name; body = inner body } });
               body = inner rest;
             }
       | Expr_if_then_else { if_exp; then_exp; else_exp } ->
@@ -421,7 +467,7 @@ module Expr = struct
             }
       | ( Expr_ident _ | Expr_accessor _ | Expr_record_extend _
         | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
-        | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
+        | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
           leaf
     in
     { typ = Type.zonk e.typ; expr = expr; region = e.region }
@@ -431,11 +477,11 @@ module Expr = struct
     let rec collect arguments e =
       match e.expr with
       | Expr_apply { fn; arg } -> collect (arg :: arguments) fn
-      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
       | Expr_record _ | Expr_record_update _ | Expr_ident _ | Expr_pattern _
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
-      | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
+      | Expr_lambda _ | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _
       | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
           (e, arguments)
     in

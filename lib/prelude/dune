@@ -18,6 +18,7 @@
   packages/html/Html.Events.elm
   packages/html/Html.Keyed.elm
   packages/html/Html.Lazy.elm
+  packages/html/Html.Split.elm
   packages/http/Http.elm
   packages/json/Json.Decode.elm
   packages/json/Json.Encode.elm
@@ -37,11 +38,32 @@
   packages/parser/Parser.elm
   packages/parser/Parser.Advanced.elm
   packages/random/Random.elm
+  packages/bytes/Bytes.elm
+  packages/bytes/Bytes.Encode.elm
+  packages/bytes/Bytes.Decode.elm
+  packages/file/File.elm
+  packages/file/File.Download.elm
+  packages/file/File.Select.elm
+  packages/core/Debug.elm
+  packages/core/Array.elm
+  packages/core/Elm.JsArray.elm
+  packages/regex/Regex.elm
   packages/svg/Svg.elm
   packages/svg/Svg.Attributes.elm
   packages/svg/Svg.Events.elm
   packages/svg/Svg.Keyed.elm
-  packages/svg/Svg.Lazy.elm)
+  packages/svg/Svg.Lazy.elm
+  packages/linear-algebra/Math.Vector2.elm
+  packages/linear-algebra/Math.Vector3.elm
+  packages/linear-algebra/Math.Vector4.elm
+  packages/linear-algebra/Math.Matrix4.elm
+  packages/webgl/WebGL.elm
+  packages/webgl/WebGL.Internal.elm
+  packages/webgl/WebGL.Settings.elm
+  packages/webgl/WebGL.Settings.Blend.elm
+  packages/webgl/WebGL.Settings.DepthTest.elm
+  packages/webgl/WebGL.Settings.StencilTest.elm
+  packages/webgl/WebGL.Texture.elm)
  (action
   (with-stdout-to
    prelude_source.ml
@@ -64,6 +86,8 @@
     (cat packages/html/Html.Keyed.elm)
     (echo "|elm}\n\nlet html_lazy = {elm|")
     (cat packages/html/Html.Lazy.elm)
+    (echo "|elm}\n\nlet html_split = {elm|")
+    (cat packages/html/Html.Split.elm)
     (echo "|elm}\n\nlet http = {elm|")
     (cat packages/http/Http.elm)
     (echo "|elm}\n\nlet json_decode = {elm|")
@@ -128,6 +152,48 @@
     (cat packages/parser/Parser.Advanced.elm)
     (echo "|elm}\n\nlet random = {elm|")
     (cat packages/random/Random.elm)
+    (echo "|elm}\n\nlet bytes = {elm|")
+    (cat packages/bytes/Bytes.elm)
+    (echo "|elm}\n\nlet bytes_encode = {elm|")
+    (cat packages/bytes/Bytes.Encode.elm)
+    (echo "|elm}\n\nlet bytes_decode = {elm|")
+    (cat packages/bytes/Bytes.Decode.elm)
+    (echo "|elm}\n\nlet file = {elm|")
+    (cat packages/file/File.elm)
+    (echo "|elm}\n\nlet file_download = {elm|")
+    (cat packages/file/File.Download.elm)
+    (echo "|elm}\n\nlet file_select = {elm|")
+    (cat packages/file/File.Select.elm)
+    (echo "|elm}\n\nlet debug = {elm|")
+    (cat packages/core/Debug.elm)
+    (echo "|elm}\n\nlet array = {elm|")
+    (cat packages/core/Array.elm)
+    (echo "|elm}\n\nlet elm_jsarray = {elm|")
+    (cat packages/core/Elm.JsArray.elm)
+    (echo "|elm}\n\nlet regex = {elm|")
+    (cat packages/regex/Regex.elm)
+    (echo "|elm}\n\nlet math_vector2 = {elm|")
+    (cat packages/linear-algebra/Math.Vector2.elm)
+    (echo "|elm}\n\nlet math_vector3 = {elm|")
+    (cat packages/linear-algebra/Math.Vector3.elm)
+    (echo "|elm}\n\nlet math_vector4 = {elm|")
+    (cat packages/linear-algebra/Math.Vector4.elm)
+    (echo "|elm}\n\nlet math_matrix4 = {elm|")
+    (cat packages/linear-algebra/Math.Matrix4.elm)
+    (echo "|elm}\n\nlet webgl = {elm|")
+    (cat packages/webgl/WebGL.elm)
+    (echo "|elm}\n\nlet webgl_internal = {elm|")
+    (cat packages/webgl/WebGL.Internal.elm)
+    (echo "|elm}\n\nlet webgl_settings = {elm|")
+    (cat packages/webgl/WebGL.Settings.elm)
+    (echo "|elm}\n\nlet webgl_settings_blend = {elm|")
+    (cat packages/webgl/WebGL.Settings.Blend.elm)
+    (echo "|elm}\n\nlet webgl_settings_depthtest = {elm|")
+    (cat packages/webgl/WebGL.Settings.DepthTest.elm)
+    (echo "|elm}\n\nlet webgl_settings_stenciltest = {elm|")
+    (cat packages/webgl/WebGL.Settings.StencilTest.elm)
+    (echo "|elm}\n\nlet webgl_texture = {elm|")
+    (cat packages/webgl/WebGL.Texture.elm)
     (echo "|elm}\n")))))
 
 (library

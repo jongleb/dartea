@@ -1,0 +1,11 @@
+-- SHADER PROBLEM ----------------------------------------------------- Main.elm
+
+I ran into a problem while parsing this GLSL block.
+
+1| x = [glsl| void main() { x = 1 }|]
+                                   ^
+
+I use a 3rd party GLSL parser for now, and I did my best to extract their error
+message:
+
+    unexpected "}"

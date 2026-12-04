@@ -6,5 +6,5 @@ const sandbox = Dartea_browser.$$Browser$sandbox;
 const element = Dartea_browser.$$Browser$element;
 const document = Dartea_browser.$$Browser$document;
 const application = impl => Dartea_browser.$$Browser$application(Url.fromString, impl);
-const Document = ($a0, $a1) => ({ title: $a0, body: $a1 });
+const Document = ($a0, $a1) => ({ body: $a1, title: $a0 });
 export { Document, External, Internal, application, document, element, sandbox };

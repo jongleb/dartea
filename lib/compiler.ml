@@ -62,6 +62,8 @@ type linkable = {
   warnings : Reporting.Warning.t list;
 }
 
+type chunk = { name : string; parts : artifact list }
+
 type outcome = {
   modules : linkable list;
   written : string list;
@@ -120,7 +122,7 @@ let imported_by (module_ : Canonical.Module.t) =
   List.map (fun (import : Canonical.Import.t) -> import.module_name)
     module_.imports
 
-let reachable ~demand prelude =
+let closure ~demand modules =
   let rec grown closure =
     let next =
       List.fold_left
@@ -129,15 +131,11 @@ let reachable ~demand prelude =
             Module_names.union found
               (Module_names.of_list (imported_by module_))
           else found)
-        closure prelude
+        closure modules
     in
     if Module_names.equal next closure then closure else grown next
   in
-  let closure = grown demand in
-  List.filter
-    (fun (module_ : Canonical.Module.t) ->
-      Module_names.mem module_.name closure)
-    prelude
+  grown demand
 
 let frontend_module ~file content =
   match Parse.Main.parse ~file content with
@@ -241,10 +239,13 @@ module Make (B : BACKEND) = struct
     lazy
       (List.map
          (fun module_ ->
-           parsed_module
-             ~file:(prelude_file module_)
-             ~fallback_name:(Prelude.name module_)
-             (Prelude.source module_))
+           let parsed =
+             parsed_module
+               ~file:(prelude_file module_)
+               ~fallback_name:(Prelude.name module_)
+               (Prelude.source module_)
+           in
+           { parsed with imports = Prelude.implicit_imports module_ @ parsed.imports })
          Prelude.all)
 
   let module_of (source : Project.Elm_file.t) =
@@ -313,20 +314,19 @@ module Make (B : BACKEND) = struct
       sources
     |> Option.value ~default:Data.Region.nowhere
 
-  let bodies_of modules =
+  let bodies_of ~through modules =
     List.fold_left
       (fun found module_ ->
         List.fold_left
           (fun found declaration ->
             Bodies.add
               (module_.module_name, name_of_declaration declaration)
-              (Optimized.Declaration.free ~through:(through_of module_.module_name) declaration)
+              (Optimized.Declaration.free ~through:(through module_.module_name) declaration)
               found)
           found module_.declarations)
       Bodies.empty modules
 
-  let reach ~roots modules =
-    let bodies = bodies_of modules in
+  let grown bodies keys =
     let rec grown seen = function
       | [] -> seen
       | key :: rest when Reached.mem key seen -> grown seen rest
@@ -340,7 +340,10 @@ module Make (B : BACKEND) = struct
                    (Data.Name.Set.elements free)
                 @ rest))
     in
-    grown Reached.empty (List.map (address ~home:"") roots)
+    grown Reached.empty keys
+
+  let reach ~roots modules =
+    grown (bodies_of ~through:through_of modules) (List.map (address ~home:"") roots)
 
   let own_constructors module_ =
     List.filter_map
@@ -422,6 +425,254 @@ module Make (B : BACKEND) = struct
       (B.runtime_modules usage)
     @ List.map fst pieces
 
+  let link_split ~roots outcome =
+    let point (e : Optimized.Expr.t) =
+      match Optimized.Expr.spine e with
+      | ( { expr = Expr_ident (Data.Name.Global { module_name; exported_name = "view" }); _ },
+          [ placeholder; screen; argument ] )
+        when String.equal module_name (Prelude.name Prelude.Html_split) ->
+          Some (placeholder, screen, argument)
+      | _ -> None
+    in
+    let cut module_name (e : Optimized.Expr.t) =
+      Option.fold ~none:(through_of module_name e)
+        ~some:(fun (placeholder, _, _) -> Some [ placeholder ])
+        (point e)
+    in
+    let whole = bodies_of ~through:through_of outcome.modules in
+    let main = grown (bodies_of ~through:cut outcome.modules) (List.map (address ~home:"") roots) in
+    let keys_of ~home (e : Optimized.Expr.t) =
+      Optimized.Expr.free_variables ~bound:Data.Name.Set.empty e
+      |> Data.Name.Set.elements
+      |> List.map (address ~home)
+      |> List.filter (fun key -> Bodies.mem key whole)
+    in
+    let named keys =
+      match Reached.elements (Reached.of_list keys) with
+      | [] -> None
+      | sorted -> Some (String.concat "," (List.map (fun (home, name) -> home ^ "." ^ name) sorted))
+    in
+    let rec points ~home found (e : Optimized.Expr.t) =
+      match point e with
+      | Some (placeholder, screen, argument) ->
+          let referenced =
+            Optimized.Expr.references e |> Data.Name.Set.elements |> List.map (address ~home)
+          in
+          let screen_keys = keys_of ~home screen in
+          points ~home
+            ((named screen_keys, screen_keys @ keys_of ~home argument, referenced) :: found)
+            placeholder
+      | None -> List.fold_left (points ~home) found (Optimized.Expr.children e)
+    in
+    let found =
+      List.concat_map
+        (fun module_ ->
+          List.concat_map
+            (fun declaration ->
+              if Reached.mem (module_.module_name, name_of_declaration declaration) main then
+                points ~home:module_.module_name [] declaration.body
+              else [])
+            module_.declarations)
+        outcome.modules
+    in
+    let grouped =
+      List.fold_left
+        (fun grouped (name, keys, _) ->
+          Option.fold ~none:grouped
+            ~some:(fun name ->
+              let held = Option.value ~default:[] (List.assoc_opt name grouped) in
+              (name, keys @ held) :: List.remove_assoc name grouped)
+            name)
+        [] found
+      |> List.rev
+    in
+    let rec settle main =
+      let sets = List.map (fun (name, keys) -> (name, Reached.diff (grown whole keys) main)) grouped in
+      let shared =
+        List.concat_map
+          (fun (name, set) ->
+            List.filter
+              (fun key ->
+                List.exists
+                  (fun (other, other_set) -> (not (String.equal name other)) && Reached.mem key other_set)
+                  sets)
+              (Reached.elements set))
+          sets
+      in
+      let main = Reached.union main (grown whole shared) in
+      let sets =
+        List.filter_map
+          (fun (name, set) ->
+            let set = Reached.diff set main in
+            if Reached.is_empty set then None else Some (name, set))
+          sets
+      in
+      let needed =
+        List.concat_map
+          (fun (name, _, referenced) ->
+            match Option.bind name (fun name -> List.find_opt (fun (held, _) -> String.equal held name) sets) with
+            | Some _ -> List.filter (fun key -> not (Bodies.mem key whole)) referenced
+            | None -> referenced)
+          found
+      in
+      let grown_main = Reached.union main (grown whole needed) in
+      if Reached.equal grown_main main then (main, sets) else settle grown_main
+    in
+    let main, sets = settle main in
+    let split = Data.Name.global ~module_name:"VirtualDom" ~exported_name:"split" in
+    match (sets, B.platform_kernel split) with
+    | [], _ | _, None -> (link ~roots outcome, [])
+    | _ :: _, Some arity ->
+        let in_chunk key = Bodies.mem key whole && List.exists (fun (_, set) -> Reached.mem key set) sets in
+        let in_main key = Bodies.mem key whole && Reached.mem key main in
+        let rec globalize ~home ~moved ~bound (e : Optimized.Expr.t) =
+          match e.expr with
+          | Expr_ident (Data.Name.Local own as name)
+            when (not (Data.Name.Set.mem name bound)) && moved (home, own) ->
+              { e with expr = Expr_ident (Data.Name.global ~module_name:home ~exported_name:own) }
+          | _ ->
+              Optimized.Expr.map_scoped e ~f:(fun ~binders child ->
+                  globalize ~home ~moved ~bound:(Data.Name.Set.union bound binders) child)
+        in
+        let rec rewrite ~home ~bound (e : Optimized.Expr.t) =
+          let chunk =
+            Option.bind (point e) (fun (placeholder, screen, argument) ->
+                Option.bind (named (keys_of ~home screen)) (fun name ->
+                    Option.map
+                      (fun (held, _) -> (held, placeholder, Optimized.Expr.apply screen [ argument ]))
+                      (List.find_opt (fun (held, _) -> String.equal held name) sets)))
+          in
+          match chunk with
+          | Some (name, placeholder, shown) ->
+              let thunk =
+                {
+                  Optimized.Expr.typ = Typed.Type.TFun (TUnit, e.typ);
+                  expr =
+                    Expr_lambda
+                      {
+                        params = [ { name = Data.Located.at Data.Region.nowhere "_"; typ = TUnit } ];
+                        body = globalize ~home ~moved:in_chunk ~bound shown;
+                      };
+                }
+              in
+              let kernel =
+                {
+                  Optimized.Expr.typ =
+                    Typed.Type.TFun (TStr, TFun (placeholder.typ, TFun (thunk.typ, e.typ)));
+                  expr = Expr_kernel (Kernel_value (Platform { name = split; arity }));
+                }
+              in
+              Optimized.Expr.apply kernel
+                [
+                  { typ = TStr; expr = Expr_string name };
+                  rewrite ~home ~bound placeholder;
+                  thunk;
+                ]
+          | None ->
+              Optimized.Expr.map_scoped e ~f:(fun ~binders child ->
+                  rewrite ~home ~bound:(Data.Name.Set.union bound binders) child)
+        in
+        let arities_of module_ ~kept =
+          List.filter_map
+            (fun declaration ->
+              let own = name_of_declaration declaration in
+              if kept (module_.module_name, own) then
+                Some
+                  ( Data.Name.global ~module_name:module_.module_name ~exported_name:own,
+                    Optimized.Declaration.arity declaration )
+              else None)
+            module_.declarations
+        in
+        let chunk_part module_ set =
+          let held =
+            List.filter
+              (fun declaration -> Reached.mem (module_.module_name, name_of_declaration declaration) set)
+              module_.declarations
+          in
+          let declarations =
+            List.map
+              (fun (declaration : Optimized.Declaration.t) ->
+                {
+                  declaration with
+                  body =
+                    globalize ~home:module_.module_name ~moved:in_main
+                      ~bound:(Optimized.Declaration.bound declaration) declaration.body;
+                })
+              held
+          in
+          let referenced = Optimized.Declaration.references_in_all declarations in
+          let built =
+            List.filter (fun (name, _) -> Data.Name.Set.mem name referenced) (own_constructors module_ |> List.map (fun (base, arity) -> (Data.Name.local base, arity)))
+          in
+          match declarations with
+          | [] -> None
+          | _ :: _ ->
+              let source, runtimes =
+                B.emit_module ~blocks:(blocks_for module_.module_name)
+                  ~arities:(module_.arities @ arities_of module_ ~kept:in_main)
+                  ~constructors:module_.constructors ~built ~siblings:module_.siblings
+                  ~typedecls:module_.typedecls
+                  ~imports:(providing_modules ~module_name:module_.module_name declarations)
+                  ~exports:(List.map Optimized.Declaration.name_of held)
+                  declarations
+              in
+              Some
+                ( {
+                    module_name = module_.module_name;
+                    exports = List.map name_of_declaration held;
+                    warnings = [];
+                    source;
+                  },
+                  runtimes )
+        in
+        let chunks =
+          List.map
+            (fun (name, set) -> (name, List.filter_map (fun module_ -> chunk_part module_ set) outcome.modules))
+            sets
+        in
+        let lent module_ =
+          List.concat_map
+            (fun (_, set) ->
+              List.filter
+                (fun declaration -> Reached.mem (module_.module_name, name_of_declaration declaration) set)
+                module_.declarations)
+            sets
+          |> List.concat_map (fun declaration ->
+                 Optimized.Declaration.free declaration |> Data.Name.Set.elements)
+          |> List.filter (fun name ->
+                 match name with
+                 | Data.Name.Local own -> in_main (module_.module_name, own)
+                 | Data.Name.Global _ -> false)
+        in
+        let main_module module_ =
+          {
+            module_ with
+            declarations =
+              List.map
+                (fun (declaration : Optimized.Declaration.t) ->
+                  {
+                    declaration with
+                    body =
+                      rewrite ~home:module_.module_name
+                        ~bound:(Optimized.Declaration.bound declaration) declaration.body;
+                  })
+                module_.declarations;
+            exports = module_.exports @ lent module_;
+            arities = module_.arities @ arities_of module_ ~kept:in_chunk;
+          }
+        in
+        let pieces = List.filter_map (fun module_ -> link_module ~alive:main (main_module module_)) outcome.modules in
+        let usage =
+          List.fold_left
+            (fun found (_, used) -> merge found used)
+            [] (pieces @ List.concat_map snd chunks)
+        in
+        ( List.map
+            (fun (module_name, source) -> { module_name; source; exports = []; warnings = [] })
+            (B.runtime_modules usage)
+          @ List.map fst pieces,
+          List.map (fun (name, parts) -> { name; parts = List.map fst parts }) chunks )
+
   let compile_modules ~entry (checked : Project.Sources.t) : outcome =
     let sources = Project.Sources.files checked in
     let written =
@@ -472,7 +723,15 @@ module Make (B : BACKEND) = struct
                 {
                   deps with
                   interfaces =
-                    Infer.Declarations.interface_of resolved typed
+                    (let own = Infer.Declarations.interface_of resolved typed in
+                     {
+                       own with
+                       type_aliases =
+                         own.type_aliases
+                         @ List.concat_map
+                             (fun (interface : Interface.t) -> interface.type_aliases)
+                             imports;
+                     })
                     :: deps.interfaces;
                 }
               in
@@ -531,22 +790,55 @@ module Make (B : BACKEND) = struct
           { progress with errors = error :: progress.errors }
     in
     let ordered_modules () =
-      let written_modules = List.map module_of sources in
-      let demand =
-        Module_names.of_list (List.concat_map imported_by written_modules)
+      let own, packaged =
+        List.partition
+          (fun source -> Option.is_some (Project.Elm_file.written source))
+          sources
       in
+      let written_modules = List.map module_of own in
+      let pool =
+        List.map
+          (fun (source : Project.Elm_file.t) ->
+            match module_of source with
+            | parsed -> (source, Ok parsed)
+            | exception Reporting.Error.Found error -> (source, Error error))
+          packaged
+      in
+      let candidates =
+        Lazy.force prelude_modules
+        @ List.filter_map (fun (_, parsed) -> Result.to_option parsed) pool
+      in
+      let alive =
+        closure
+          ~demand:
+            (Module_names.of_list (List.concat_map imported_by written_modules))
+          candidates
+      in
+      let reached =
+        List.filter
+          (fun ((source : Project.Elm_file.t), _) ->
+            Module_names.mem source.name alive)
+          pool
+      in
+      Option.iter
+        (fun error -> raise (Reporting.Error.Found error))
+        (List.find_map
+           (fun (_, parsed) -> Result.fold ~ok:(Fun.const None) ~error:Option.some parsed)
+           reached);
+      Project.Sources.distinct (own @ List.map fst reached);
       Canonical.Module.in_dependency_order
-        (reachable ~demand (Lazy.force prelude_modules) @ written_modules)
+        (List.filter
+           (fun (module_ : Canonical.Module.t) -> Module_names.mem module_.name alive)
+           candidates
+        @ written_modules)
+    in
+    let refused error =
+      { modules = []; written = []; errors = [ error ]; sources = written; entry = None }
     in
     match ordered_modules () with
-    | exception Reporting.Error.Found error ->
-        {
-          modules = [];
-          written = [];
-          errors = [ error ];
-          sources = written;
-          entry = None;
-        }
+    | exception Reporting.Error.Found error -> refused error
+    | exception Diagnostic.Failure.Found failure ->
+        refused (Reporting.Error.of_failure failure)
     | Error (Canonical.Module.Import_cycle modules) ->
         {
           modules = [];

@@ -536,6 +536,11 @@ let warnings
     | Expr_let let_expr ->
         in_expression let_expr.binding.bind_body.body
         @ in_expression let_expr.body
+    | Expr_let_group group ->
+        List.concat_map
+          (fun (binding : expr_let_binding) -> in_expression binding.bind_body.body)
+          (Non_empty_list.to_list group.bindings)
+        @ in_expression group.body
     | Expr_if_then_else ite ->
         in_expression ite.if_exp @ in_expression ite.then_exp
         @ in_expression ite.else_exp
@@ -560,7 +565,7 @@ let warnings
           rows
     | Expr_ident _ | Expr_accessor _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
-    | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ ->
+    | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ->
         []
   in
   in_expression decl.body

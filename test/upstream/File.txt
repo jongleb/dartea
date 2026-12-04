@@ -1,0 +1,9 @@
+File
+decoder
+lastModified
+mime
+name
+size
+toBytes
+toString
+toUrl

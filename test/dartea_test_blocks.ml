@@ -130,8 +130,46 @@ view model =
   assert_bool "a dynamic attribute list is not a form"
     (Option.is_none (Blocks.of_expression (body_of ~name:"view" source)))
 
+let forms_of_source ~name source =
+  let outcome = Dartea.Compiler.compile_source source in
+  let main =
+    List.find
+      (fun (module_ : Dartea.Compiler.linkable) -> String.equal module_.module_name "Main")
+      outcome.modules
+  in
+  Blocks.forms
+    (List.find
+       (fun (d : Optimized.Declaration.t) -> String.equal (Data.Located.unwrap d.name) name)
+       main.declarations)
+      .body
+
+let properties_on tag =
+  Printf.sprintf
+    {|module Main exposing (custom, builtin)
+
+import Html exposing (node, text)
+import Html.Attributes exposing (property)
+import Json.Encode as Encode
+
+custom label =
+    node "div" [] [ node "x-probe" [ property "label" (Encode.string "constant"), property "title" (Encode.string label) ] [] ]
+
+builtin label =
+    node "div" [] [ node "%s" [ property "label" (Encode.string "constant"), property "title" (Encode.string label) ] [ text "" ] ]
+|}
+    tag
+
+let test_custom_element_properties_land_after_cloning _ =
+  assert_shape
+    ~expected:"forms 1, nodes 2, text 0, attribute 0, slot 2, event 0, children 0, rows 0, subtree 0"
+    (forms_of_source ~name:"custom" (properties_on "option"));
+  assert_shape
+    ~expected:"forms 1, nodes 2, text 0, attribute 0, slot 1, event 0, children 0, rows 0, subtree 0"
+    (forms_of_source ~name:"builtin" (properties_on "option"))
+
 let suite =
   [
+    "custom_element_properties_land_after_cloning" >:: test_custom_element_properties_land_after_cloning;
     "counter_view" >:: test_counter_view;
     "todomvc_view" >:: test_todomvc_view;
     "todomvc_view_input" >:: test_todomvc_view_input;

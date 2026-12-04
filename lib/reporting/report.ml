@@ -15,6 +15,8 @@ let title_of_syntax (problem : Syntax_error.t) =
   | Unknown_escape _ -> "UNKNOWN ESCAPE"
   | Too_many_tuple_parts _ -> "BAD TUPLE"
   | Module_name_mismatch _ -> "NAME MISMATCH"
+  | Endless_shader -> "ENDLESS SHADER"
+  | Shader_problem _ -> "SHADER PROBLEM"
 
 let title_of_name (problem : Name_error.t) =
   match problem with
@@ -280,6 +282,7 @@ let with_category this_is (category : Category.t) =
   | Float -> this_is ^ " a float of type:"
   | String -> this_is ^ " a string of type:"
   | Char -> this_is ^ " a character of type:"
+  | Shader -> this_is ^ " a GLSL shader of type:"
   | Lambda -> this_is ^ " an anonymous function of type:"
   | Record -> this_is ^ " a record of type:"
   | Tuple -> this_is ^ " a tuple of type:"
@@ -742,7 +745,7 @@ let of_type_problem source region (problem : Type_error.t) =
                   Printf.sprintf
                     "I am inferring a weird self-referential type for %s:"
                     (quote (Data.Name.base name))
-              | List | Number | Float | String | Char | If | Case
+              | List | Number | Float | String | Char | Shader | If | Case
               | Call_result _ | Lambda | Accessor _ | Access _ | Record | Tuple
               | Unit ->
                   "I am inferring a weird self-referential type here:"
@@ -960,6 +963,17 @@ let of_syntax_problem source region (problem : Syntax_error.t) =
         (Printf.sprintf
            "I need it to match the file path, so I was expecting to see %s here. Usually a mismatch like this means the file was moved or renamed. Change the name to match the path, or move the file to match the name."
            (quote expected))
+  | Endless_shader ->
+      explain "I cannot find the end of this shader:"
+        "Add a |] somewhere after this to end the shader."
+  | Shader_problem { lines } ->
+      show ~snippet "I ran into a problem while parsing this GLSL block."
+        (Doc.stack
+           [
+             Doc.words
+               "I use a 3rd party GLSL parser for now, and I did my best to extract their error message:";
+             indent (Doc.above (List.map Doc.text lines));
+           ])
 
 let suggestions_of (problem : Error.problem) =
   match problem with

@@ -114,7 +114,33 @@ let rec expand ~region type_env ty =
                 By_variable.add param (expand arg) collected)
               By_variable.empty params args
           in
-          expand (substitute bindings alias_body)
+          let rec fields row =
+            match Typed.Type.head row with
+            | TRowExtend (label, field, rest) ->
+                let rest, tail = fields rest in
+                ((label, field) :: rest, tail)
+            | TRecord inner -> fields inner
+            | tail -> ([], tail)
+          in
+          let rec spliced ty =
+            match map_children spliced ty with
+            | TRecord row ->
+                let found, tail = fields row in
+                let kept =
+                  List.fold_left
+                    (fun kept (label, field) ->
+                      if List.exists (fun (known, _) -> String.equal known label) kept
+                      then kept
+                      else kept @ [ (label, field) ])
+                    [] found
+                in
+                TRecord
+                  (List.fold_right
+                     (fun (label, field) rest -> TRowExtend (label, field, rest))
+                     kept tail)
+            | other -> other
+          in
+          expand (spliced (substitute bindings alias_body))
       | Some (params, _) ->
           Reporting.Error.raise_type ~region
             (Reporting.Type_error.Bad_arity

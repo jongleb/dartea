@@ -1,4 +1,12 @@
 import * as Dartea_browser from "./Dartea_browser.mjs";
 const NotFound = _0 => ({ _0: _0 });
-const focus = Dartea_browser.$$Dom$focus;
-export { NotFound, focus };
+const focus = eta1 => Dartea_browser.$$Browser$call("focus", eta1);
+const blur = eta1$1 => Dartea_browser.$$Browser$call("blur", eta1$1);
+const getViewport = Dartea_browser.$$Browser$withWindow(Dartea_browser.$$Browser$getViewport);
+const getViewportOf = Dartea_browser.$$Browser$getViewportOf;
+const setViewport = Dartea_browser.$$Browser$setViewport;
+const setViewportOf = Dartea_browser.$$Browser$setViewportOf;
+const getElement = Dartea_browser.$$Browser$getElement;
+const Element = ($a0, $a1, $a2) => ({ element: $a2, scene: $a0, viewport: $a1 });
+const Viewport = ($a0$1, $a1$1) => ({ scene: $a0$1, viewport: $a1$1 });
+export { Element, NotFound, Viewport, blur, focus, getElement, getViewport, getViewportOf, setViewport, setViewportOf };

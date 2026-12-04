@@ -13,7 +13,7 @@ const slash = ($p0, $p1) => {
   return Parser(state => List.concatMap(parseAfter, parseBefore(state)));
 };
 const $$lt$slash$gt = (eta1, eta2) => slash(eta1, eta2);
-const State = ($a0, $a1, $a2, $a3, $a4) => ({ visited: $a0, unvisited: $a1, params: $a2, frag: $a3, value: $a4 });
+const State = ($a0, $a1, $a2, $a3, $a4) => ({ frag: $a3, params: $a2, unvisited: $a1, value: $a4, visited: $a0 });
 const query = $p0$1 => {
   const queryParser = $p0$1._0;
   return Parser($p0$2 => {

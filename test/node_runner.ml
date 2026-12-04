@@ -28,7 +28,7 @@ let evaluate ~(compiled : Dartea.Compiler.artifact list) ~expr =
       let out = open_out (Filename.concat directory file.path) in
       output_string out file.content;
       close_out out)
-    (Dartea.Delivery.Esm_folder.files ~entry:None ~output:"." compiled);
+    (Dartea.Delivery.Esm_folder.files ~entry:None ~output:"." ~size:Readable ~chunks:[] compiled);
   let program =
     Printf.sprintf
       "import * as Main from \"./%s\"; console.log(JSON.stringify(%s));"

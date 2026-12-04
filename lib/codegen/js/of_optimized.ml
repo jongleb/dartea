@@ -27,6 +27,12 @@ let rec extract_record_fields (expr_node : O.Expr.t) : (string * O.Expr.t) list
   | Some field, [ value; rest ] -> (field, value) :: extract_record_fields rest
   | Some _, _ | None, _ -> []
 
+let by_name members =
+  let name_of (member : J.object_member) =
+    match member with J.Field (name, _) -> name | J.Spread _ -> ""
+  in
+  List.stable_sort (fun one other -> String.compare (name_of one) (name_of other)) members
+
 let applied_spine ~fn ~arg =
   let callee, arguments = O.Expr.spine fn in
   (callee, arguments @ [ arg ])
@@ -110,7 +116,7 @@ and emitted_arity env (e : O.Expr.t) : arity =
         | Exactly n when n >= 1 -> Lower.arity_of_type e.typ
         | Exactly _ | At_least _ -> At_least 0
       end
-  | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_if_then_else _
+  | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _ | O.Expr.Expr_if_then_else _
   | O.Expr.Expr_record _ | O.Expr.Expr_record_update _
   | O.Expr.Expr_pattern _ | O.Expr.Expr_accessor _
   | O.Expr.Expr_access _ | O.Expr.Expr_record_extend _
@@ -121,8 +127,8 @@ and emitted_arity env (e : O.Expr.t) : arity =
       Lower.arity_of_type e.typ
 
 and callee_arity env (callee : O.Expr.t) : arity =
-  Option.bind (O.Expr.ident_of callee) (Env.declared_arity env)
-  |> Option.fold ~none:(Lower.arity_of_type callee.typ) ~some:(fun n -> Exactly n)
+  Option.bind (O.Expr.ident_of callee) (Env.call_arity env)
+  |> Option.value ~default:(Lower.arity_of_type callee.typ)
 
 and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
   match e.expr with
@@ -204,6 +210,10 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
       let env', bound = emit_binding env binding in
       let sb, eb = emit_value env' body in
       (bound @ sb, eb)
+  | O.Expr.Expr_let_group { bindings; body } ->
+      let env', bound = emit_group env bindings in
+      let sb, eb = emit_value env' body in
+      (bound @ sb, eb)
   | O.Expr.Expr_pattern { expr; pattern_data_items } ->
       let ss, occ, sbind = emit_scrutinee env expr in
       let r = Env.temp env in
@@ -225,6 +235,37 @@ and emit_fields env (rows : O.Expr.expr_record_row list) :
       (s, J.Field (name, v)))
     rows
 
+and emit_group env (bindings : O.Expr.expr_let_binding Non_empty_list.t) =
+  let members = Non_empty_list.to_list bindings in
+  let source (binding : O.Expr.expr_let_binding) =
+    Data.Name.local (Data.Located.unwrap binding.bind_body.name)
+  in
+  let env', named =
+    List.fold_left
+      (fun (env, named) (binding : O.Expr.expr_let_binding) ->
+        let env, name = Env.bind_one env (source binding) in
+        let arity =
+          Option.fold ~none:(emitted_arity env binding.bind_body.body)
+            ~some:(fun (lambda : O.Expr.expr_lambda) -> Exactly (List.length lambda.params))
+            (O.Expr.lambda_of binding.bind_body.body)
+        in
+        (Env.with_local_arity env (source binding) arity, (binding, name) :: named))
+      (env, []) members
+  in
+  let declare ((binding : O.Expr.expr_let_binding), name) =
+    let bound = binding.bind_body.body in
+    Option.fold
+      ~none:
+        (let sv, ev = emit_value env' bound in
+         sv @ [ J.ConstDecl { name; init = ev } ])
+      ~some:(fun ({ params; body } : O.Expr.expr_lambda) ->
+        let env_fn, param_names = bind_lambda_params env' params in
+        let tc = { fn = source binding; js = name; params = param_names; triggered = false } in
+        [ J.ConstDecl { name; init = J.arrow_of_body param_names (loop_body env_fn tc body) } ])
+      (O.Expr.lambda_of bound)
+  in
+  (env', List.concat_map declare (List.rev named))
+
 and emit_binding env (binding : O.Expr.expr_let_binding) =
   let src = Data.Name.local (Data.Located.unwrap binding.bind_body.name) in
   let env', name = Env.bind_one env src in
@@ -234,13 +275,21 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
   in
   match bound.expr with
   | O.Expr.Expr_lambda { params; body } when recursive ->
+      let env' = Env.with_local_arity env' src (Exactly (List.length params)) in
       let env_fn, param_names = bind_lambda_params env' params in
       let tc = { fn = src; js = name; params = param_names; triggered = false } in
       let stmts = loop_body env_fn tc body in
       (env', [ J.ConstDecl { name; init = J.arrow_of_body param_names stmts } ])
   | _ ->
       let sv, ev = emit_value env' bound in
-      (env', sv @ [ J.ConstDecl { name; init = ev } ])
+      let own =
+        match (Lower.arity_of_type bound.typ, emitted_arity env' bound) with
+        | Exactly wanted, Exactly given
+          when wanted <> given && wanted >= 1 && given >= 1 ->
+            Exactly wanted
+        | (Exactly _ | At_least _), actual -> actual
+      in
+      (Env.with_local_arity env' src own, sv @ [ J.ConstDecl { name; init = ev } ])
 
 and record_labels (typ : O.Type.t) : string list option =
   let rec row (t : O.Type.t) =
@@ -268,7 +317,7 @@ and emit_record_update env typ (record : O.Expr.t) (fields : O.Expr.expr_record_
         |> List.filter (fun label -> not (List.mem label written))
         |> List.map (fun label -> J.Field (label, J.member er label))
       in
-      (sr @ share @ ss, J.Object (carried @ members))
+      (sr @ share @ ss, J.Object (by_name (carried @ members)))
   | None -> (sr @ ss @ share, J.Object (J.Spread er :: members))
 
 and emit_scrutinee env (expr : O.Expr.t) : J.stmt list * J.expr * J.stmt list =
@@ -375,15 +424,19 @@ and emit_call env (callee : O.Expr.t) args =
           (O.Type.result_after ~applied:arity callee.O.Expr.typ)
         args
   | O.Expr.Expr_ident name, _ -> begin
-      match Env.declared_arity env name with
-      | Some n when n >= 1 ->
+      match Env.call_arity env name with
+      | Some (Exactly n) when n >= 1 ->
           emit_known_call env (Env.jid_env env name) ~arity:n
             ~result_type:
               (O.Type.result_after ~applied:n callee.O.Expr.typ)
             args
-      | Some _ | None -> emit_generic env callee args
+      | Some (At_least _) ->
+          let sc, ec = emit_value env callee in
+          let ss, es = emit_values env args in
+          (sc @ ss, Lower.curry_call ec es)
+      | Some (Exactly _) | None -> emit_generic env callee args
     end
-  | ( ( O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _
+  | ( ( O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _
       | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
       | O.Expr.Expr_record_update _ | O.Expr.Expr_apply _
       | O.Expr.Expr_pattern _ | O.Expr.Expr_accessor _
@@ -452,7 +505,7 @@ and emit_record_apply env fn arg =
             (s, J.Field (n, e)))
           (List.rev fields)
       in
-      (ss, J.Object members)
+      (ss, J.Object (by_name members))
 
 and bind_lambda_params env (params : O.Expr.expr_lambda_param list) =
   let names =
@@ -510,6 +563,9 @@ and emit_return env tc (e : O.Expr.t) : J.stmt list =
       | O.Expr.Expr_let { binding; body } ->
           let env', bound = emit_binding env binding in
           bound @ emit_return env' tc body
+      | O.Expr.Expr_let_group { bindings; body } ->
+          let env', bound = emit_group env bindings in
+          bound @ emit_return env' tc body
       | O.Expr.Expr_if_then_else { if_exp; then_exp; else_exp } ->
           let sc, ec = emit_value env if_exp in
           sc
@@ -549,7 +605,7 @@ and trivial_action (e : O.Expr.t) =
   | O.Expr.Expr_char _ | O.Expr.Expr_ident _ ->
       true
   | O.Expr.Expr_constr { arguments = []; _ } -> true
-  | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _
+  | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _
   | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
   | O.Expr.Expr_record_update _ | O.Expr.Expr_apply _ | O.Expr.Expr_pattern _
   | O.Expr.Expr_accessor _ | O.Expr.Expr_access _ | O.Expr.Expr_record_extend _
@@ -606,13 +662,6 @@ let decl_stmts env (decl : O.Declaration.t) : J.stmt list =
           params
       in
       let env, param_names = Env.bind_params env names in
-      let env =
-        {
-          env with
-          Env.home =
-            Some (Data.Name.local (Data.Located.unwrap decl.name), param_names);
-        }
-      in
       let tc =
         {
           fn = Data.Name.local (Data.Located.unwrap decl.name);
@@ -666,10 +715,16 @@ let prepare ~blocks ~arities ~constructors ~siblings ~typedecls decls =
     decls;
   List.iter (fun (name, sibs) -> Names.note_siblings names name sibs) siblings;
   let forms = if blocks then Some (Forms.create ()) else None in
-  { Env.scope = Scope.empty; names; instances = Instances.create typedecls; forms; home = None }
+  let declared =
+    List.fold_left
+      (fun declared (decl : O.Declaration.t) -> Scope.add (O.Declaration.name_of decl) decl declared)
+      Scope.empty decls
+  in
+  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create typedecls; forms; declared }
 
 let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
     ~typedecls ~exports (decls : O.Declaration.t list) : J.program =
+  let decls = if blocks then Lift.declarations decls else decls in
   let env = prepare ~blocks ~arities ~constructors ~siblings ~typedecls decls in
   let export_stmts =
     match exports with
@@ -682,26 +737,47 @@ let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
   @ Instances.declarations env.Env.instances
   @ forms @ body @ export_stmts
 
-let import_lines imports =
-  match imports with
-  | [] -> ""
-  | modules ->
-      To_string.program_to_string
-        (List.map
-           (fun module_name ->
-             J.Import_namespace
-               {
-                 local = module_ident module_name;
-                 from = "./" ^ module_file module_name;
-               })
-           modules)
-
 let emit_module ~blocks ~arities ~constructors ~built ~siblings
     ~typedecls ~imports ~exports (decls : O.Declaration.t list) :
     string * (string * string list) list =
   let program =
     program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
       ~typedecls ~exports decls
+  in
+  let declared =
+    List.filter_map
+      (function
+        | J.ConstDecl { name; _ } | J.FunctionDecl { name; _ } -> Some name
+        | _ -> None)
+      program
+  in
+  let local_of module_name =
+    let ident = module_ident module_name in
+    if List.mem ident declared then ident ^ "$" else ident
+  in
+  let program =
+    J.map_program
+      (function
+        | J.Member { object_ = J.Identifier owner; property; computed }
+          when List.exists
+                 (fun module_name ->
+                   String.equal (module_ident module_name) owner
+                   && not (String.equal (local_of module_name) owner))
+                 imports ->
+            J.Member { object_ = J.Identifier (owner ^ "$"); property; computed }
+        | expression -> expression)
+      program
+  in
+  let import_lines imports =
+    match imports with
+    | [] -> ""
+    | modules ->
+        To_string.program_to_string
+          (List.map
+             (fun module_name ->
+               J.Import_namespace
+                 { local = local_of module_name; from = "./" ^ module_file module_name })
+             modules)
   in
   let runtimes =
     List.filter_map

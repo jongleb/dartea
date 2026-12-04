@@ -1,6 +1,6 @@
 (library
  (name optimized)
  (public_name dartea.optimized)
- (libraries data typed)
+ (libraries data typed non_empty_list)
  (preprocess
   (pps ppx_jane ppx_deriving.show ppx_deriving.make)))

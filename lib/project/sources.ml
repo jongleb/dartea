@@ -52,7 +52,7 @@ let by_name (one : Elm_file.t) (other : Elm_file.t) =
   | 0 -> String.compare one.path other.path
   | ordering -> ordering
 
-let one_per_name sources =
+let distinct sources =
   let rec scan = function
     | (one : Elm_file.t) :: (other :: _ as rest) ->
         if String.equal one.name other.name then
@@ -69,7 +69,8 @@ type t = Elm_file.t list
 let files sources = sources
 
 let check sources =
-  one_per_name sources;
+  distinct
+    (List.filter (fun source -> Option.is_some (Elm_file.written source)) sources);
   sources
 
 let gather ~provided root =

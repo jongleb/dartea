@@ -3,7 +3,7 @@ import * as Maybe from "./Maybe.mjs";
 import * as $$String from "./String.mjs";
 const Http = "Http";
 const Https = "Https";
-const Url = ($a0, $a1, $a2, $a3, $a4, $a5) => ({ protocol: $a0, host: $a1, port_: $a2, path: $a3, query: $a4, fragment: $a5 });
+const Url = ($a0, $a1, $a2, $a3, $a4, $a5) => ({ fragment: $a5, host: $a1, path: $a3, port_: $a2, protocol: $a0, query: $a4 });
 const chompBeforePath = (protocol, path, params, frag, str) => {
   if ($$String.isEmpty(str) || $$String.contains("@", str)) {
     return Maybe.Nothing;

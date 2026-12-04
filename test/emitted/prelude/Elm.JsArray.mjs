@@ -1,0 +1,16 @@
+import * as Dartea_array from "./Dartea_array.mjs";
+const empty = Dartea_array.$$JsArray$empty;
+const singleton = Dartea_array.$$JsArray$singleton;
+const length = Dartea_array.$$JsArray$length;
+const initialize = Dartea_array.$$JsArray$initialize;
+const initializeFromList = Dartea_array.$$JsArray$initializeFromList;
+const unsafeGet = Dartea_array.$$JsArray$unsafeGet;
+const unsafeSet = Dartea_array.$$JsArray$unsafeSet;
+const push = Dartea_array.$$JsArray$push;
+const foldl = Dartea_array.$$JsArray$foldl;
+const foldr = Dartea_array.$$JsArray$foldr;
+const map = Dartea_array.$$JsArray$map;
+const indexedMap = Dartea_array.$$JsArray$indexedMap;
+const slice = Dartea_array.$$JsArray$slice;
+const appendN = Dartea_array.$$JsArray$appendN;
+export { appendN, empty, foldl, foldr, indexedMap, initialize, initializeFromList, length, map, push, singleton, slice, unsafeGet, unsafeSet };

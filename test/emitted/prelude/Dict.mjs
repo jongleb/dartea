@@ -2,8 +2,8 @@ import * as Dartea_runtime from "./Dartea_runtime.mjs";
 import * as Basics from "./Basics.mjs";
 import * as List from "./List.mjs";
 import * as Maybe from "./Maybe.mjs";
-const Red = "Red";
-const Black = "Black";
+const Red_elm_builtin = "$R";
+const Black_elm_builtin = "$B";
 const RBNode_elm_builtin = (_0, _1, _2, _3, _4) => ({ _0: _0, _1: _1, _2: _2, _3: _3, _4: _4 });
 const RBEmpty_elm_builtin = "RBEmpty_elm_builtin";
 const empty = RBEmpty_elm_builtin;
@@ -73,9 +73,9 @@ const balance = (color, key$2, value$1, left$2, right$2) => {
   let $s10;
   const $dt0$2 = () => RBNode_elm_builtin(color, key$2, value$1, left$2, right$2);
   if (typeof left$2 === "object") {
-    if (left$2._0 === "Red") {
+    if (left$2._0 === "$R") {
       if (typeof left$2._3 === "object") {
-        if (left$2._3._0 === "Red") {
+        if (left$2._3._0 === "$R") {
           const llK = left$2._3._1;
           const llV = left$2._3._2;
           const llLeft = left$2._3._3;
@@ -83,7 +83,7 @@ const balance = (color, key$2, value$1, left$2, right$2) => {
           const lV$1 = left$2._2;
           const lK$1 = left$2._1;
           const lRight$1 = left$2._4;
-          $s10 = RBNode_elm_builtin(Red, lK$1, lV$1, RBNode_elm_builtin(Black, llK, llV, llLeft, llRight), RBNode_elm_builtin(Black, key$2, value$1, lRight$1, right$2));
+          $s10 = RBNode_elm_builtin(Red_elm_builtin, lK$1, lV$1, RBNode_elm_builtin(Black_elm_builtin, llK, llV, llLeft, llRight), RBNode_elm_builtin(Black_elm_builtin, key$2, value$1, lRight$1, right$2));
         } else {
           $s10 = $dt0$2();
         }
@@ -99,19 +99,19 @@ const balance = (color, key$2, value$1, left$2, right$2) => {
   return $s10;
 };
   if (typeof right$2 === "object") {
-    if (right$2._0 === "Red") {
+    if (right$2._0 === "$R") {
       const rK = right$2._1;
       const rV = right$2._2;
       const rLeft = right$2._3;
       const rRight = right$2._4;
-      const $dt0$1 = () => RBNode_elm_builtin(color, rK, rV, RBNode_elm_builtin(Red, key$2, value$1, left$2, rLeft), rRight);
+      const $dt0$1 = () => RBNode_elm_builtin(color, rK, rV, RBNode_elm_builtin(Red_elm_builtin, key$2, value$1, left$2, rLeft), rRight);
       if (typeof left$2 === "object") {
-        if (left$2._0 === "Red") {
+        if (left$2._0 === "$R") {
           const lK = left$2._1;
           const lV = left$2._2;
           const lLeft = left$2._3;
           const lRight = left$2._4;
-          return RBNode_elm_builtin(Red, key$2, value$1, RBNode_elm_builtin(Black, lK, lV, lLeft, lRight), RBNode_elm_builtin(Black, rK, rV, rLeft, rRight));
+          return RBNode_elm_builtin(Red_elm_builtin, key$2, value$1, RBNode_elm_builtin(Black_elm_builtin, lK, lV, lLeft, lRight), RBNode_elm_builtin(Black_elm_builtin, rK, rV, rLeft, rRight));
         } else {
           return $dt0$1();
         }
@@ -127,7 +127,7 @@ const balance = (color, key$2, value$1, left$2, right$2) => {
 };
 const insertHelp = (key$3, value$2, dict$5) => {
   if (dict$5 === "RBEmpty_elm_builtin") {
-    return RBNode_elm_builtin(Red, key$3, value$2, RBEmpty_elm_builtin, RBEmpty_elm_builtin);
+    return RBNode_elm_builtin(Red_elm_builtin, key$3, value$2, RBEmpty_elm_builtin, RBEmpty_elm_builtin);
   } else {
     const nColor = dict$5._0;
     const nKey = dict$5._1;
@@ -149,12 +149,12 @@ const insertHelp = (key$3, value$2, dict$5) => {
 const insert = (key$4, value$3, dict$6) => {
   const $s13 = insertHelp(key$4, value$3, dict$6);
   if (typeof $s13 === "object") {
-    if ($s13._0 === "Red") {
+    if ($s13._0 === "$R") {
       const k = $s13._1;
       const v = $s13._2;
       const l = $s13._3;
       const r = $s13._4;
-      return RBNode_elm_builtin(Black, k, v, l, r);
+      return RBNode_elm_builtin(Black_elm_builtin, k, v, l, r);
     } else {
       const x$1 = $s13;
       return x$1;
@@ -180,10 +180,10 @@ const moveRedLeft = dict$7 => {
   const clr$1 = dict$7._0;
   const lClr$1 = dict$7._3._0;
   let $s14;
-  if (clr$1 === "Black") {
-    $s14 = RBNode_elm_builtin(Black, k$2, v$2, RBNode_elm_builtin(Red, lK$3, lV$3, lLeft$2, lRight$3), RBNode_elm_builtin(Red, rK$2, rV$2, rLeft$2, rRight$2));
+  if (clr$1 === "$B") {
+    $s14 = RBNode_elm_builtin(Black_elm_builtin, k$2, v$2, RBNode_elm_builtin(Red_elm_builtin, lK$3, lV$3, lLeft$2, lRight$3), RBNode_elm_builtin(Red_elm_builtin, rK$2, rV$2, rLeft$2, rRight$2));
   } else {
-    $s14 = RBNode_elm_builtin(Black, k$2, v$2, RBNode_elm_builtin(Red, lK$3, lV$3, lLeft$2, lRight$3), RBNode_elm_builtin(Red, rK$2, rV$2, rLeft$2, rRight$2));
+    $s14 = RBNode_elm_builtin(Black_elm_builtin, k$2, v$2, RBNode_elm_builtin(Red_elm_builtin, lK$3, lV$3, lLeft$2, lRight$3), RBNode_elm_builtin(Red_elm_builtin, rK$2, rV$2, rLeft$2, rRight$2));
   }
   return $s14;
 };
@@ -191,7 +191,7 @@ const moveRedLeft = dict$7 => {
     if (typeof dict$7._3 === "object") {
       if (typeof dict$7._4 === "object") {
         if (typeof dict$7._4._3 === "object") {
-          if (dict$7._4._3._0 === "Red") {
+          if (dict$7._4._3._0 === "$R") {
             const rLeft$1 = dict$7._4._3;
             const rlK = dict$7._4._3._1;
             const rlV = dict$7._4._3._2;
@@ -209,7 +209,7 @@ const moveRedLeft = dict$7 => {
             const v$1 = dict$7._2;
             const clr = dict$7._0;
             const lClr = dict$7._3._0;
-            return RBNode_elm_builtin(Red, rlK, rlV, RBNode_elm_builtin(Black, k$1, v$1, RBNode_elm_builtin(Red, lK$2, lV$2, lLeft$1, lRight$2), rlL), RBNode_elm_builtin(Black, rK$1, rV$1, rlR, rRight$1));
+            return RBNode_elm_builtin(Red_elm_builtin, rlK, rlV, RBNode_elm_builtin(Black_elm_builtin, k$1, v$1, RBNode_elm_builtin(Red_elm_builtin, lK$2, lV$2, lLeft$1, lRight$2), rlL), RBNode_elm_builtin(Black_elm_builtin, rK$1, rV$1, rlR, rRight$1));
           } else {
             return $dt0$3();
           }
@@ -252,7 +252,7 @@ const removeMin = dict$9 => {
       const value$4 = dict$9._2;
       const color$1 = dict$9._0;
       const right$3 = dict$9._4;
-      if (lColor === "Black") {
+      if (lColor === "$B") {
         const $dt0$4 = () => {
   const $s16 = moveRedLeft(dict$9);
   let $s17;
@@ -269,7 +269,7 @@ const removeMin = dict$9 => {
   return $s17;
 };
         if (typeof lLeft$3 === "object") {
-          if (lLeft$3._0 === "Red") {
+          if (lLeft$3._0 === "$R") {
             return RBNode_elm_builtin(color$1, key$5, value$4, removeMin(left$4), right$3);
           } else {
             return $dt0$4();
@@ -303,10 +303,10 @@ const moveRedRight = dict$10 => {
   const clr$3 = dict$10._0;
   const lClr$3 = dict$10._3._0;
   let $s18;
-  if (clr$3 === "Black") {
-    $s18 = RBNode_elm_builtin(Black, k$4, v$4, RBNode_elm_builtin(Red, lK$5, lV$5, lLeft$4, lRight$5), RBNode_elm_builtin(Red, rK$4, rV$4, rLeft$4, rRight$4));
+  if (clr$3 === "$B") {
+    $s18 = RBNode_elm_builtin(Black_elm_builtin, k$4, v$4, RBNode_elm_builtin(Red_elm_builtin, lK$5, lV$5, lLeft$4, lRight$5), RBNode_elm_builtin(Red_elm_builtin, rK$4, rV$4, rLeft$4, rRight$4));
   } else {
-    $s18 = RBNode_elm_builtin(Black, k$4, v$4, RBNode_elm_builtin(Red, lK$5, lV$5, lLeft$4, lRight$5), RBNode_elm_builtin(Red, rK$4, rV$4, rLeft$4, rRight$4));
+    $s18 = RBNode_elm_builtin(Black_elm_builtin, k$4, v$4, RBNode_elm_builtin(Red_elm_builtin, lK$5, lV$5, lLeft$4, lRight$5), RBNode_elm_builtin(Red_elm_builtin, rK$4, rV$4, rLeft$4, rRight$4));
   }
   return $s18;
 };
@@ -314,7 +314,7 @@ const moveRedRight = dict$10 => {
     if (typeof dict$10._3 === "object") {
       if (typeof dict$10._4 === "object") {
         if (typeof dict$10._3._3 === "object") {
-          if (dict$10._3._3._0 === "Red") {
+          if (dict$10._3._3._0 === "$R") {
             const llK$1 = dict$10._3._3._1;
             const llV$1 = dict$10._3._3._2;
             const llLeft$1 = dict$10._3._3._3;
@@ -331,7 +331,7 @@ const moveRedRight = dict$10 => {
             const v$3 = dict$10._2;
             const clr$2 = dict$10._0;
             const lClr$2 = dict$10._3._0;
-            return RBNode_elm_builtin(Red, lK$4, lV$4, RBNode_elm_builtin(Black, llK$1, llV$1, llLeft$1, llRight$1), RBNode_elm_builtin(Black, k$3, v$3, lRight$4, RBNode_elm_builtin(Red, rK$3, rV$3, rLeft$3, rRight$3)));
+            return RBNode_elm_builtin(Red_elm_builtin, lK$4, lV$4, RBNode_elm_builtin(Black_elm_builtin, llK$1, llV$1, llLeft$1, llRight$1), RBNode_elm_builtin(Black_elm_builtin, k$3, v$3, lRight$4, RBNode_elm_builtin(Red_elm_builtin, rK$3, rV$3, rLeft$3, rRight$3)));
           } else {
             return $dt0$5();
           }
@@ -352,9 +352,9 @@ const removeHelpPrepEQGT = (targetKey$1, dict$11, color$2, key$6, value$5, left$
   const $dt0$6 = () => {
   let $s19;
   if (typeof right$4 === "object") {
-    if (right$4._0 === "Black") {
+    if (right$4._0 === "$B") {
       if (typeof right$4._3 === "object") {
-        if (right$4._3._0 === "Black") {
+        if (right$4._3._0 === "$B") {
           $s19 = moveRedRight(dict$11);
         } else {
           $s19 = dict$11;
@@ -371,12 +371,12 @@ const removeHelpPrepEQGT = (targetKey$1, dict$11, color$2, key$6, value$5, left$
   return $s19;
 };
   if (typeof left$5 === "object") {
-    if (left$5._0 === "Red") {
+    if (left$5._0 === "$R") {
       const lK$6 = left$5._1;
       const lV$6 = left$5._2;
       const lLeft$5 = left$5._3;
       const lRight$6 = left$5._4;
-      return RBNode_elm_builtin(color$2, lK$6, lV$6, lLeft$5, RBNode_elm_builtin(Red, key$6, value$5, lRight$6, right$4));
+      return RBNode_elm_builtin(color$2, lK$6, lV$6, lLeft$5, RBNode_elm_builtin(Red_elm_builtin, key$6, value$5, lRight$6, right$4));
     } else {
       return $dt0$6();
     }
@@ -396,7 +396,7 @@ const removeHelp = (targetKey$2, dict$12) => {
     if (Dartea_runtime.$$cmp(targetKey$2, key$7) < 0) {
       const $dt0$7 = () => RBNode_elm_builtin(color$3, key$7, value$6, removeHelp(targetKey$2, left$6), right$5);
       if (typeof left$6 === "object") {
-        if (left$6._0 === "Black") {
+        if (left$6._0 === "$B") {
           const lLeft$6 = left$6._3;
           const $dt0$8 = () => {
   const $s20 = moveRedLeft(dict$12);
@@ -414,7 +414,7 @@ const removeHelp = (targetKey$2, dict$12) => {
   return $s21;
 };
           if (typeof lLeft$6 === "object") {
-            if (lLeft$6._0 === "Red") {
+            if (lLeft$6._0 === "$R") {
               return RBNode_elm_builtin(color$3, key$7, value$6, removeHelp(targetKey$2, left$6), right$5);
             } else {
               return $dt0$8();
@@ -459,12 +459,12 @@ const removeHelpEQGT = (targetKey$3, dict$13) => {
 const remove = (key$9, dict$14) => {
   const $s23 = removeHelp(key$9, dict$14);
   if (typeof $s23 === "object") {
-    if ($s23._0 === "Red") {
+    if ($s23._0 === "$R") {
       const k$5 = $s23._1;
       const v$5 = $s23._2;
       const l$1 = $s23._3;
       const r$1 = $s23._4;
-      return RBNode_elm_builtin(Black, k$5, v$5, l$1, r$1);
+      return RBNode_elm_builtin(Black_elm_builtin, k$5, v$5, l$1, r$1);
     } else {
       const x$3 = $s23;
       return x$3;
@@ -483,7 +483,7 @@ const update = (targetKey$4, alter, dictionary) => {
     return remove(targetKey$4, dictionary);
   }
 };
-const singleton = (key$10, value$9) => RBNode_elm_builtin(Black, key$10, value$9, RBEmpty_elm_builtin, RBEmpty_elm_builtin);
+const singleton = (key$10, value$9) => RBNode_elm_builtin(Black_elm_builtin, key$10, value$9, RBEmpty_elm_builtin, RBEmpty_elm_builtin);
 const foldl = (func, acc, dict$15) => {
   while (true) {
     if (dict$15 === "RBEmpty_elm_builtin") {

@@ -1,0 +1,14 @@
+import * as Dartea_regex from "./Dartea_regex.mjs";
+const fromString = string => Dartea_regex.$$Regex$fromStringWith({ caseInsensitive: false, multiline: false }, string);
+const fromStringWith = Dartea_regex.$$Regex$fromStringWith;
+const never = Dartea_regex.$$Regex$never;
+const contains = Dartea_regex.$$Regex$contains;
+const split = (eta1, eta2) => Dartea_regex.$$Regex$splitAtMost(Dartea_regex.$$Regex$infinity, eta1, eta2);
+const find = (eta1$1, eta2$1) => Dartea_regex.$$Regex$findAtMost(Dartea_regex.$$Regex$infinity, eta1$1, eta2$1);
+const replace = (eta1$2, eta2$2, eta3) => Dartea_regex.$$Regex$replaceAtMost(Dartea_regex.$$Regex$infinity, eta1$2, eta2$2, eta3);
+const splitAtMost = Dartea_regex.$$Regex$splitAtMost;
+const findAtMost = Dartea_regex.$$Regex$findAtMost;
+const replaceAtMost = Dartea_regex.$$Regex$replaceAtMost;
+const Match = ($a0, $a1, $a2, $a3) => ({ index: $a1, match: $a0, number: $a2, submatches: $a3 });
+const Options = ($a0$1, $a1$1) => ({ caseInsensitive: $a0$1, multiline: $a1$1 });
+export { Match, Options, contains, find, findAtMost, fromString, fromStringWith, never, replace, replaceAtMost, split, splitAtMost };

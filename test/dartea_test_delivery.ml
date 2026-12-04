@@ -16,8 +16,8 @@ let outcome_of ~entry content =
               (Reporting.Sources.of_list outcome.sources)
               error))
 
-let delivered ~delivery ~output outcome =
-  Dartea.Delivery.produce ~delivery ~output outcome
+let delivered ?(size = Dartea.Delivery.Readable) ~delivery ~output outcome =
+  Dartea.Delivery.produce ~delivery ~output ~size outcome
 
 let refused ~delivery ~output outcome =
   match delivered ~delivery ~output outcome with
@@ -64,20 +64,25 @@ let written directory (file : Dartea.Delivery.file) =
   Sample.written ~folder:directory ~path:file.path file.content
 
 let printed ~outcome ~stub =
-  let directory = Sample.folder () in
-  List.iter (written directory)
-    (delivered ~delivery:script ~output:"build/main.js" outcome);
-  Sample.written
-    ~folder:(Filename.concat directory "build")
-    ~path:"stub.mjs" stub;
-  let command =
-    Printf.sprintf "cd %s && node stub.mjs 2>&1"
-      (Filename.quote (Filename.concat directory "build"))
+  let run size =
+    let directory = Sample.folder () in
+    List.iter (written directory)
+      (delivered ~size ~delivery:script ~output:"build/main.js" outcome);
+    Sample.written
+      ~folder:(Filename.concat directory "build")
+      ~path:"stub.mjs" stub;
+    let command =
+      Printf.sprintf "cd %s && node stub.mjs 2>&1"
+        (Filename.quote (Filename.concat directory "build"))
+    in
+    let channel = Unix.open_process_in command in
+    let printed = Node_runner.read_all channel in
+    let (_ : Unix.process_status) = Unix.close_process_in channel in
+    String.trim printed
   in
-  let channel = Unix.open_process_in command in
-  let printed = Node_runner.read_all channel in
-  let (_ : Unix.process_status) = Unix.close_process_in channel in
-  String.trim printed
+  let readable = run Readable in
+  assert_equal ~printer:Fun.id ~msg:"the minified script prints the same" readable (run Minified);
+  readable
 
 let printed_by ~program ~stub =
   printed ~outcome:(outcome_of ~entry:(Some "Main") program) ~stub
@@ -128,6 +133,10 @@ let test_a_subscription_outlives_updates _ =
     "timers 1 | ticks 2 | still 1 | after stop 0 | silent 2"
     (printed_by ~program:Sample.ticking_program ~stub:Sample.ticking_stub)
 
+let test_a_subscription_uses_its_latest_tagger _ =
+  assert_equal ~printer:Fun.id "1 3 13 33 | timers 1 | keys 1"
+    (printed_by ~program:Sample.latest_program ~stub:Sample.latest_stub)
+
 let test_ports_carry_both_ways _ =
   assert_equal ~printer:Fun.id
     {|sendfromJsmore | outgoing ["out:fromJs"]|}
@@ -152,6 +161,21 @@ let test_keyed_list_moves_nodes_instead_of_making_them _ =
     "-10,1,2,3,4,5,6,7,8,9,10 (created 1, kept true) -> \
      10,9,8,7,6,5,4,3,2,1,-10 (created 0, kept true)"
     (printed_by ~program:Sample.keyed_program ~stub:Sample.keyed_stub)
+
+let test_a_case_patches_the_row_it_already_drew _ =
+  assert_equal ~printer:Fun.id
+    "node running:agent-1работает,node needs-you:agent-2ждёт тебя | node \
+     queued:agent-1в очереди,:down2 | node done:agent-1готово,node \
+     running:agent-2работает | node needs-you:agent-1ждёт тебя,node \
+     queued:agent-2в очереди | :down1,node done:agent-2готово | node \
+     running:agent-1работает,node needs-you:agent-2ждёт тебя (replaced 0, \
+     kept true)"
+    (printed_by ~program:Sample.forms_program ~stub:Sample.forms_stub)
+
+let test_a_handler_sees_what_the_element_did_first _ =
+  assert_equal ~printer:Fun.id
+    "тест 0 | focused 0 | focused 1 (heard 1, escaped 0, stopped 1)"
+    (printed_by ~program:Sample.shadowed_program ~stub:Sample.shadowed_stub)
 
 let test_value_lands_on_the_property _ =
   assert_equal ~printer:Fun.id
@@ -188,13 +212,13 @@ main =
       assert_equal ~printer:Fun.id "main" declaration
   | problem -> assert_failure (Diagnostic.Project_error.show problem)
 
-let test_browser_needs_a_program _ =
+let test_browser_needs_a_view_or_a_program _ =
   match
     refused ~delivery:page ~output:"index.html"
       (outcome_of ~entry:(Some "Main") Sample.starter)
   with
   | Bad_entry { expected; found; _ } ->
-      assert_equal ~printer:Fun.id "Platform.Program" expected;
+      assert_equal ~printer:Fun.id "Html, Svg, and Programs" expected;
       assert_equal ~printer:Fun.id "String" found
   | problem -> assert_failure (Diagnostic.Project_error.show problem)
 
@@ -292,6 +316,336 @@ console.log(before + " -> " + texts(list) + " writes " + written);
 let test_a_selection_touches_two_rows _ =
   assert_equal ~printer:Fun.id "onoffoffoffoff -> offoffonoffoff writes 2"
     (printed_by ~program:aimed_rows_program ~stub:aimed_rows_stub)
+
+let counted_rows_stub =
+  Sample.dom
+  ^ {|const print = console.log;
+let made = 0;
+console.log = () => { made += 1; };
+const host = await mounted();
+const texts = (node) =>
+  node.tag === undefined ? node.text : node.childNodes.map(texts).join("");
+const list = found(host, "ul");
+const before = texts(list);
+made = 0;
+fired(found(host, "button"), "click");
+await new Promise((settle) => setTimeout(settle));
+print(before + " -> " + texts(list) + " rows " + made);
+|}
+
+let selection_program ~row ~rows =
+  {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+
+
+type alias Model =
+    { chosen : Int, clicks : Int, names : List String }
+
+
+type Msg
+    = Pick Int
+
+|}
+  ^ row
+  ^ {|
+
+view : Model -> Html Msg
+view model =
+|}
+  ^ rows
+  ^ {|
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox
+        { init = { chosen = 0, clicks = 0, names = [ "a", "b", "c", "d", "e" ] }
+        , update = \(Pick index) model -> { model | chosen = index, clicks = model.clicks + 1 }
+        , view = view
+        }
+|}
+
+let closure_rows ~items ~extra =
+  {|    let
+        option index name =
+            let
+                _ =
+                    Debug.log "row" index
+            in
+            li []
+                [ text
+                    (if index == model.chosen then
+                        name
+
+                     else
+                        "-"
+                    )
+                |}
+  ^ extra
+  ^ {|
+                ]
+    in
+    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap option |}
+  ^ items
+  ^ ") ]"
+
+let test_a_closure_selection_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:(selection_program ~row:"" ~rows:(closure_rows ~items:"model.names" ~extra:""))
+       ~stub:counted_rows_stub)
+
+let field_row =
+  {|viewRow : Model -> Int -> String -> Html Msg
+viewRow model index name =
+    let
+        _ =
+            Debug.log "row" index
+    in
+    li []
+        [ text
+            (if model.chosen == index then
+                name
+
+             else
+                "-"
+            )
+        ]
+|}
+
+let test_a_selection_through_a_field_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program ~row:field_row
+            ~rows:
+              {|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap (viewRow model) model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let compared_row ~signature ~params ~compared =
+  {|viewRow : Model -> |}
+  ^ signature
+  ^ {| -> Html Msg
+viewRow model |}
+  ^ params
+  ^ {| =
+    let
+        _ =
+            Debug.log "row" name
+    in
+    li []
+        [ text
+            (if |}
+  ^ compared
+  ^ {| then
+                name
+
+             else
+                "-"
+            )
+        ]
+|}
+
+let test_a_selection_against_just_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program
+            ~row:
+              (compared_row ~signature:"String" ~params:"name"
+                 ~compared:"List.head (List.drop model.chosen model.names) == Just name")
+            ~rows:{|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.map (viewRow model) model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let test_a_selection_by_a_function_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program
+            ~row:
+              (compared_row ~signature:"Int -> String" ~params:"index name"
+                 ~compared:"index == modBy 5 model.chosen")
+            ~rows:
+              {|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap (viewRow model) model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let test_a_selection_inside_a_helper_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "*abcde -> abc*de rows 2"
+    (printed_by
+       ~program:
+         (selection_program ~row:""
+            ~rows:
+              {|    let
+        tag index =
+            if model.chosen == index then
+                "*"
+
+            else
+                ""
+
+        option index name =
+            let
+                _ =
+                    Debug.log "row" name
+            in
+            li [] [ text (tag index ++ name) ]
+    in
+    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap option model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let split_program =
+  {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, text)
+import Html.Events exposing (onClick)
+import Html.Split
+
+
+type alias Model =
+    { open : Bool, name : String }
+
+
+type Msg
+    = Open
+
+
+shout : String -> String
+shout name =
+    String.toUpper name ++ "!"
+
+
+settings : String -> Html Msg
+settings name =
+    div [] [ text ("settings of " ++ shout name) ]
+
+
+view : Model -> Html Msg
+view model =
+    div []
+        [ button [ onClick Open ] [ text "open" ]
+        , if model.open then
+            Html.Split.view (text "loading") settings model.name
+
+          else
+            text "home"
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox { init = { open = False, name = "ann" }, update = \Open model -> { model | open = True }, view = view }
+|}
+
+let split_stub =
+  Sample.dom
+  ^ {|document.baseURI = import.meta.url;
+const host = await mounted();
+const texts = (node) =>
+  node.tag === undefined ? node.text : node.childNodes.map(texts).join("");
+const before = texts(host);
+fired(found(host, "button"), "click");
+await Promise.resolve();
+const waiting = texts(host);
+await new Promise((settle) => setTimeout(settle, 100));
+console.log(before + " | " + waiting + " | " + texts(host));
+|}
+
+let test_a_split_screen_loads_on_demand _ =
+  assert_equal ~printer:Fun.id "openhome | openloading | opensettings of ANN!"
+    (printed_by ~program:split_program ~stub:split_stub)
+
+let test_a_split_page_writes_its_chunk_beside _ =
+  assert_equal ~printer:Sample.names [ "build/index.Main.settings.js"; "build/index.html" ]
+    (paths
+       (delivered ~delivery:page ~output:"build/index.html"
+          (outcome_of ~entry:(Some "Main") split_program)))
+
+let lazy_split_program =
+  {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+import Html.Lazy
+import Html.Split
+
+
+type Msg
+    = Open
+
+
+settings : Int -> Html Msg
+settings count =
+    text ("settings " ++ String.fromInt count)
+
+
+body : Bool -> Html Msg
+body open =
+    if open then
+        ul [] (List.map (\count -> li [] [ Html.Split.view (text "loading") settings count ]) [ 1, 2 ])
+
+    else
+        text "home"
+
+
+main : Program () Bool Msg
+main =
+    Browser.sandbox
+        { init = False
+        , update = \Open _ -> True
+        , view = \open -> div [] [ button [ onClick Open ] [ text "open" ], Html.Lazy.lazy body open ]
+        }
+|}
+
+let test_a_split_screen_under_lazy_still_arrives _ =
+  assert_equal ~printer:Fun.id "openhome | openloadingloading | opensettings 1settings 2"
+    (printed_by ~program:lazy_split_program ~stub:split_stub)
+
+let test_a_split_screen_is_its_own_file _ =
+  let files =
+    delivered ~delivery:script ~output:"build/main.js"
+      (outcome_of ~entry:(Some "Main") split_program)
+  in
+  let content path =
+    List.find_map
+      (fun (file : Dartea.Delivery.file) -> if String.equal file.path path then Some file.content else None)
+      files
+    |> Option.value ~default:""
+  in
+  let holds text content =
+    match Str.search_forward (Str.regexp_string text) content 0 with
+    | _ -> "has " ^ text
+    | exception Not_found -> "lacks " ^ text
+  in
+  assert_equal ~printer:Fun.id
+    "build/dartea.LICENSE.txt, build/main.Main.settings.js, build/main.js | main lacks settings of | chunk has settings of | main lacks toUpper | chunk has toUpper"
+    (String.concat ", " (paths files)
+    ^ " | main " ^ holds "settings of" (content "build/main.js")
+    ^ " | chunk " ^ holds "settings of" (content "build/main.Main.settings.js")
+    ^ " | main " ^ holds "toUpper" (content "build/main.js")
+    ^ " | chunk " ^ holds "toUpper" (content "build/main.Main.settings.js"))
+
+let test_a_rebuilt_list_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program ~row:""
+            ~rows:(closure_rows ~items:"(List.take 5 model.names)" ~extra:""))
+       ~stub:counted_rows_stub)
+
+let test_a_selection_read_elsewhere_redraws_every_row _ =
+  assert_equal ~printer:Fun.id "a0-0-0-0-0 -> -3-3-3d3-3 rows 5"
+    (printed_by
+       ~program:
+         (selection_program ~row:""
+            ~rows:
+              (closure_rows ~items:"model.names"
+                 ~extra:", text (String.fromInt model.chosen)"))
+       ~stub:counted_rows_stub)
 
 let svg_program = {|module Main exposing (main)
 
@@ -410,8 +764,104 @@ let test_random_commands_share_one_seed _ =
     "rolls 3 in range seeded by the clock advancing"
     (printed_by ~program:random_program ~stub:random_stub)
 
+let still_stub =
+  Sample.dom
+  ^ {|const host = await mounted();
+console.log(shown(host) + " " + (found(host, "circle")?.namespace ?? "no svg"));
+|}
+
+let test_a_view_is_a_page _ =
+  assert_equal ~printer:Fun.id "Hello! no svg"
+    (printed_by
+       ~program:
+         {|module Main exposing (main)
+
+import Html exposing (div, text)
+
+
+main =
+    div [] [ text "Hello!" ]
+|}
+       ~stub:still_stub)
+
+let test_an_svg_is_a_page _ =
+  assert_equal ~printer:Fun.id "http://www.w3.org/2000/svg"
+    (printed_by
+       ~program:
+         {|module Main exposing (main)
+
+import Svg exposing (circle, svg)
+import Svg.Attributes exposing (r)
+
+
+main : Svg.Svg msg
+main =
+    svg [] [ circle [ r "4" ] [] ]
+|}
+       ~stub:still_stub)
+
+let file_program = {|module Main exposing (main)
+
+import Browser
+import File exposing (File)
+import Html exposing (Html, text)
+import Json.Decode as Decode
+import Time
+
+
+view : String -> Html ()
+view model =
+    text model
+
+
+shown : Decode.Value -> String
+shown flags =
+    case Decode.decodeValue (Decode.field "file" File.decoder) flags of
+        Ok file ->
+            String.join " "
+                [ File.name file
+                , File.mime file
+                , String.fromInt (File.size file)
+                , String.fromInt (Time.posixToMillis (File.lastModified file))
+                , case Decode.decodeValue File.decoder (Decode.field "file" Decode.value |> always flags) of
+                    Ok _ ->
+                        "an object is a file"
+
+                    Err error ->
+                        Decode.errorToString error |> String.lines |> List.reverse |> List.head |> Maybe.withDefault ""
+                ]
+
+        Err error ->
+            Decode.errorToString error
+
+
+main : Program Decode.Value String ()
+main =
+    Browser.element
+        { init = \flags -> ( shown flags, Cmd.none )
+        , view = view
+        , update = \_ model -> ( model, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+|}
+
+let file_stub =
+  Sample.dom
+  ^ {|const host = await launched({
+  file: new File(["hello"], "note.txt", { type: "text/plain", lastModified: 1234 }),
+});
+console.log(shown(host));
+|}
+
+let test_a_file_comes_in_through_flags _ =
+  assert_equal ~printer:Fun.id "note.txt text/plain 5 1234 Expecting a FILE"
+    (printed_by ~program:file_program ~stub:file_stub)
+
 let suite =
   [
+    "a_file_comes_in_through_flags" >:: test_a_file_comes_in_through_flags;
+    "a_view_is_a_page" >:: test_a_view_is_a_page;
+    "an_svg_is_a_page" >:: test_an_svg_is_a_page;
     "random_commands_share_one_seed" >:: test_random_commands_share_one_seed;
     "svg_lands_in_its_namespace" >:: test_svg_lands_in_its_namespace;
     "esm_folder_is_one_file_per_module"
@@ -423,6 +873,8 @@ let suite =
     "a_point_change_writes_once" >:: test_a_point_change_writes_once;
     "tasks_run_in_order" >:: test_tasks_run_in_order;
     "ports_carry_both_ways" >:: test_ports_carry_both_ways;
+    "a_subscription_uses_its_latest_tagger"
+    >:: test_a_subscription_uses_its_latest_tagger;
     "a_subscription_outlives_updates" >:: test_a_subscription_outlives_updates;
     "a_mapped_command_keeps_its_tagger"
     >:: test_a_mapped_command_keeps_its_tagger;
@@ -432,13 +884,30 @@ let suite =
     "a_let_bound_loop_runs_in_constant_stack"
     >:: test_a_let_bound_loop_runs_in_constant_stack;
     "a_selection_touches_two_rows" >:: test_a_selection_touches_two_rows;
+    "a_closure_selection_makes_two_rows" >:: test_a_closure_selection_makes_two_rows;
+    "a_selection_through_a_field_makes_two_rows"
+    >:: test_a_selection_through_a_field_makes_two_rows;
+    "a_rebuilt_list_makes_two_rows" >:: test_a_rebuilt_list_makes_two_rows;
+    "a_split_screen_loads_on_demand" >:: test_a_split_screen_loads_on_demand;
+    "a_split_screen_is_its_own_file" >:: test_a_split_screen_is_its_own_file;
+    "a_split_page_writes_its_chunk_beside" >:: test_a_split_page_writes_its_chunk_beside;
+    "a_split_screen_under_lazy_still_arrives" >:: test_a_split_screen_under_lazy_still_arrives;
+    "a_selection_inside_a_helper_makes_two_rows" >:: test_a_selection_inside_a_helper_makes_two_rows;
+    "a_selection_against_just_makes_two_rows" >:: test_a_selection_against_just_makes_two_rows;
+    "a_selection_by_a_function_makes_two_rows" >:: test_a_selection_by_a_function_makes_two_rows;
+    "a_selection_read_elsewhere_redraws_every_row"
+    >:: test_a_selection_read_elsewhere_redraws_every_row;
     "lazy_skips_an_unchanged_subtree" >:: test_lazy_skips_an_unchanged_subtree;
     "a_mapped_subtree_survives_being_replaced"
     >:: test_a_mapped_subtree_survives_being_replaced;
     "keyed_list_moves_nodes_instead_of_making_them"
     >:: test_keyed_list_moves_nodes_instead_of_making_them;
+    "a_case_patches_the_row_it_already_drew"
+    >:: test_a_case_patches_the_row_it_already_drew;
+    "a_handler_sees_what_the_element_did_first"
+    >:: test_a_handler_sees_what_the_element_did_first;
     "value_lands_on_the_property" >:: test_value_lands_on_the_property;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;
-    "browser_needs_a_program" >:: test_browser_needs_a_program;
+    "browser_needs_a_view_or_a_program" >:: test_browser_needs_a_view_or_a_program;
   ]

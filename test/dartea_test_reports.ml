@@ -142,6 +142,11 @@ let sample_of_syntax (problem : Reporting.Syntax_error.t) =
 
 x = 1
 |}
+  | Endless_shader -> main {|x = [glsl|
+void main () {}
+|}
+  | Shader_problem _ -> main {|x = [glsl| void main() { x = 1 }|]
+|}
 
 let entry_sample =
   "module Main exposing (main)\n\n\nmain : Int\nmain =\n    1\n"
@@ -234,6 +239,8 @@ let syntax_kinds : (string * Reporting.Syntax_error.t) list =
     ("unknown-escape", Unknown_escape { found = "q" });
     ("too-many-tuple-parts", Too_many_tuple_parts { given = 4 });
     ("module-name-mismatch", Module_name_mismatch { expected = "Main" });
+    ("endless-shader", Endless_shader);
+    ("shader-problem", Shader_problem { lines = [ "unexpected \"}\"" ] });
   ]
 
 let project_kinds : (string * Diagnostic.Project_error.t) list =
@@ -424,6 +431,12 @@ let contexts =
       ] );
     ("context-list-element", [ ("Main.elm", "xs = [ 1, \"a\" ]\n") ]);
     ("context-annotation", [ ("Main.elm", "x : Int\nx = \"a\"\n") ]);
+    ( "context-shader",
+      [
+        ( "Main.elm",
+          "x : Int\nx = [glsl| attribute vec3 position; uniform float t; varying vec2 v; void main () {} |]\n"
+        );
+      ] );
     ( "context-field-access",
       [ ("Main.elm", "reach : Int -> Int\nreach r = r.name\n") ] );
     ("context-cons-tail", [ ("Main.elm", "xs = 1 :: \"a\"\n") ]);

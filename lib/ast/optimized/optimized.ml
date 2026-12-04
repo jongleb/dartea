@@ -13,7 +13,7 @@ module Typedecl = struct
   [@@deriving show]
 
   let constructors (decl : t) ~arguments =
-    if List.length decl.params <> List.length arguments then None
+    if List.is_empty decl.ctors || List.length decl.params <> List.length arguments then None
     else
       let bindings =
         List.combine decl.params arguments |> Type.By_variable.of_list
@@ -32,6 +32,7 @@ module Expr = struct
     | Expr_constr of expr_constr
     | Expr_binop of expr_binop
     | Expr_let of expr_let
+    | Expr_let_group of expr_let_group
     | Expr_if_then_else of expr_if_then_else
     | Expr_record of expr_record_row list
     | Expr_record_update of expr_record_update
@@ -82,6 +83,9 @@ module Expr = struct
 
   and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
 
+  and expr_let_group = { bindings : expr_let_binding Non_empty_list.t; body : t }
+  [@@deriving show]
+
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
   [@@deriving show]
 
@@ -100,7 +104,7 @@ module Expr = struct
   let ident_of e =
     match e.expr with
     | Expr_ident name -> Some name
-    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -111,7 +115,7 @@ module Expr = struct
   let record_extend_of e =
     match e.expr with
     | Expr_record_extend field -> Some field
-    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
     | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_select _
     | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_lambda _ | Expr_char _
@@ -122,7 +126,7 @@ module Expr = struct
   let lambda_of e =
     match e.expr with
     | Expr_lambda lambda -> Some lambda
-    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
     | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -134,7 +138,7 @@ module Expr = struct
     let rec collect arguments e =
       match e.expr with
       | Expr_apply { fn; arg } -> collect (arg :: arguments) fn
-      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
       | Expr_record _ | Expr_record_update _ | Expr_ident _ | Expr_pattern _
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -159,6 +163,12 @@ module Expr = struct
               binding = { bind_body = { binding.bind_body with body = bound_value } };
               body = f body;
             }
+      | Expr_let_group { bindings; body } ->
+          let bindings =
+            Non_empty_list.map bindings ~f:(fun (binding : expr_let_binding) ->
+                { bind_body = { binding.bind_body with body = f binding.bind_body.body } })
+          in
+          Expr_let_group { bindings; body = f body }
       | Expr_if_then_else { if_exp; then_exp; else_exp } ->
           let if_exp = f if_exp in
           let then_exp = f then_exp in
@@ -206,6 +216,9 @@ module Expr = struct
     | Expr_constr { arguments; _ } -> arguments
     | Expr_binop { operands = left, right; _ } -> [ left; right ]
     | Expr_let { binding; body } -> [ binding.bind_body.body; body ]
+    | Expr_let_group { bindings; body } ->
+        List.map (fun (binding : expr_let_binding) -> binding.bind_body.body) (Non_empty_list.to_list bindings)
+        @ [ body ]
     | Expr_if_then_else { if_exp; then_exp; else_exp } -> [ if_exp; then_exp; else_exp ]
     | Expr_record rows -> List.map (fun (row : expr_record_row) -> row.value) rows
     | Expr_apply { fn; arg } -> [ fn; arg ]
@@ -264,6 +277,13 @@ module Expr = struct
                 body = f ~binders:(Names.singleton (let_name binding)) body;
               };
         }
+    | Expr_let_group { bindings; body } ->
+        let binders = Names.of_list (List.map let_name (Non_empty_list.to_list bindings)) in
+        let bindings =
+          Non_empty_list.map bindings ~f:(fun (binding : expr_let_binding) ->
+              { bind_body = { binding.bind_body with body = f ~binders binding.bind_body.body } })
+        in
+        { e with expr = Expr_let_group { bindings; body = f ~binders body } }
     | Expr_lambda { params; body } ->
         { e with expr = Expr_lambda { params; body = f ~binders:(bound_by_lambda params) body } }
     | Expr_pattern { expr; pattern_data_items } ->
@@ -291,6 +311,12 @@ module Expr = struct
           (Names.empty, binding.bind_body.body);
           (Names.singleton (let_name binding), body);
         ]
+    | Expr_let_group { bindings; body } ->
+        let binders = Names.of_list (List.map let_name (Non_empty_list.to_list bindings)) in
+        List.map
+          (fun (binding : expr_let_binding) -> (binders, binding.bind_body.body))
+          (Non_empty_list.to_list bindings)
+        @ [ (binders, body) ]
     | Expr_lambda { params; body } -> [ (bound_by_lambda params, body) ]
     | Expr_pattern { expr; pattern_data_items } ->
         (Names.empty, expr)
@@ -328,7 +354,7 @@ module Expr = struct
                     { case with pattern = Pattern.substitute bindings case.pattern })
                   pattern.pattern_data_items;
             }
-      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+      | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
       | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -355,7 +381,7 @@ module Expr = struct
         let operator = Data.Name.local (Data.Operator.lexeme name) in
         let operands = below () in
         if Names.mem operator bound then operands else Names.add operator operands
-    | Expr_let _ | Expr_lambda _ | Expr_pattern _ | Expr_constr _
+    | Expr_let _ | Expr_let_group _ | Expr_lambda _ | Expr_pattern _ | Expr_constr _
     | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -376,7 +402,7 @@ module Expr = struct
           (fun found (case : expr_pattern_case) ->
             Names.union found (Pattern.references case.pattern))
           inside pattern_data_items
-    | Expr_let _ | Expr_if_then_else _ | Expr_record _ | Expr_record_update _
+    | Expr_let _ | Expr_let_group _ | Expr_if_then_else _ | Expr_record _ | Expr_record_update _
     | Expr_apply _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
@@ -393,6 +419,14 @@ module Expr = struct
       | Typed.Expr.Expr_binop { name; operands = e1, e2 } ->
           Expr_binop
             { name; operands = (of_typed e1, of_typed e2) }
+      | Typed.Expr.Expr_let_group { bindings; body } ->
+          Expr_let_group
+            {
+              bindings =
+                Non_empty_list.map bindings ~f:(fun (binding : Typed.Expr.expr_let_binding) ->
+                    { bind_body = { name = binding.bind_body.name; body = of_typed binding.bind_body.body } });
+              body = of_typed body;
+            }
       | Typed.Expr.Expr_let { binding; body } ->
           let bind_body =
             {
@@ -414,7 +448,9 @@ module Expr = struct
             (List.map
                (fun { Typed.Expr.name; value } ->
                  { name; value = of_typed value })
-               rows)
+               (List.sort
+                  (fun (one : Typed.Expr.expr_record_row) other -> String.compare one.name other.name)
+                  rows))
       | Typed.Expr.Expr_apply { fn; arg } -> begin
           let head, arguments = Typed.Expr.spine e in
           match (head.Typed.Expr.expr, arguments) with
@@ -431,14 +467,15 @@ module Expr = struct
                    })
           | Typed.Expr.Expr_kernel
               (Language (Nullary _ | Unary _ | Binary _) | Platform _), _
-          | ( (Typed.Expr.Expr_constr _ | Typed.Expr.Expr_binop _ | Typed.Expr.Expr_let _
+          | ( (Typed.Expr.Expr_constr _ | Typed.Expr.Expr_binop _ | Typed.Expr.Expr_let _ | Typed.Expr.Expr_let_group _
               | Typed.Expr.Expr_if_then_else _ | Typed.Expr.Expr_record _
               | Typed.Expr.Expr_record_update _ | Typed.Expr.Expr_apply _
               | Typed.Expr.Expr_ident _ | Typed.Expr.Expr_pattern _
               | Typed.Expr.Expr_accessor _ | Typed.Expr.Expr_access _
               | Typed.Expr.Expr_record_extend _ | Typed.Expr.Expr_record_select _
               | Typed.Expr.Expr_record_empty | Typed.Expr.Expr_unit | Typed.Expr.Expr_lambda _
-              | Typed.Expr.Expr_char _ | Typed.Expr.Expr_string _ | Typed.Expr.Expr_int _
+              | Typed.Expr.Expr_char _ | Typed.Expr.Expr_shader _
+              | Typed.Expr.Expr_string _ | Typed.Expr.Expr_int _
               | Typed.Expr.Expr_float _ | Typed.Expr.Expr_list _ | Typed.Expr.Expr_cons _
               | Typed.Expr.Expr_tuple _),
               _ ) ->
@@ -476,6 +513,29 @@ module Expr = struct
           in
           Expr_lambda { params; body = of_typed body }
       | Typed.Expr.Expr_char c -> Expr_char c
+      | Typed.Expr.Expr_shader shader ->
+          let text value = { typ = Type.TStr; expr = Expr_string value } in
+          let names storage =
+            let rows =
+              List.map
+                (fun (name, _) -> { name; value = text name })
+                (Data.Shader.inputs storage shader)
+            in
+            {
+              typ =
+                Type.TRecord
+                  (List.fold_right
+                     (fun ({ name; _ } : expr_record_row) row -> Type.TRowExtend (name, Type.TStr, row))
+                     rows Type.TRowEmpty);
+              expr = Expr_record rows;
+            }
+          in
+          Expr_record
+            [
+              { name = "src"; value = text (Data.Shader.source shader) };
+              { name = "attributes"; value = names Attribute };
+              { name = "uniforms"; value = names Uniform };
+            ]
       | Typed.Expr.Expr_string s -> Expr_string s
       | Typed.Expr.Expr_int n -> Expr_int n
       | Typed.Expr.Expr_float f -> Expr_float f
@@ -490,13 +550,75 @@ module Expr = struct
                 List.map
                   (fun (row : Typed.Expr.expr_record_row) ->
                     { name = row.name; value = of_typed row.value })
-                  fields;
+                  (List.sort
+                     (fun (one : Typed.Expr.expr_record_row) other ->
+                       String.compare one.name other.name)
+                     fields);
             }
       | Typed.Expr.Expr_cons { head; tail } ->
           Expr_cons
             { head = of_typed head; tail = of_typed tail }
     in
     { typ; expr }
+
+  let with_fresh_names ~taken items =
+    let untaken name = not (Names.mem (Data.Name.local name) taken) in
+    let fresh =
+      Seq.ints 1
+      |> Seq.map (fun index -> "eta" ^ string_of_int index)
+      |> Seq.filter untaken
+    in
+    List.of_seq (Seq.zip fresh (List.to_seq items))
+
+  let rec saturate_lets (e : t) : t =
+    let e = map_children e ~f:saturate_lets in
+    let saturated (bind_body : expr_let_binding_body) =
+      let short lambda =
+        if Type.arrows bind_body.body.typ > List.length lambda.params then Some lambda else None
+      in
+      let widened lambda =
+        let given = List.length lambda.params in
+        let taken =
+          Names.union
+            (free_variables ~bound:Names.empty bind_body.body)
+            (bound_by_lambda lambda.params)
+        in
+        let gap = Type.parameters (Type.result_after ~applied:given bind_body.body.typ) in
+        let extra = with_fresh_names ~taken gap in
+        let parameter (name, typ) = { name = Data.Located.at bind_body.name.region name; typ } in
+        let argument (name, typ) = { typ; expr = Expr_ident (Data.Name.local name) } in
+        {
+          bind_body with
+          body =
+            {
+              bind_body.body with
+              expr =
+                Expr_lambda
+                  {
+                    params = lambda.params @ List.map parameter extra;
+                    body = apply lambda.body (List.map argument extra);
+                  };
+            };
+        }
+      in
+      Option.fold ~none:bind_body ~some:widened (Option.bind (lambda_of bind_body.body) short)
+    in
+    match e.expr with
+    | Expr_let ({ binding = { bind_body }; _ } as written) ->
+        { e with expr = Expr_let { written with binding = { bind_body = saturated bind_body } } }
+    | Expr_let_group { bindings; body } ->
+        let bindings =
+          Non_empty_list.map bindings ~f:(fun (binding : expr_let_binding) ->
+              { bind_body = saturated binding.bind_body })
+        in
+        { e with expr = Expr_let_group { bindings; body } }
+    | Expr_constr _ | Expr_binop _ | Expr_if_then_else _ | Expr_record _
+    | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_pattern _
+    | Expr_accessor _ | Expr_access _ | Expr_record_extend _
+    | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
+    | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
+    | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+        e
 
   let rec merge_nested_lambdas (e : t) : t =
     let e = map_children e ~f:merge_nested_lambdas in
@@ -507,7 +629,7 @@ module Expr = struct
              (bound_by_lambda inner.params) ->
         let flat = Expr_lambda { params = params @ inner.params; body = inner.body } in
         { e with expr = flat }
-    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+    | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
     | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
@@ -553,15 +675,6 @@ module Declaration = struct
       typ = d.typ;
     }
 
-  let with_fresh_names ~taken items =
-    let untaken name = not (Expr.Names.mem (Data.Name.local name) taken) in
-    let fresh =
-      Seq.ints 1
-      |> Seq.map (fun index -> "eta" ^ string_of_int index)
-      |> Seq.filter untaken
-    in
-    List.of_seq (Seq.zip fresh (List.to_seq items))
-
   let merge_lambdas (decl : t) : t =
     let absorb ({ params; body } : Expr.expr_lambda) =
       let parameter (p : Expr.expr_lambda_param) =
@@ -577,7 +690,7 @@ module Declaration = struct
       match (decl.params, decl.body.expr) with
       | [], Expr.Expr_kernel (Kernel_value kernel) -> Data.Kernel.arity kernel
       | ( [],
-          ( Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_if_then_else _
+          ( Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
           | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
           | Expr_pattern _ | Expr_accessor _ | Expr_access _
           | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty
@@ -590,7 +703,10 @@ module Declaration = struct
     List.length decl.params + from_kernel
 
   let saturate (decl : t) : t =
-    let decl = merge_lambdas { decl with body = Expr.merge_nested_lambdas decl.body } in
+    let decl =
+      merge_lambdas
+        { decl with body = Expr.saturate_lets (Expr.merge_nested_lambdas decl.body) }
+    in
     let given = arity decl in
     if Type.arrows decl.typ <= given then decl
     else
@@ -600,7 +716,7 @@ module Declaration = struct
           (bound decl)
       in
       let gap = Type.parameters (Type.result_after ~applied:given decl.typ) in
-      let extra = with_fresh_names ~taken gap in
+      let extra = Expr.with_fresh_names ~taken gap in
       let parameter (name, typ) =
         { name = Data.Located.at decl.name.region name; typ }
       in
@@ -649,13 +765,42 @@ module Declaration = struct
           match d.body.expr with Expr.Expr_lambda _ -> false | _ -> true
         end
     in
+    let at_once (grouped : t list) =
+      let names = Expr.Names.of_list (List.map name_of grouped) in
+      let skipping_lambdas (e : Expr.t) =
+        match e.expr with Expr.Expr_lambda _ -> Some [] | _ -> None
+      in
+      let direct d =
+        if evaluated_before_use d then
+          Expr.Names.inter (free ~through:skipping_lambdas d) names
+        else Expr.Names.empty
+      in
+      Data.Components.of_graph ~name:name_of ~depends_on:direct grouped
+    in
     let rec go ordered = function
       | [] -> Ok (List.rev ordered)
       | Data.Components.Acyclic d :: rest -> go (d :: ordered) rest
       | Data.Components.Cyclic grouped :: rest ->
-          if List.exists evaluated_before_use grouped then
-            Error (Bad_recursion (List.map name_of grouped))
-          else go (List.rev_append grouped ordered) rest
+          let components = at_once grouped in
+          let looping =
+            List.find_map
+              (function
+                | Data.Components.Cyclic looping
+                  when List.exists evaluated_before_use looping ->
+                    Some looping
+                | Data.Components.Acyclic _ | Data.Components.Cyclic _ -> None)
+              components
+          in
+          begin
+            match looping with
+            | Some looping -> Error (Bad_recursion (List.map name_of looping))
+            | None ->
+                go
+                  (List.rev_append
+                     (List.concat_map Data.Components.members components)
+                     ordered)
+                  rest
+          end
     in
     go [] (Data.Components.of_graph ~name:name_of ~depends_on decls)
 end

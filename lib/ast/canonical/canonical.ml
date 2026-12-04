@@ -245,6 +245,7 @@ module Expr = struct
 
   and expr =
     | Expr_char of string
+    | Expr_shader of Data.Shader.t
     | Expr_string of string
     | Expr_int of int
     | Expr_float of float
@@ -257,6 +258,8 @@ module Expr = struct
     | Expr_apply of expr_apply
     | Expr_ident of Data.Name.t
     | Expr_pattern of expr_pattern
+    | Expr_let_pattern of expr_let_pattern
+    | Expr_let_group of expr_let_group
     | Expr_accessor of string Data.Located.t
     | Expr_access of expr_access
     | Expr_record_extend of string
@@ -286,6 +289,12 @@ module Expr = struct
 
   and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
 
+  and expr_let_pattern = { pattern : Pattern.t; value : t; body : t }
+  [@@deriving show]
+
+  and expr_let_group = { bindings : expr_let_binding Non_empty_list.t; body : t }
+  [@@deriving show]
+
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
   [@@deriving show]
 
@@ -312,6 +321,7 @@ module Expr = struct
       | Expr_string text -> same (Expr_string text)
       | Expr_int value -> same (Expr_int value)
       | Expr_char letter -> same (Expr_char letter)
+      | Expr_shader shader -> same (Expr_shader shader)
       | Expr_unit -> same Expr_unit
       | Expr_accessor field -> same (Expr_accessor field)
       | Expr_access { expr; field } -> same (Expr_access { expr = go expr; field })
@@ -368,6 +378,10 @@ module Expr = struct
           same
             (Expr_if_then_else
                { if_exp = go if_exp; then_exp = go then_exp; else_exp = go else_exp })
+      | Expr_let_pattern { pattern; value; body } ->
+          same
+            (Expr_let_pattern
+               { pattern = Pattern.of_frontend pattern; value = go value; body = go body })
       | Expr_pattern { expr; pattern_data_items } ->
           same
             (Expr_pattern

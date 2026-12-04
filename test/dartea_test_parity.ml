@@ -16,23 +16,37 @@ let shown module_ =
 
 let expected =
   [
-    "Basics 40/60";
+    "Array 19/19";
+    "Basics 42/60";
     "Bitwise 7/7";
     "Browser 6/6";
-    "Browser.Dom 2/10";
+    "Browser.Dom 10/10";
     "Browser.Events 12/12";
     "Browser.Navigation 8/8";
+    "Bytes 4/4";
+    "Bytes.Decode 22/22";
+    "Bytes.Encode 14/14";
     "Char 11/14";
+    "Debug 3/3";
     "Dict 23/23";
+    "Elm.JsArray 15/15";
+    "File 9/9";
+    "File.Download 3/3";
+    "File.Select 2/2";
     "Html 101/101";
     "Html.Attributes 86/86";
     "Html.Events 20/20";
     "Html.Keyed 3/3";
     "Html.Lazy 8/8";
+    "Html.Split 1/1";
     "Http 30/37";
-    "Json.Decode 32/35";
+    "Json.Decode 35/35";
     "Json.Encode 9/12";
     "List 38/37";
+    "Math.Matrix4 26/26";
+    "Math.Vector2 19/19";
+    "Math.Vector3 25/25";
+    "Math.Vector4 23/23";
     "Maybe 8/8";
     "Parser 44/44";
     "Parser.Advanced 44/44";
@@ -40,6 +54,7 @@ let expected =
     "Platform.Cmd 4/4";
     "Platform.Sub 4/4";
     "Random 22/22";
+    "Regex 13/13";
     "Result 11/11";
     "Set 18/18";
     "String 44/45";
@@ -57,6 +72,13 @@ let expected =
     "Url.Parser.Internal 1/1";
     "Url.Parser.Query 13/13";
     "VirtualDom 23/23";
+    "WebGL 22/22";
+    "WebGL.Internal 4/4";
+    "WebGL.Settings 11/11";
+    "WebGL.Settings.Blend 24/24";
+    "WebGL.Settings.DepthTest 10/10";
+    "WebGL.Settings.StencilTest 20/20";
+    "WebGL.Texture 21/21";
   ]
 
 let test_every_module_against_upstream _ =

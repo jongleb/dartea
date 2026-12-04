@@ -1,0 +1,13 @@
+Match
+Options
+Regex
+contains
+find
+findAtMost
+fromString
+fromStringWith
+never
+replace
+replaceAtMost
+split
+splitAtMost

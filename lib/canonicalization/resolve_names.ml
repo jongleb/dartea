@@ -35,14 +35,22 @@ module Reported = struct
 end
 
 type namespace = Terms | Types
-type dependency = { module_name : string; exports : Exports.t }
-type exposing = { nearest : string; earlier : string list }
+type dependency = {
+  module_name : string;
+  exports : Exports.t;
+  homes : string By_name.t;
+      (** Aliases that only rename a type of another module, to that module. *)
+}
+
+type qualified = { latest : dependency; earlier : dependency list }
+type origin = { via : string; home : string }
+type exposing = { nearest : origin; earlier : origin list }
 type scope = { visible : Names.t; sources : exposing By_name.t }
 
 type env = {
   term_scope : scope;
   type_scope : scope;
-  qualifiers : dependency By_name.t;
+  qualifiers : qualified By_name.t;
   platform_kernel : Data.Name.t -> int option;
 }
 
@@ -63,17 +71,30 @@ let with_scope env namespace scope =
   | Terms -> { env with term_scope = scope }
   | Types -> { env with type_scope = scope }
 
-let brings_into_scope env brought ~from =
+let brings_into_scope env brought (dependency : dependency) =
   let expose namespace name env =
     let scope = scope_of env namespace in
+    let home =
+      match namespace with
+      | Types ->
+          Option.value ~default:dependency.module_name
+            (By_name.find_opt name dependency.homes)
+      | Terms -> dependency.module_name
+    in
+    let origin = { via = dependency.module_name; home } in
     let sources =
       By_name.update name
         (function
-          | None -> Some { nearest = from; earlier = [] }
+          | None -> Some { nearest = origin; earlier = [] }
+          | Some existing
+            when List.exists
+                   (fun known -> String.equal known.home home)
+                   (existing.nearest :: existing.earlier) ->
+              Some existing
           | Some existing ->
               Some
                 {
-                  nearest = from;
+                  nearest = origin;
                   earlier = existing.nearest :: existing.earlier;
                 })
         scope.sources
@@ -159,11 +180,35 @@ let brought_in_by dependency (item : Canonical.Exposed.item) :
 
 let environment_of ~(dependencies : Canonical.Module.t list)
     (m : Canonical.Module.t) : env * error list =
+  let homes_of (source : Canonical.Module.t) =
+    Canonical.Module.String_map.fold
+      (fun name (alias : Canonical.Typealias.t) homes ->
+        let passed (parameter : Canonical.Typedef.Impl.t) =
+          match parameter.body with
+          | Canonical.Typedef.Kind.Tkind_var variable ->
+              Some variable.thing
+          | _ -> None
+        in
+        match alias.typedef.body with
+        | Canonical.Typedef.Kind.Tkind_concrete
+            { thing = Data.Name.Global { module_name; exported_name }; _ }
+          when String.equal exported_name name
+               && List.equal (Option.equal String.equal)
+                    (List.map passed alias.typedef.parameters)
+                    (List.map Option.some alias.params) ->
+            By_name.add name module_name homes
+        | _ -> homes)
+      source.type_aliases By_name.empty
+  in
   let known =
     List.fold_left
       (fun acc (source : Canonical.Module.t) ->
         By_name.add source.name
-          { module_name = source.name; exports = Exports.of_module source }
+          {
+            module_name = source.name;
+            exports = Exports.of_module source;
+            homes = homes_of source;
+          }
           acc)
       By_name.empty dependencies
   in
@@ -186,14 +231,23 @@ let environment_of ~(dependencies : Canonical.Module.t list)
           {
             env with
             qualifiers =
-              By_name.add
+              By_name.update
                 (Option.value import.alias ~default:module_name)
-                dependency env.qualifiers;
+                (fun known ->
+                  Some
+                    (Option.fold ~none:{ latest = dependency; earlier = [] }
+                       ~some:(fun known ->
+                         if
+                           List.exists
+                             (fun (seen : dependency) -> String.equal seen.module_name module_name)
+                             (known.latest :: known.earlier)
+                         then known
+                         else { latest = dependency; earlier = known.latest :: known.earlier })
+                       known))
+                env.qualifiers;
           }
         in
-        let bring env brought =
-          brings_into_scope env brought ~from:module_name
-        in
+        let bring env brought = brings_into_scope env brought dependency in
         begin
           match import.exposed with
           | Canonical.Exposed.All ->
@@ -252,13 +306,16 @@ let visible_names env namespace =
   let brought = By_name.fold (fun name _ found -> name :: found) scope.sources [] in
   let qualified_names =
     By_name.fold
-      (fun qualifier (dependency : dependency) found ->
-        let names =
-          match namespace with
-          | Terms -> dependency.exports.terms
-          | Types -> Exports.type_names dependency.exports
-        in
-        Names.fold (fun name found -> (qualifier ^ "." ^ name) :: found) names found)
+      (fun qualifier { latest; earlier } found ->
+        List.fold_left
+          (fun found (dependency : dependency) ->
+            let names =
+              match namespace with
+              | Terms -> dependency.exports.terms
+              | Types -> Exports.type_names dependency.exports
+            in
+            Names.fold (fun name found -> (qualifier ^ "." ^ name) :: found) names found)
+          found (latest :: earlier))
       env.qualifiers []
   in
   locals @ brought @ qualified_names
@@ -285,37 +342,56 @@ let refers_to env namespace (name : Data.Name.t) :
       | true, _ -> Ok name
       | false, None -> Error (unknown env namespace name)
       | false, Some { nearest; earlier = [] } ->
-          Ok (Data.Name.global ~module_name:nearest ~exported_name:text)
+          Ok (Data.Name.global ~module_name:nearest.via ~exported_name:text)
       | false, Some { nearest; earlier } ->
           Error
-            (Ambiguous { name = text; modules = List.rev (nearest :: earlier) })
+            (Ambiguous
+               {
+                 name = text;
+                 modules =
+                   List.rev_map (fun origin -> origin.via) (nearest :: earlier);
+               })
     end
   | Global { module_name = qualifier; exported_name } -> begin
       match By_name.find_opt qualifier env.qualifiers with
       | None -> Error (unknown env namespace ~prefix:(Unknown_prefix qualifier) name)
-      | Some { module_name; exports }
-        when exports_include exports namespace exported_name ->
-          Ok (Data.Name.global ~module_name ~exported_name)
-      | Some { module_name; exports } ->
-          let near =
-            Reporting.Suggest.nearest ~target:exported_name
-              (Names.elements exports.terms
-              @ Names.elements (Exports.type_names exports))
-            |> List.filteri (fun index _ -> index < 4)
-          in
-          Error
-            begin
-              match namespace with
-              | Types ->
-                  Problem.Unknown_type
-                    { name; prefix = Known_prefix module_name; near }
-              | Terms when starts_with_an_upper_case exported_name ->
-                  Problem.Unknown_constructor
-                    { name; prefix = Known_prefix module_name; near }
-              | Terms ->
-                  Problem.Unbound_value
-                    { name; prefix = Known_prefix module_name; near }
-            end
+      | Some { latest; earlier } -> begin
+          let candidates = latest :: earlier in
+          match
+            List.filter
+              (fun (dependency : dependency) ->
+                exports_include dependency.exports namespace exported_name)
+              candidates
+          with
+          | [ { module_name; _ } ] -> Ok (Data.Name.global ~module_name ~exported_name)
+          | [] ->
+              let near =
+                Reporting.Suggest.nearest ~target:exported_name
+                  (List.concat_map
+                     (fun (dependency : dependency) ->
+                       Names.elements dependency.exports.terms
+                       @ Names.elements (Exports.type_names dependency.exports))
+                     candidates)
+                |> List.filteri (fun index _ -> index < 4)
+              in
+              let prefix = Reporting.Name_error.Known_prefix latest.module_name in
+              Error
+                begin
+                  match namespace with
+                  | Types -> Problem.Unknown_type { name; prefix; near }
+                  | Terms when starts_with_an_upper_case exported_name ->
+                      Problem.Unknown_constructor { name; prefix; near }
+                  | Terms -> Problem.Unbound_value { name; prefix; near }
+                end
+          | providers ->
+              Error
+                (Ambiguous
+                   {
+                     name = qualifier ^ "." ^ exported_name;
+                     modules =
+                       List.rev_map (fun (dependency : dependency) -> dependency.module_name) providers;
+                   })
+        end
     end
 
 let resolve env namespace (name : Data.Name.t Data.Located.t) =
@@ -325,6 +401,8 @@ let resolve env namespace (name : Data.Name.t Data.Located.t) =
 module Resolution = struct
   type 'a t = 'a Reported.t
   type scope = env
+
+  let arrange expr = expr
 
   let return = Reported.return
   let map = Reported.map
@@ -395,9 +473,10 @@ let agreeing_with_its_kernel (declaration : Canonical.Declaration.t) =
             Reported.reject declaration ~region
               (Problem.Kernel_arity_mismatch { declared = written_arity; kernel })
     end
-  | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _
-  | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_if_then_else _
+  | Expr_char _ | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _
+  | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_let _ | Expr_if_then_else _
   | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_pattern _
+  | Expr_let_pattern _ | Expr_let_group _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _ ->
       Reported.return declaration
@@ -433,7 +512,9 @@ let in_module ~platform_kernel ~(dependencies : Canonical.Module.t list)
     resolve_values m.top_declarations
       ~f:(fun (d : Canonical.Declaration.t) ->
         Reported.collect
-          (let* declaration = Resolving.declaration env d in
+          (let* declaration =
+             Resolving.declaration env (Scope.Arranged.declaration () d)
+           in
            agreeing_with_its_kernel declaration))
   in
   let type_declarations, type_errors =

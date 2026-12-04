@@ -61,6 +61,7 @@ module type VISITOR = sig
   val reference : scope -> Data.Name.t Data.Located.t -> Canonical.Expr.t t
   val constructor : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
   val type_reference : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
+  val arrange : Canonical.Expr.t -> Canonical.Expr.t
 end
 
 module Traversal (V : VISITOR) = struct
@@ -127,6 +128,7 @@ module Traversal (V : VISITOR) = struct
 
   let rec expression scope (e : Canonical.Expr.t) : Canonical.Expr.t V.t =
     let open Canonical.Expr in
+    let e = V.arrange e in
     let same expr = Data.Located.at e.region expr in
     match e.thing with
     | Expr_ident name -> V.reference scope (Data.Located.at e.region name)
@@ -157,6 +159,36 @@ module Traversal (V : VISITOR) = struct
         and+ then_exp = expression scope then_exp
         and+ else_exp = expression scope else_exp in
         same (Expr_if_then_else { if_exp; then_exp; else_exp })
+    | Expr_let_group { bindings; body } ->
+        let named (binding : expr_let_binding) =
+          bound_by_name ~region:binding.bind_body.name.region binding.bind_body.name.thing
+        in
+        V.bind_scope scope (union_map named (Non_empty_list.to_list bindings)) (fun inner ->
+            let member (binding : expr_let_binding) =
+              let { bind_type; bind_body = { name; body = bound_value } } = binding in
+              let+ bound_value = expression inner bound_value
+              and+ bind_type =
+                match bind_type with
+                | None -> V.return None
+                | Some annotation ->
+                    let+ content = type_expression scope annotation.content in
+                    Some { annotation with content }
+              in
+              { bind_type; bind_body = { name; body = bound_value } }
+            in
+            let (first :: others) = bindings in
+            let+ first = member first
+            and+ others = each others ~f:member
+            and+ body = expression inner body in
+            same (Expr_let_group { bindings = first :: others; body }))
+    | Expr_let_pattern { pattern = written; value; body } ->
+        let+ value = expression scope value
+        and+ pattern, body =
+          V.bind_scope scope (bound_by_pattern written) (fun inner ->
+              let+ pattern = pattern scope written and+ body = expression inner body in
+              (pattern, body))
+        in
+        same (Expr_let_pattern { pattern; value; body })
     | Expr_pattern { expr; pattern_data_items } ->
         let case (item : expr_pattern_case) =
           V.bind_scope scope (bound_by_pattern item.pattern) (fun inner ->
@@ -193,7 +225,7 @@ module Traversal (V : VISITOR) = struct
         same (Expr_record_update { record; fields })
     | ( Expr_accessor _ | Expr_record_extend _ | Expr_record_select _
       | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _
-      | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
+      | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
         V.return (same leaf)
 
   let declaration scope (d : Canonical.Declaration.t) :
@@ -233,9 +265,131 @@ module Mentions = struct
   let reference = mention
   let constructor = mention
   let type_reference _ _ = Names.empty
+  let arrange expr = expr
 end
 
 module Mentioned = Traversal (Mentions)
+
+module Arrangement = struct
+  type 'a t = 'a
+  type scope = unit
+
+  let return value = value
+  let map value ~f = f value
+  let both one other = (one, other)
+  let bind_scope scope _ inner = inner scope
+
+  let reference () (name : Data.Name.t Data.Located.t) =
+    Data.Located.at name.region (Canonical.Expr.Expr_ident name.thing)
+
+  let constructor () (name : Data.Name.t Data.Located.t) = name.thing
+  let type_reference () (name : Data.Name.t Data.Located.t) = name.thing
+
+  let arrange (e : Canonical.Expr.t) =
+    let rec chain (e : Canonical.Expr.t) =
+      match e.thing with
+      | Canonical.Expr.Expr_let { binding; body } ->
+          let links, rest = chain body in
+          (`Named (e.region, binding) :: links, rest)
+      | Canonical.Expr.Expr_let_pattern { pattern; value; body } ->
+          let links, rest = chain body in
+          (`Destructured (e.region, pattern, value) :: links, rest)
+      | _ -> ([], e)
+    in
+    let links, rest = chain e in
+    let numbered = List.mapi (fun index link -> (index, link)) links in
+    let id (index, _) = Data.Name.local ("$link" ^ string_of_int index) in
+    let defined (_, link) =
+      match link with
+      | `Named (_, (binding : Canonical.Expr.expr_let_binding)) ->
+          [ Data.Located.unwrap binding.bind_body.name ]
+      | `Destructured (_, pattern, _) -> List.map fst (Binders.bindings (bound_by_pattern pattern).names)
+    in
+    let owners =
+      List.fold_left
+        (fun owners numbered_link ->
+          List.fold_left
+            (fun owners name -> Data.Name.Map.add (Data.Name.local name) (fst numbered_link) owners)
+            owners (defined numbered_link))
+        Data.Name.Map.empty numbered
+    in
+    let value (_, link) =
+      match link with
+      | `Named (_, (binding : Canonical.Expr.expr_let_binding)) -> binding.bind_body.body
+      | `Destructured (_, _, value) -> value
+    in
+    let depends_on numbered_link =
+      Names.fold
+        (fun mentioned found ->
+          Option.fold ~none:found
+            ~some:(fun owner -> owner :: found)
+            (Data.Name.Map.find_opt mentioned owners))
+        (Mentioned.expression Names.empty (value numbered_link))
+        []
+    in
+    let forward =
+      List.exists
+        (fun numbered_link ->
+          List.exists (fun owner -> owner > fst numbered_link) (depends_on numbered_link))
+        numbered
+    in
+    let components =
+      Data.Components.of_graph ~name:id
+        ~depends_on:(fun numbered_link ->
+          Names.of_list
+            (List.map (fun owner -> id (owner, ())) (depends_on numbered_link)))
+        numbered
+    in
+    let grouped = function
+      | Data.Components.Acyclic link | Data.Components.Cyclic [ link ] -> Some (`Single link)
+      | Data.Components.Cyclic links ->
+          let functions =
+            List.filter_map
+              (fun (_, link) ->
+                match link with
+                | `Named (region, (binding : Canonical.Expr.expr_let_binding)) -> begin
+                    match binding.bind_body.body.thing with
+                    | Canonical.Expr.Expr_lambda _ -> Some (region, binding)
+                    | _ -> None
+                  end
+                | `Destructured _ -> None)
+              links
+          in
+          Option.bind (Non_empty_list.of_list functions) (fun group ->
+              if List.length functions = List.length links then Some (`Group group) else None)
+    in
+    let ordered =
+      List.fold_right
+        (fun component rest ->
+          Option.bind (grouped component) (fun step -> Option.map (List.cons step) rest))
+        components (Some [])
+    in
+    let cyclic =
+      List.exists
+        (function
+          | Data.Components.Cyclic (_ :: _ :: _) -> true
+          | Data.Components.Acyclic _ | Data.Components.Cyclic ([] | [ _ ]) -> false)
+        components
+    in
+    match ordered with
+    | Some ordered when forward || cyclic ->
+        List.fold_right
+          (fun step body ->
+            match step with
+            | `Single (_, `Named (region, binding)) ->
+                Data.Located.at region (Canonical.Expr.Expr_let { binding; body })
+            | `Single (_, `Destructured (region, pattern, value)) ->
+                Data.Located.at region (Canonical.Expr.Expr_let_pattern { pattern; value; body })
+            | `Group group ->
+                let region = fst (Non_empty_list.hd group) in
+                Data.Located.at region
+                  (Canonical.Expr.Expr_let_group
+                     { bindings = Non_empty_list.map group ~f:snd; body }))
+          ordered rest
+    | Some _ | None -> e
+end
+
+module Arranged = Traversal (Arrangement)
 
 let free_in_declaration (d : Canonical.Declaration.t) : Names.t =
   Mentioned.declaration Names.empty d

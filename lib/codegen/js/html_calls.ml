@@ -16,6 +16,7 @@ module Known = struct
     | Encode_string [@rename "string"]
     | Json_identity [@rename "identity"]
     | List_map [@rename "map"]
+    | List_indexed_map [@rename "indexedMap"]
   [@@deriving enumerate, to_string]
 
   let home = function
@@ -24,7 +25,7 @@ module Known = struct
         Prelude.name Prelude.VirtualDom
     | Decode_succeed -> Prelude.name Prelude.Json_decode
     | Encode_string -> Prelude.name Prelude.Json_encode
-    | List_map -> Prelude.name Prelude.List
+    | List_map | List_indexed_map -> Prelude.name Prelude.List
     | Json_identity -> Platform_kernel.Kernel_module.to_string Json
 
   let of_name ~module_name ~exported_name =
@@ -97,7 +98,7 @@ let global_name (e : Expr.t) =
   | Expr_kernel (Kernel_value (Platform { name = Global { module_name; exported_name }; _ }))
   | Expr_ident (Global { module_name; exported_name }) ->
       Some (module_name, exported_name)
-  | Expr_kernel _ | Expr_ident _ | Expr_constr _ | Expr_binop _ | Expr_let _
+  | Expr_kernel _ | Expr_ident _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
   | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _
@@ -135,7 +136,7 @@ let literal_string (e : Expr.t) =
   | Expr_apply { fn; arg = { expr = Expr_string text; _ } } when is_string_encoder fn ->
       Some text
   | Expr_apply _ -> None
-  | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _
+  | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_pattern _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _ | Expr_record_select _
   | Expr_record_empty | Expr_unit | Expr_lambda _ | Expr_char _ | Expr_int _
@@ -147,7 +148,7 @@ let rec literal_list (e : Expr.t) =
   | Expr_list items -> Some items
   | Expr_cons { head; tail } ->
       Option.map (fun rest -> head :: rest) (literal_list tail)
-  | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _
+  | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
   | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _

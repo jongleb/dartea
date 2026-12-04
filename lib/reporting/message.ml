@@ -191,6 +191,13 @@ and plain namer ty = fst (written namer ~against:None ty)
 
 and record namer ~against ty =
   let ours, tail = fields_of ty in
+  let extended =
+    match Type.head tail with
+    | TVar variable -> Some (name_of namer variable)
+    | TRowEmpty | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _
+    | TTup _ | TCustom _ | TRecord _ | TRowExtend _ ->
+        None
+  in
   let theirs =
     match against with Some other -> fst (fields_of other) | None -> []
   in
@@ -235,16 +242,13 @@ and record namer ~against ty =
     | [], typo :: _ ->
         [ Hint.Field_typo { typo; possibilities = List.map fst theirs } ]
   in
-  let entries = List.map field ours in
-  let entries =
-    match Type.head tail with
-    | TVar variable -> entries @ [ Doc.text (name_of namer variable) ]
-    | TRowEmpty | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _
-    | TTup _ | TCustom _ | TRecord _ | TRowExtend _ ->
-        entries
+  let entries = separate ", " (List.map field ours) in
+  let opening =
+    Option.fold ~none:(Doc.text "{ ")
+      ~some:(fun variable -> Doc.text ("{ " ^ variable ^ " | "))
+      extended
   in
-  ( Doc.beside [ Doc.text "{ "; separate ", " entries; Doc.text " }" ],
-    !problems @ about )
+  (Doc.beside [ opening; entries; Doc.text " }" ], !problems @ about)
 
 let alone namer ty = plain namer ty
 let within namer ty = Doc.to_string ~colours:false (alone namer ty)

@@ -40,14 +40,14 @@ npx dartea make src/Main.elm --output index.html
 dartea reads `dartea.json`. Without one, it reads `elm.json`: its `source-directories` and the exact versions of its dependencies. `dartea install` downloads those from package.elm-lang.org, the same way `elm` does: the zip from GitHub, checked against the hash the registry gives. Packages dartea brings itself, like `elm/core` or `elm/html`, are not downloaded.
 
 <Aside type="caution">
-A package written against the runtime of Elm, with kernel JavaScript or an effect module, cannot run on dartea. `elm/regex`, `elm/file` and `elm/bytes` are such packages, and dartea does not bring its own versions of them yet. `elm/parser`, `elm/svg` and `elm/random` are such packages too, but dartea brings its own. `install` names the package and stops. Packages written in plain Elm, which is most of the community, work.
+A package written against the runtime of Elm, with kernel JavaScript or an effect module, cannot run on dartea. `elm-explorations/markdown` is such a package, and dartea does not bring its own version of it yet. `elm/parser`, `elm/svg`, `elm/random`, `elm/regex`, `elm/bytes`, `elm/file`, `elm-explorations/linear-algebra` and `elm-explorations/webgl` are such packages too, but dartea brings its own. `[glsl| … |]` shader blocks compile as they do in Elm. `install` names the package and stops. Packages written in plain Elm, which is most of the community, work.
 </Aside>
 
 ## Standard library
 
 | Package | Status |
 | --- | --- |
-| `elm/core` | Ready, except `Debug`, `Array` and `Process` |
+| `elm/core` | Ready, except `Process` |
 | `elm/html` | Ready |
 | `elm/browser` | Ready |
 | `elm/json` | Ready |
@@ -57,11 +57,15 @@ A package written against the runtime of Elm, with kernel JavaScript or an effec
 | `elm/random` | Ready |
 | `elm/parser` | Ready |
 | `elm/svg` | Ready |
+| `elm/regex` | Ready |
+| `elm/bytes` | Ready |
+| `elm/file` | Ready |
 | `elm/virtual-dom` | Ready, through `Html` |
 
 ## Differences you might notice
 
 - A `Task` is an `async` function and can be cancelled through its `AbortSignal`.
 - `Cmd.batch` starts every command at once. Messages still arrive in order.
+- `Debug.toString` reads the value at runtime, where types are gone: `[]` prints as `0`, a constructor without arguments prints as a string, `Just x` loses its name, and a `Char` prints like a `String`. Records, tuples, lists and constructors with arguments print as in Elm.
 - `Random.generate` keeps one seed per program, taken from the clock on the first command, like Elm's effect manager.
 - The output is modern JavaScript. It does not run in browsers without ES modules and `async`.
