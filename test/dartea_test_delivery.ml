@@ -425,6 +425,77 @@ let test_a_selection_through_a_field_makes_two_rows _ =
               {|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap (viewRow model) model.names) ]|})
        ~stub:counted_rows_stub)
 
+let compared_row ~signature ~params ~compared =
+  {|viewRow : Model -> |}
+  ^ signature
+  ^ {| -> Html Msg
+viewRow model |}
+  ^ params
+  ^ {| =
+    let
+        _ =
+            Debug.log "row" name
+    in
+    li []
+        [ text
+            (if |}
+  ^ compared
+  ^ {| then
+                name
+
+             else
+                "-"
+            )
+        ]
+|}
+
+let test_a_selection_against_just_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program
+            ~row:
+              (compared_row ~signature:"String" ~params:"name"
+                 ~compared:"List.head (List.drop model.chosen model.names) == Just name")
+            ~rows:{|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.map (viewRow model) model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let test_a_selection_by_a_function_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
+    (printed_by
+       ~program:
+         (selection_program
+            ~row:
+              (compared_row ~signature:"Int -> String" ~params:"index name"
+                 ~compared:"index == modBy 5 model.chosen")
+            ~rows:
+              {|    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap (viewRow model) model.names) ]|})
+       ~stub:counted_rows_stub)
+
+let test_a_selection_inside_a_helper_makes_two_rows _ =
+  assert_equal ~printer:Fun.id "*abcde -> abc*de rows 2"
+    (printed_by
+       ~program:
+         (selection_program ~row:""
+            ~rows:
+              {|    let
+        tag index =
+            if model.chosen == index then
+                "*"
+
+            else
+                ""
+
+        option index name =
+            let
+                _ =
+                    Debug.log "row" name
+            in
+            li [] [ text (tag index ++ name) ]
+    in
+    div [] [ button [ onClick (Pick 3) ] [], ul [] (List.indexedMap option model.names) ]|})
+       ~stub:counted_rows_stub)
+
 let test_a_rebuilt_list_makes_two_rows _ =
   assert_equal ~printer:Fun.id "a---- -> ---d- rows 2"
     (printed_by
@@ -684,6 +755,9 @@ let suite =
     "a_selection_through_a_field_makes_two_rows"
     >:: test_a_selection_through_a_field_makes_two_rows;
     "a_rebuilt_list_makes_two_rows" >:: test_a_rebuilt_list_makes_two_rows;
+    "a_selection_inside_a_helper_makes_two_rows" >:: test_a_selection_inside_a_helper_makes_two_rows;
+    "a_selection_against_just_makes_two_rows" >:: test_a_selection_against_just_makes_two_rows;
+    "a_selection_by_a_function_makes_two_rows" >:: test_a_selection_by_a_function_makes_two_rows;
     "a_selection_read_elsewhere_redraws_every_row"
     >:: test_a_selection_read_elsewhere_redraws_every_row;
     "lazy_skips_an_unchanged_subtree" >:: test_lazy_skips_an_unchanged_subtree;

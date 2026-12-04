@@ -35,9 +35,13 @@ let emit_rows ~emit_value ~emit_values env ({ mapping; row; items } : Blocks.map
   let statements, values = emit_values env ((fn :: arguments) @ [ items ]) in
   let aimed table name =
     let noted declaration =
-      match Aims.of_declaration ~mapping declaration with
+      match
+        Aims.of_declaration
+          ~declared:(fun name -> Scope.find_opt name env.Env.declared)
+          ~mapping declaration
+      with
       | [] -> None
-      | found -> Some (Forms.aim table ~fn:name ~mapping (J.Array (List.map Aims.expression found)))
+      | found -> Some (Forms.aim table ~fn:name ~mapping (J.Array (List.map (Aims.expression ~emit:emit_value env) found)))
     in
     Option.fold
       ~none:(Option.bind (Scope.find_opt name env.Env.declared) noted)
