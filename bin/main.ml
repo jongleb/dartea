@@ -27,22 +27,22 @@ let warn ~seen (outcome : Dartea.Compiler.outcome) =
 
 let dev_null = "/dev/null"
 
-let deliver ~path ~seen ~output (outcome : Dartea.Compiler.outcome) =
+let deliver ~path ~seen ~output ~size (outcome : Dartea.Compiler.outcome) =
   if String.equal output dev_null then ()
   else
     let delivery = Dartea.Delivery.for_output output in
-    match Dartea.Delivery.produce ~delivery ~output outcome with
+    match Dartea.Delivery.produce ~delivery ~output ~size outcome with
     | files -> List.iter (save ~path) files
     | exception Reporting.Error.Found error -> refuse ~seen [ error ]
     | exception Diagnostic.Failure.Found failure ->
         refuse ~seen [ Reporting.Error.of_failure failure ]
 
-let compile ~path ~output ~entry sources =
+let compile ~path ~output ~size ~entry sources =
   let outcome = Dartea.Compiler.compile_modules ~entry sources in
   let seen = Reporting.Sources.of_list outcome.sources in
   warn ~seen outcome;
   match outcome.errors with
-  | [] -> deliver ~path ~seen ~output outcome
+  | [] -> deliver ~path ~seen ~output ~size outcome
   | errors -> refuse ~seen errors
 
 let entry_in sources path =
@@ -64,12 +64,12 @@ let folder_and_entry target =
     (Filename.current_dir_name, Some target)
   else (target, None)
 
-let make target output =
+let make target output size =
   let folder, entry_file = folder_and_entry target in
   let path = Fpath.v folder in
   let sources = load path in
   let entry = Option.map (entry_in (Project.Sources.files sources)) entry_file in
-  compile ~path ~output ~entry sources
+  compile ~path ~output ~size ~entry sources
 
 let count_of picked =
   let count = List.length picked in
@@ -116,7 +116,7 @@ let init folder =
 let publish folder mode =
   let path = Fpath.v folder in
   let sources = load path in
-  compile ~path ~output:dev_null ~entry:None sources;
+  compile ~path ~output:dev_null ~size:Readable ~entry:None sources;
   let modules =
     List.filter_map Project.Elm_file.written (Project.Sources.files sources)
   in
@@ -223,9 +223,22 @@ let publish_command =
 
 let make_command =
   let doc = "Compile Elm files into JavaScript." in
+  let size =
+    Cmdliner.Arg.(
+      value
+      & vflag Dartea.Delivery.Readable
+          [
+            ( Dartea.Delivery.Minified,
+              info [ "minify" ]
+                ~doc:
+                  "Write the script of a $(b,.js) or $(b,.html) output minified: no \
+                   whitespace or comments, short local names, wrapped in a function so \
+                   only $(b,Dartea) is global." );
+          ])
+  in
   Cmdliner.Cmd.v
     (Cmdliner.Cmd.info "make" ~doc)
-    Cmdliner.Term.(const make $ target $ output)
+    Cmdliner.Term.(const make $ target $ output $ size)
 
 let dartea =
   let doc = "an independent compiler for the Elm language" in

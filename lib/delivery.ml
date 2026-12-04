@@ -11,6 +11,11 @@ let carries_derived (modules : Compiler.artifact list) =
 
 let licence_files ~at modules = if carries_derived modules then [ licence at ] else []
 
+type size = Readable | Minified
+
+let sized ~size script =
+  match size with Readable -> script | Minified -> Codegen_js.Minify.script script
+
 module type S = sig
   val name : string
   val roots : Compiler.outcome -> Data.Name.t list
@@ -18,6 +23,7 @@ module type S = sig
   val files :
     entry:Entry.t option ->
     output:string ->
+    size:size ->
     Compiler.artifact list ->
     file list
 end
@@ -39,7 +45,7 @@ module Esm_folder : S = struct
         else [])
       outcome.modules
 
-  let files ~entry:_ ~output modules =
+  let files ~entry:_ ~output ~size:_ modules =
     let inside path = Filename.concat output path in
     licence_files ~at:(inside licence_file) modules
     @ List.map
@@ -136,18 +142,23 @@ module Script : S = struct
     "/*! Licences of the runtime and standard library compiled in: see "
     ^ licence_file ^ " */\n"
 
-  let files ~entry ~output modules =
+  let files ~entry ~output ~size modules =
     let entry = Browser_program.require_entry ~name entry in
     let heading = if carries_derived modules then banner else "" in
     licence_files ~at:(beside output) modules
-    @ [ { path = output; content = heading ^ Browser_program.script ~name entry modules } ]
+    @ [
+        {
+          path = output;
+          content = heading ^ sized ~size (Browser_program.script ~name entry modules);
+        };
+      ]
 end
 
 module Sandwich : S = struct
   let name = "page"
   let roots outcome = Browser_program.roots ~name outcome
 
-  let files ~entry ~output modules =
+  let files ~entry ~output ~size modules =
     let entry = Browser_program.require_entry ~name entry in
     [
       {
@@ -156,7 +167,7 @@ module Sandwich : S = struct
           Codegen_js.Bundle.sandwich ~title:entry.module_name
             ~entry_module:entry.module_name
             ~notice:(if carries_derived modules then Some Licence_text.notice else None)
-            (Browser_program.script ~name entry modules);
+            (sized ~size (Browser_program.script ~name entry modules));
       };
     ]
 end
@@ -168,7 +179,7 @@ let for_output output =
   else if Filename.check_suffix output ".html" then (module Sandwich : S)
   else default
 
-let produce ~delivery ~output (outcome : Compiler.outcome) =
+let produce ~delivery ~output ~size (outcome : Compiler.outcome) =
   let module Delivery = (val delivery : S) in
-  Delivery.files ~entry:outcome.entry ~output
+  Delivery.files ~entry:outcome.entry ~output ~size
     (Compiler.link ~roots:(Delivery.roots outcome) outcome)

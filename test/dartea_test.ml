@@ -20,6 +20,7 @@ let suite =
          "test_registry" >::: Dartea_test_registry.suite;
          "test_project" >::: Dartea_test_project.suite;
          "test_delivery" >::: Dartea_test_delivery.suite;
+         "test_minify" >::: Dartea_test_minify.suite;
          "test_dead_code" >::: Dartea_test_dead_code.suite;
          "test_exhaustive" >::: Dartea_test_exhaustive.suite;
          "test_frontend_module" >::: Dartea_test_frontend_module.suite;

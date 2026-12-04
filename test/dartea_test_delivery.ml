@@ -16,8 +16,8 @@ let outcome_of ~entry content =
               (Reporting.Sources.of_list outcome.sources)
               error))
 
-let delivered ~delivery ~output outcome =
-  Dartea.Delivery.produce ~delivery ~output outcome
+let delivered ?(size = Dartea.Delivery.Readable) ~delivery ~output outcome =
+  Dartea.Delivery.produce ~delivery ~output ~size outcome
 
 let refused ~delivery ~output outcome =
   match delivered ~delivery ~output outcome with
@@ -64,20 +64,25 @@ let written directory (file : Dartea.Delivery.file) =
   Sample.written ~folder:directory ~path:file.path file.content
 
 let printed ~outcome ~stub =
-  let directory = Sample.folder () in
-  List.iter (written directory)
-    (delivered ~delivery:script ~output:"build/main.js" outcome);
-  Sample.written
-    ~folder:(Filename.concat directory "build")
-    ~path:"stub.mjs" stub;
-  let command =
-    Printf.sprintf "cd %s && node stub.mjs 2>&1"
-      (Filename.quote (Filename.concat directory "build"))
+  let run size =
+    let directory = Sample.folder () in
+    List.iter (written directory)
+      (delivered ~size ~delivery:script ~output:"build/main.js" outcome);
+    Sample.written
+      ~folder:(Filename.concat directory "build")
+      ~path:"stub.mjs" stub;
+    let command =
+      Printf.sprintf "cd %s && node stub.mjs 2>&1"
+        (Filename.quote (Filename.concat directory "build"))
+    in
+    let channel = Unix.open_process_in command in
+    let printed = Node_runner.read_all channel in
+    let (_ : Unix.process_status) = Unix.close_process_in channel in
+    String.trim printed
   in
-  let channel = Unix.open_process_in command in
-  let printed = Node_runner.read_all channel in
-  let (_ : Unix.process_status) = Unix.close_process_in channel in
-  String.trim printed
+  let readable = run Readable in
+  assert_equal ~printer:Fun.id ~msg:"the minified script prints the same" readable (run Minified);
+  readable
 
 let printed_by ~program ~stub =
   printed ~outcome:(outcome_of ~entry:(Some "Main") program) ~stub

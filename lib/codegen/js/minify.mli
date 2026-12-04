@@ -1,0 +1,1 @@
+val script : string -> string
