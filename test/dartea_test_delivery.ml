@@ -564,6 +564,95 @@ let test_a_split_page_writes_its_chunk_beside _ =
        (delivered ~delivery:page ~output:"build/index.html"
           (outcome_of ~entry:(Some "Main") split_program)))
 
+let constructor_split_outcome () =
+  let outcome =
+    Dartea.Compiler.compile_modules ~entry:(Some "Main")
+      (Project.Sources.of_list
+         [
+           Project.Elm_file.of_path ~path:"Widget.elm"
+             {|module Widget exposing (Widget(..), title)
+
+
+type Widget
+    = Input String
+    | Editor Int String
+
+
+title : Widget -> String
+title widget =
+    case widget of
+        Input label ->
+            "input " ++ label
+
+        Editor size label ->
+            "editor " ++ String.fromInt size ++ " " ++ label
+|};
+           source
+             {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, text)
+import Html.Events exposing (onClick)
+import Html.Split
+import Widget exposing (Widget(..))
+
+
+type Msg
+    = Open
+
+
+queue : String -> Html Msg
+queue name =
+    div [] [ text (Widget.title (Input name) ++ ", " ++ Widget.title (Editor 2 name) ++ marked [ Input name, Editor 1 name ]) ]
+
+
+marked : List Widget -> String
+marked widgets =
+    let
+        editing widget =
+            case widget of
+                Editor _ _ ->
+                    True
+
+                _ ->
+                    False
+    in
+    if List.any editing widgets then
+        "."
+
+    else
+        ""
+
+
+view : Bool -> Html Msg
+view open =
+    div []
+        [ button [ onClick Open ] [ text "open" ]
+        , if open then
+            Html.Split.view (text "loading") queue "ann"
+
+          else
+            text (Widget.title (Input "home"))
+        ]
+
+
+main : Program () Bool Msg
+main =
+    Browser.sandbox { init = False, update = \Open _ -> True, view = view }
+|};
+         ])
+  in
+  match outcome.errors with
+  | [] -> outcome
+  | error :: _ ->
+      assert_failure
+        (Reporting.Report.to_string ~colours:false
+           (Reporting.Sources.report (Reporting.Sources.of_list outcome.sources) error))
+
+let test_a_constructor_built_only_in_a_chunk_arrives _ =
+  assert_equal ~printer:Fun.id "openinput home | openloading | openinput ann, editor 2 ann."
+    (printed ~outcome:(constructor_split_outcome ()) ~stub:split_stub)
+
 let lazy_split_program =
   {|module Main exposing (main)
 
@@ -891,6 +980,7 @@ let suite =
     "a_split_screen_loads_on_demand" >:: test_a_split_screen_loads_on_demand;
     "a_split_screen_is_its_own_file" >:: test_a_split_screen_is_its_own_file;
     "a_split_page_writes_its_chunk_beside" >:: test_a_split_page_writes_its_chunk_beside;
+    "a_constructor_built_only_in_a_chunk_arrives" >:: test_a_constructor_built_only_in_a_chunk_arrives;
     "a_split_screen_under_lazy_still_arrives" >:: test_a_split_screen_under_lazy_still_arrives;
     "a_selection_inside_a_helper_makes_two_rows" >:: test_a_selection_inside_a_helper_makes_two_rows;
     "a_selection_against_just_makes_two_rows" >:: test_a_selection_against_just_makes_two_rows;

@@ -601,25 +601,42 @@ module Make (B : BACKEND) = struct
               held
           in
           let referenced = Optimized.Declaration.references_in_all declarations in
-          let built =
-            List.filter (fun (name, _) -> Data.Name.Set.mem name referenced) (own_constructors module_ |> List.map (fun (base, arity) -> (Data.Name.local base, arity)))
+          let carried =
+            List.filter_map
+              (fun (base, _) ->
+                if
+                  Reached.mem (module_.module_name, base) set
+                  && List.exists (fun name -> String.equal (Data.Name.base name) base) module_.exports
+                then Some base
+                else None)
+              (own_constructors module_)
           in
-          match declarations with
-          | [] -> None
-          | _ :: _ ->
+          let built =
+            List.filter_map
+              (fun (base, arity) ->
+                if
+                  Data.Name.Set.mem (Data.Name.local base) referenced
+                  || List.exists (String.equal base) carried
+                then Some (Data.Name.local base, arity)
+                else None)
+              (own_constructors module_)
+          in
+          match (declarations, carried) with
+          | [], [] -> None
+          | _ ->
               let source, runtimes =
                 B.emit_module ~blocks:(blocks_for module_.module_name)
                   ~arities:(module_.arities @ arities_of module_ ~kept:in_main)
                   ~constructors:module_.constructors ~built ~siblings:module_.siblings
                   ~typedecls:module_.typedecls
                   ~imports:(providing_modules ~module_name:module_.module_name declarations)
-                  ~exports:(List.map Optimized.Declaration.name_of held)
+                  ~exports:(List.map Optimized.Declaration.name_of held @ List.map Data.Name.local carried)
                   declarations
               in
               Some
                 ( {
                     module_name = module_.module_name;
-                    exports = List.map name_of_declaration held;
+                    exports = List.map name_of_declaration held @ carried;
                     warnings = [];
                     source;
                   },
