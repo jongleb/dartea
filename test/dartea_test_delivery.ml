@@ -182,6 +182,69 @@ let test_value_lands_on_the_property _ =
     {|property "3", attribute undefined, class "wrap"|}
     (printed_by ~program:Sample.field_program ~stub:Sample.property_stub)
 
+let classes_program = {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div)
+import Html.Attributes exposing (attribute, class, classList, property)
+import Html.Events exposing (onClick)
+import Json.Encode
+import Svg
+import Svg.Attributes
+
+
+type Msg
+    = Bump
+
+
+view : Int -> Html Msg
+view model =
+    let
+        odd =
+            modBy 2 model == 1
+    in
+    div []
+        [ button [ onClick Bump ] []
+        , div [ class "a", class "b" ] []
+        , div [ class "a", classList [ ( "b", True ), ( "c", False ) ] ] []
+        , div [ class "a", class (if odd then "on" else "off") ] []
+        , div [ attribute "class" "a", attribute "class" "b" ] []
+        , div [ property "className" (Json.Encode.string "a"), class "b" ] []
+        , div (if odd then [ class "a", class "b" ] else [ class "c" ]) []
+        , div ([ class "a" ] ++ (if odd then [ class "b" ] else [])) []
+        , div [ class "a", classList [ ( "on", odd ) ] ] []
+        , div [ class "", class "b" ] []
+        , div [ class "a", attribute "class" "b" ] []
+        , div [ attribute "class" "b", class "a" ] []
+        , Svg.svg [ Svg.Attributes.class "a", Svg.Attributes.class (if odd then "on" else "off") ] []
+        ]
+
+
+main : Program () Int Msg
+main =
+    Browser.sandbox { init = 0, update = \_ model -> model + 1, view = view }
+|}
+
+let classes_stub =
+  Sample.dom
+  ^ {|const host = await mounted();
+const seen = () =>
+  [...tagged(host, "div").slice(1), found(host, "svg")]
+    .map((node) => JSON.stringify(node.attributes.class))
+    .join(" ");
+const steps = [seen()];
+for (let step = 0; step < 2; step += 1) {
+  fired(found(host, "button"), "click");
+  steps.push(seen());
+}
+console.log(steps.join(" | "));
+|}
+
+let test_class_attributes_merge_like_elm _ =
+  assert_equal ~printer:Fun.id
+    {|"a b" "a b" "a off" "a b" "a b" "c" "a" "a " "b" "b" "a" "a off" | "a b" "a b" "a on" "a b" "a b" "a b" "a b" "a on" "b" "b" "a" "a on" | "a b" "a b" "a off" "a b" "a b" "c" "a" "a " "b" "b" "a" "a off"|}
+    (printed_by ~program:classes_program ~stub:classes_stub)
+
 let test_browser_needs_an_entry _ =
   match
     refused ~delivery:page ~output:"index.html"
@@ -997,6 +1060,7 @@ let suite =
     "a_handler_sees_what_the_element_did_first"
     >:: test_a_handler_sees_what_the_element_did_first;
     "value_lands_on_the_property" >:: test_value_lands_on_the_property;
+    "class_attributes_merge_like_elm" >:: test_class_attributes_merge_like_elm;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;
     "browser_needs_a_view_or_a_program" >:: test_browser_needs_a_view_or_a_program;

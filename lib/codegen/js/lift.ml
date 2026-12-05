@@ -72,7 +72,7 @@ let declarations decls =
                 (fun (hole : Blocks.hole) ->
                   match hole.kind with
                   | Rows _ -> Option.bind (Blocks.map_call hole.value) (row_of ~local)
-                  | Text | Attribute | Slot _ | Event _ | Children _ | Subtree -> None)
+                  | Text | Attribute | Attributes | Slot _ | Event _ | Children _ | Subtree -> None)
                 holes)
             (Blocks.of_expression node))
         everything

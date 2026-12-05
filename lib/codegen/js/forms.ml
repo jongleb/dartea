@@ -32,6 +32,7 @@ module Kind = struct
   type t =
     | Text [@rename "text"]
     | Attribute [@rename "attribute"]
+    | Attributes [@rename "attributes"]
     | Slot [@rename "slot"]
     | Event [@rename "event"]
     | Children [@rename "children"]
@@ -43,6 +44,7 @@ module Kind = struct
     match kind with
     | Text -> Text
     | Attribute -> Attribute
+    | Attributes -> Attributes
     | Slot _ -> Slot
     | Event _ -> Event
     | Children _ -> Children
@@ -103,7 +105,7 @@ let kind_fields (kind : Blocks.hole_kind) =
   | Rows { keyed; mapping = Indexed } -> [ field Keyed (J.bool keyed); field Indexed (J.bool true) ]
   | Event { event; plain } -> [ field Event (J.string event); field Plain (J.bool plain) ]
   | Slot { key; way } -> [ field Key (J.string key); field Way (J.string (Blocks.string_of_way way)) ]
-  | Text | Attribute | Subtree -> []
+  | Text | Attribute | Attributes | Subtree -> []
 
 let attribute ({ key; value; way } : Blocks.static) =
   J.Object

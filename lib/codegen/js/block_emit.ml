@@ -64,7 +64,7 @@ let emit_rows ~emit_value ~emit_values env ({ mapping; row; items } : Blocks.map
 let emit_hole ~emit_value ~emit_values env (hole : Blocks.hole) =
   match (hole.kind, Blocks.map_call hole.value) with
   | Rows _, Some mapped -> emit_rows ~emit_value ~emit_values env mapped
-  | (Rows _ | Text | Attribute | Slot _ | Event _ | Children _ | Subtree), (Some _ | None) ->
+  | (Rows _ | Text | Attribute | Attributes | Slot _ | Event _ | Children _ | Subtree), (Some _ | None) ->
       emit_value env hole.value
 
 let emit_watched ~emit_value ~emit_values env index (hole : Blocks.hole) =
