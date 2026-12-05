@@ -226,5 +226,138 @@ let law_keyed_rows_follow_every_edit =
       if String.equal expected actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" expected actual)
 
+type toggle = On | Off
+
+type class_atom = Named of string | Listed of (string * toggle) list
+
+type bucket = Class_property | Class_attribute
+
+type written = Branched | Spliced | Zipped
+
+type class_case = { bucket : bucket; written : written; first : class_atom list; second : class_atom list }
+
+let gen_class_case =
+  let open Gen in
+  let gen_atoms bucket =
+    let listed = map (fun pairs -> Listed pairs) (list_size (int_range 0 3) (pair gen_word (oneof_list [ On; Off ]))) in
+    let named = map (fun word -> Named word) gen_word in
+    list_size (int_range 0 4)
+      (match bucket with Class_property -> oneof [ named; listed ] | Class_attribute -> named)
+  in
+  oneof_list [ Class_property; Class_attribute ] >>= fun bucket ->
+  map3
+    (fun written first second -> { bucket; written; first; second })
+    (oneof_list [ Branched; Spliced; Zipped ])
+    (gen_atoms bucket) (gen_atoms bucket)
+
+let padded case =
+  let blank = Named "" in
+  let width = max (List.length case.first) (List.length case.second) in
+  let pad atoms = atoms @ List.init (width - List.length atoms) (fun _ -> blank) in
+  match case.written with
+  | Zipped -> (pad case.first, pad case.second)
+  | Branched | Spliced -> (case.first, case.second)
+
+let class_elm bucket atom =
+  match (bucket, atom) with
+  | Class_property, Named word -> Printf.sprintf "class \"%s\"" word
+  | Class_attribute, Named word -> Printf.sprintf "attribute \"class\" \"%s\"" word
+  | (Class_property | Class_attribute), Listed pairs ->
+      let pair (word, toggle) =
+        Printf.sprintf "( \"%s\", %s )" word (match toggle with On -> "True" | Off -> "False")
+      in
+      Printf.sprintf "classList [ %s ]" (String.concat ", " (List.map pair pairs))
+
+let class_case_elm case =
+  let first, second = padded case in
+  let listed atoms = "[ " ^ String.concat ", " (List.map (class_elm case.bucket) atoms) ^ " ]" in
+  match case.written with
+  | Branched ->
+      Printf.sprintf "(if model == 1 then p %s [] else p %s [])" (listed second) (listed first)
+  | Spliced -> Printf.sprintf "p (if model == 1 then %s else %s) []" (listed second) (listed first)
+  | Zipped ->
+      let zipped one other =
+        match (one, other) with
+        | Named word, Named other_word when String.equal word other_word -> class_elm case.bucket one
+        | Named word, Named other_word ->
+            let chosen = Printf.sprintf "(if model == 1 then \"%s\" else \"%s\")" other_word word in
+            begin match case.bucket with
+            | Class_property -> "class " ^ chosen
+            | Class_attribute -> "attribute \"class\" " ^ chosen
+            end
+        | (Named _ | Listed _), (Named _ | Listed _) ->
+            Printf.sprintf "(if model == 1 then %s else %s)" (class_elm case.bucket other)
+              (class_elm case.bucket one)
+      in
+      Printf.sprintf "p [ %s ] []" (String.concat ", " (List.map2 zipped first second))
+
+let class_program cases =
+  Printf.sprintf
+    {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, p)
+import Html.Attributes exposing (attribute, class, classList)
+import Html.Events exposing (onClick)
+
+
+type Msg
+    = Bump
+
+
+view : Int -> Html Msg
+view model =
+    div [] [ button [ onClick Bump ] [], %s ]
+
+
+main : Program () Int Msg
+main =
+    Browser.sandbox { init = 0, update = \_ model -> model + 1, view = view }
+|}
+    (String.concat ", " (List.map class_case_elm cases))
+
+let classes_of atoms =
+  let shown atom =
+    match atom with
+    | Named word -> word
+    | Listed pairs ->
+        String.concat " "
+          (List.filter_map (fun (word, toggle) -> match toggle with On -> Some word | Off -> None) pairs)
+  in
+  List.fold_left
+    (fun held atom -> if String.equal held "" then shown atom else held ^ " " ^ shown atom)
+    "" atoms
+
+let class_stub =
+  Sample.dom
+  ^ {|const seen = (host) => tagged(host, "p").map((node) => JSON.stringify(node.attributes.class ?? "")).join(" ");
+const host = await mounted();
+const steps = [seen(host)];
+for (let step = 0; step < 2; step += 1) {
+  fired(found(host, "button"), "click");
+  await new Promise((settle) => setTimeout(settle));
+  steps.push(seen(host));
+}
+console.log(steps.join("\n"));
+|}
+
+let law_class_attributes_join_like_elm =
+  Test.make ~name:"class attributes join like elm/virtual-dom on render and through every patch"
+    ~count:40 ~print:class_program
+    (Gen.list_size (Gen.int_range 1 4) gen_class_case)
+    (fun cases ->
+      let step pick =
+        String.concat " "
+          (List.map (fun case -> Printf.sprintf "%S" (classes_of (pick (padded case)))) cases)
+      in
+      let expected = String.concat "\n" [ step fst; step snd; step fst ] in
+      let actual = Dartea_test_delivery.printed_by ~program:(class_program cases) ~stub:class_stub in
+      if String.equal expected actual then true
+      else Test.fail_reportf "expected:\n%s\nbut got:\n%s" expected actual)
+
 let suite =
-  QCheck_ounit.to_ounit2_test_list [ law_blocks_render_like_the_oracle; law_keyed_rows_follow_every_edit ]
+  QCheck_ounit.to_ounit2_test_list [
+      law_blocks_render_like_the_oracle;
+      law_keyed_rows_follow_every_edit;
+      law_class_attributes_join_like_elm;
+    ]
