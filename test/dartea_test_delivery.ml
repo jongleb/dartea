@@ -245,6 +245,58 @@ let test_class_attributes_merge_like_elm _ =
     {|"a b" "a b" "a off" "a b" "a b" "c" "a" "a " "b" "b" "a" "a off" | "a b" "a b" "a on" "a b" "a b" "a b" "a b" "a on" "b" "b" "a" "a on" | "a b" "a b" "a off" "a b" "a b" "c" "a" "a " "b" "b" "a" "a off"|}
     (printed_by ~program:classes_program ~stub:classes_stub)
 
+let twin_branches_program = {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, p, text)
+import Html.Attributes exposing (class, classList)
+import Html.Events exposing (onClick)
+
+
+type Msg
+    = Bump
+
+
+view : Int -> Html Msg
+view model =
+    div []
+        [ button [ onClick Bump ] []
+        , if model == 1 then
+            p [] [ text (String.fromInt 5) ]
+
+          else
+            p [] [ text (String.fromInt 6) ]
+        , if model == 1 then
+            p [ classList [], class "b" ] []
+
+          else
+            p [ class "a", classList [] ] []
+        ]
+
+
+main : Program () Int Msg
+main =
+    Browser.sandbox { init = 0, update = \_ model -> model + 1, view = view }
+|}
+
+let twin_branches_stub =
+  Sample.dom
+  ^ {|const host = await mounted();
+const seen = () =>
+  tagged(host, "p").map((node) => shown(node) + JSON.stringify(node.attributes.class ?? "")).join(" ");
+const steps = [seen()];
+for (let step = 0; step < 2; step += 1) {
+  fired(found(host, "button"), "click");
+  steps.push(seen());
+}
+console.log(steps.join(" | "));
+|}
+
+let test_twin_branches_each_draw_their_own_values _ =
+  assert_equal ~printer:Fun.id
+    {|6"" "a " | 5"" "b" | 6"" "a "|}
+    (printed_by ~program:twin_branches_program ~stub:twin_branches_stub)
+
 let test_browser_needs_an_entry _ =
   match
     refused ~delivery:page ~output:"index.html"
@@ -1061,6 +1113,7 @@ let suite =
     >:: test_a_handler_sees_what_the_element_did_first;
     "value_lands_on_the_property" >:: test_value_lands_on_the_property;
     "class_attributes_merge_like_elm" >:: test_class_attributes_merge_like_elm;
+    "twin_branches_each_draw_their_own_values" >:: test_twin_branches_each_draw_their_own_values;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;
     "browser_needs_a_view_or_a_program" >:: test_browser_needs_a_view_or_a_program;
