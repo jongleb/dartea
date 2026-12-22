@@ -128,7 +128,7 @@ let law_blocks_render_like_the_oracle =
       if String.equal expected actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" expected actual)
 
-type edit = Swap of int * int | Remove of int | Insert of int | Reverse | Fresh of int list | Rotate
+type edit = Swap of int * int | Remove of int | Insert of int | Reverse | Fresh of int list | Rotate | Surround
 
 let gen_ids = Gen.(map (List.sort_uniq Int.compare) (list_size (int_range 0 12) (int_range 0 30)) >>= shuffle_list)
 
@@ -141,6 +141,7 @@ let gen_edit =
       Gen.return Reverse;
       Gen.map (fun ids -> Fresh ids) gen_ids;
       Gen.return Rotate;
+      Gen.return Surround;
     ]
 
 let applied ids edit =
@@ -160,6 +161,9 @@ let applied ids edit =
   | Reverse -> List.rev ids
   | Fresh ids -> ids
   | Rotate when size > 0 -> List.tl ids @ [ List.hd ids ]
+  | Surround ->
+      let fresh = 1 + List.fold_left max 30 ids in
+      (fresh :: ids) @ [ fresh + 1 ]
   | Swap _ | Remove _ | Rotate -> ids
 
 let gen_states =
@@ -214,17 +218,52 @@ main =
 |}
     (shown (List.nth states 0)) (shown (List.nth states 1)) (shown (List.nth states 2))
 
+let keyed_stub =
+  Sample.dom
+  ^ {|const serial = (node) =>
+  node.tag === undefined
+    ? node.text
+    : "<" + node.tag + Object.keys(node.attributes).sort().map((key) => " " + key + "=\"" + node.attributes[key] + "\"").join("") + ">" + node.childNodes.map(serial).join("") + "</" + node.tag + ">";
+const host = await mounted();
+const rows = () => tagged(host, "li");
+const pages = [serial(host)];
+const keeps = [];
+for (const _ of [1, 2]) {
+  const marked = new Map(rows().map((row) => [shown(row), row]));
+  fired(found(host, "button"), "click");
+  await new Promise((settle) => setTimeout(settle));
+  pages.push(serial(host));
+  keeps.push(rows().map((row) => (marked.get(shown(row)) === row ? "=" : "+") + shown(row)).join(" "));
+}
+console.log([...pages, ...keeps].join("\n"));
+|}
+
+let keyed_verdict states =
+  let page ids =
+    Printf.sprintf "<body><div><button></button><ul>%s</ul></div></body>"
+      (String.concat "" (List.map (fun id -> Printf.sprintf "<li>%d</li>" id) ids))
+  in
+  let keep before after =
+    String.concat " "
+      (List.map (fun id -> (if List.mem id before then "=" else "+") ^ string_of_int id) after)
+  in
+  let expected =
+    String.concat "\n"
+      (List.map page states
+      @ [ keep (List.nth states 0) (List.nth states 1); keep (List.nth states 1) (List.nth states 2) ])
+  in
+  let actual = Dartea_test_delivery.printed_by ~program:(keyed_program states) ~stub:keyed_stub in
+  if String.equal expected actual then true
+  else Test.fail_reportf "expected:\n%s\nbut got:\n%s" expected actual
+
 let law_keyed_rows_follow_every_edit =
-  Test.make ~name:"keyed rows render exactly the oracle through swaps, removals, inserts and replacements"
-    ~count:60 ~print:keyed_program gen_states (fun states ->
-      let page ids =
-        Printf.sprintf "<body><div><button></button><ul>%s</ul></div></body>"
-          (String.concat "" (List.map (fun id -> Printf.sprintf "<li>%d</li>" id) ids))
-      in
-      let expected = String.concat "\n" (List.map page states) in
-      let actual = Dartea_test_delivery.printed_by ~program:(keyed_program states) ~stub in
-      if String.equal expected actual then true
-      else Test.fail_reportf "expected:\n%s\nbut got:\n%s" expected actual)
+  Test.make
+    ~name:"keyed rows render exactly the oracle and keep the node of every surviving key, like elm/virtual-dom"
+    ~count:60 ~print:keyed_program gen_states keyed_verdict
+
+let law_keyed_rows_survive_growth_at_both_ends =
+  Test.make ~name:"a key in the middle keeps its node when new keys arrive at both ends" ~count:1
+    ~print:keyed_program (Gen.return [ [ 3; 11 ]; [ 1; 3; 21 ]; [ 0; 1; 3; 21; 40 ] ]) keyed_verdict
 
 type toggle = On | Off
 
@@ -359,5 +398,6 @@ let suite =
   QCheck_ounit.to_ounit2_test_list [
       law_blocks_render_like_the_oracle;
       law_keyed_rows_follow_every_edit;
+      law_keyed_rows_survive_growth_at_both_ends;
       law_class_attributes_join_like_elm;
     ]
