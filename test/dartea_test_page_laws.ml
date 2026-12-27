@@ -26,7 +26,7 @@ let rec gen_message size =
   if size <= 0 then plain
   else Gen.oneof_weighted [ (4, plain); (1, Gen.map (Printf.sprintf "(Wrap %s)") (gen_message (size - 1))) ]
 
-let gen_attribute =
+let gen_attribute ~classes =
   let message = gen_message 1 in
   let event = Gen.oneof_list [ "click"; "input"; "mousedown"; "ping" ] in
   let named name gen = Gen.map (Printf.sprintf "%s %s" name) gen in
@@ -34,15 +34,23 @@ let gen_attribute =
   let property =
     Gen.oneof
       [
-        named "A.class" (Gen.map (Printf.sprintf "(%s)") gen_word);
+        begin
+          match classes with
+          | `Property ->
+              Gen.oneof
+                [
+                  named "A.class" (Gen.map (Printf.sprintf "(%s)") gen_word);
+                  Gen.map2 (Printf.sprintf "A.classList [ ( \"x\", %s ), ( \"y z\", %s ) ]") gen_condition gen_condition;
+                ]
+          | `Attribute -> named "A.attribute \"class\"" (Gen.map (Printf.sprintf "(%s)") gen_word)
+        end;
         named "A.id" (Gen.map (Printf.sprintf "(%s)") gen_word);
         named "A.title" (Gen.map (Printf.sprintf "(%s)") gen_word);
         named "A.value" (Gen.map (Printf.sprintf "(%s)") gen_word);
         named "A.placeholder" (Gen.map (Printf.sprintf "(%s)") gen_word);
         named "A.href" (Gen.oneof [ Gen.map (Printf.sprintf "(%s)") gen_word; Gen.return "\"javascript:alert(1)\"" ]);
-        Gen.map2 (Printf.sprintf "A.classList [ ( \"x\", %s ), ( \"y z\", %s ) ]") gen_condition gen_condition;
         Gen.map2 (Printf.sprintf "A.style \"%s\" (if %s then \"red\" else \"\")") (Gen.oneof_list [ "color"; "background-color" ]) gen_condition;
-        Gen.map2 (Printf.sprintf "A.attribute \"%s\" (%s)") (Gen.oneof_list [ "data-x"; "aria-label"; "class"; "title" ]) gen_word;
+        Gen.map2 (Printf.sprintf "A.attribute \"%s\" (%s)") (Gen.oneof_list [ "data-x"; "aria-label" ]) gen_word;
         Gen.map (Printf.sprintf "A.property \"title\" (E.string (%s))") gen_word;
         asked "A.checked"; asked "A.disabled"; asked "A.hidden"; asked "A.selected"; asked "A.readonly";
         Gen.map (Printf.sprintf "A.tabindex %s") (Gen.oneof_list [ "0"; "model.n" ]);
@@ -71,7 +79,10 @@ let gen_attribute =
   Gen.oneof_weighted [ (8, one); (1, Gen.map (Printf.sprintf "A.map Wrap (%s)") one) ]
 
 let gen_attributes =
-  let some low high = Gen.map (fun all -> "[ " ^ String.concat ", " all ^ " ]") (Gen.list_size (Gen.int_range low high) gen_attribute) in
+  Gen.bind (Gen.oneof_list [ `Property; `Attribute ]) @@ fun classes ->
+  let some low high =
+    Gen.map (fun all -> "[ " ^ String.concat ", " all ^ " ]") (Gen.list_size (Gen.int_range low high) (gen_attribute ~classes))
+  in
   Gen.oneof_weighted
     [
       (5, some 0 3);
@@ -101,10 +112,14 @@ let rec gen_html ~helpers size =
     let row =
       Gen.return (Printf.sprintf "node \"li\" [ onClick (Add %s) ] [ text (String.fromInt %s) ]" item item)
     in
+    let holding tag attributes =
+      let sets_value = List.exists (String.ends_with ~suffix:"A.value") (String.split_on_char ' ' attributes) in
+      if String.equal tag "textarea" && sets_value then "p" else tag
+    in
     let whole =
       [
         (2, text);
-        (6, Gen.map3 (Printf.sprintf "node \"%s\" %s %s") gen_tag gen_attributes (children 3));
+        (6, Gen.map3 (fun tag attributes -> Printf.sprintf "node \"%s\" %s %s" (holding tag attributes) attributes) gen_tag gen_attributes (children 3));
         (2, Gen.map3 (Printf.sprintf "(if %s then %s else %s)") gen_condition (self half) (self half));
         (1, Gen.map (Printf.sprintf "Html.map Wrap (%s)") (self half));
         (1, Gen.map (Printf.sprintf "Html.map (\\inner -> if model.open then inner else Wrap inner) (%s)") (self half));
@@ -112,7 +127,7 @@ let rec gen_html ~helpers size =
              (Gen.oneof [ self half; row ]));
         (2, Gen.map3
              (fun tag items (attributes, inside) ->
-               Printf.sprintf "Keyed.node \"%s\" %s (List.map (\\%s -> ( String.fromInt %s, %s )) %s)" tag attributes item item inside items)
+               Printf.sprintf "Keyed.node \"%s\" %s (List.map (\\%s -> ( String.fromInt %s, %s )) %s)" (holding tag attributes) attributes item item inside items)
              gen_tag gen_items
              (Gen.pair gen_attributes
                 (Gen.oneof [ self half; row ])));
@@ -222,7 +237,7 @@ const played = async (file, start) => {
     const all = [...root().querySelectorAll("*")].filter((node) => node.localName !== "pre");
     if (all.length === 0) continue;
     const node = all[place % all.length];
-    if (event === "input" && "value" in node) node.value = "t" + place;
+    if (event === "input" && ["input", "textarea"].includes(node.localName)) node.value = "t" + place;
     const fired = new window.Event(event, { bubbles: true, cancelable: true });
     node.dispatchEvent(fired);
     if (wait) await settled();
@@ -277,7 +292,7 @@ let law ~elm ~jsdom =
         | WEXITED _ | WSIGNALED _ | WSTOPPED _ -> Test.fail_reportf "%s" text
       in
       Sample.written ~folder ~path:"src/Main.elm" source;
-      let (_ : string) = here (Filename.quote elm ^ " make src/Main.elm --output=elm.js") in
+      let (_ : string) = here (Filename.quote elm ^ " make src/Main.elm --optimize --output=elm.js") in
       List.iter (Dartea_test_delivery.written folder)
         (Dartea_test_delivery.delivered ~delivery:Dartea_test_delivery.script ~output:"dartea.js"
            (Dartea_test_delivery.outcome_of ~entry:(Some "Main") source));

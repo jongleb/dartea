@@ -42,7 +42,7 @@ const shown = (source: string): string => {
 	});
 	const script = verdict.kind === 'built' ? verdict.program.find(({ name }) => name === 'app.js')?.content : undefined;
 	runInContext(script ?? '', scope);
-	scope.node = { replaceChildren: (...nodes: { text: string }[]) => texts.push(...nodes.map(({ text }) => text)) };
+	scope.node = { addEventListener: () => {}, replaceChildren: (...nodes: { text: string }[]) => texts.push(...nodes.map(({ text }) => text)) };
 	runInContext('globalThis.Dartea.Main.init({ node })', scope);
 	return texts.join('');
 };
