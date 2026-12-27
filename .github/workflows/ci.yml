@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, ubuntu-22.04]
+        runner: [macos-15, macos-15-intel, ubuntu-22.04]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
@@ -18,15 +18,27 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
 
-      - uses: ocaml/setup-ocaml@v3
+      - if: runner.arch != 'X64' || runner.os != 'macOS'
+        uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: "5.4.0"
+
+      - name: Set up OCaml on Intel macOS without Homebrew
+        if: runner.arch == 'X64' && runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/opam" https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-macos
+          echo "c5bb19c813ae9a4317b5ff2845ba52a51c96648c08faa0ecc14900fb61b198c7  $HOME/.local/bin/opam" | shasum -a 256 -c -
+          chmod +x "$HOME/.local/bin/opam"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/opam" init --bare --no-setup --yes
+          "$HOME/.local/bin/opam" switch create . 5.4.0 --no-install --yes
 
       - uses: actions/setup-node@v5
         with:
           node-version: 22
 
-      - run: opam install . --deps-only --with-test
+      - run: opam install . --deps-only --with-test --yes
 
       - run: opam exec -- dune build
 
