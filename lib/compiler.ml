@@ -807,19 +807,23 @@ module Make (B : BACKEND) = struct
           { progress with errors = error :: progress.errors }
     in
     let ordered_modules () =
-      let own, packaged =
+      let roots, others =
         List.partition
-          (fun source -> Option.is_some (Project.Elm_file.written source))
+          (fun source ->
+            match (Project.Elm_file.written source, entry) with
+            | Some name, Some demand -> String.equal name demand
+            | Some _, None -> true
+            | None, (Some _ | None) -> false)
           sources
       in
-      let written_modules = List.map module_of own in
+      let root_modules = List.map module_of roots in
       let pool =
         List.map
           (fun (source : Project.Elm_file.t) ->
             match module_of source with
             | parsed -> (source, Ok parsed)
             | exception Reporting.Error.Found error -> (source, Error error))
-          packaged
+          others
       in
       let candidates =
         Lazy.force prelude_modules
@@ -828,7 +832,7 @@ module Make (B : BACKEND) = struct
       let alive =
         closure
           ~demand:
-            (Module_names.of_list (List.concat_map imported_by written_modules))
+            (Module_names.of_list (List.concat_map imported_by root_modules))
           candidates
       in
       let reached =
@@ -842,12 +846,12 @@ module Make (B : BACKEND) = struct
         (List.find_map
            (fun (_, parsed) -> Result.fold ~ok:(Fun.const None) ~error:Option.some parsed)
            reached);
-      Project.Sources.distinct (own @ List.map fst reached);
+      Project.Sources.distinct (roots @ List.map fst reached);
       Canonical.Module.in_dependency_order
         (List.filter
            (fun (module_ : Canonical.Module.t) -> Module_names.mem module_.name alive)
            candidates
-        @ written_modules)
+        @ root_modules)
     in
     let refused error =
       { modules = []; written = []; errors = [ error ]; sources = written; entry = None }

@@ -325,10 +325,52 @@ let gen_new_module =
 let gen_tail_call =
   Gen.map (fun loop -> { before = [ Loop.source Argument loop ]; after = [ Loop.source Tail loop ] }) Loop.gen
 
+let a_file_nobody_imports_changes_nothing =
+  let main =
+    {
+      Source.path = "Main.elm";
+      text = "module Main exposing (main)\n\nimport Answers\nimport Html\n\n\nmain =\n    Html.text (Answers.answers 1)\n";
+    }
+  in
+  let gen_text =
+    Gen.oneof
+      [
+        Gen.string_printable;
+        Gen.return "module Stray exposing (stray)\n\n\nstray : Int\nstray =\n    \"text\"\n";
+        Gen.return "module Stray exposing (..)\n\nimport Main\nimport Nowhere\n";
+        Gen.map2 Dartea_test_program_laws.applied Dartea_test_rich_program.gen_source Dartea_test_program_laws.gen_edits;
+      ]
+  in
+  let delivered sources =
+    let outcome =
+      Dartea.Compiler.compile_modules ~entry:(Some "Main")
+        (Project.Sources.of_list (List.map (fun { Source.path; text } -> Node_runner.source path text) sources))
+    in
+    match outcome.errors with
+    | _ :: _ -> Error (List.length outcome.errors)
+    | [] ->
+        Ok
+          (Dartea.Delivery.Esm_folder.files ~entry:None ~output:"." ~size:Readable ~chunks:[]
+             (Node_runner.output_of outcome)
+          |> List.map (fun (file : Dartea.Delivery.file) -> (file.path, file.content)))
+  in
+  Test.make ~name:"a file nobody imports changes nothing" ~count
+    ~print:(fun (_, stray) -> stray)
+    (Gen.pair Dartea_test_rich_program.gen_source gen_text)
+    (fun (answers, stray) ->
+      let imported = [ main; Source.answers answers ] in
+      let alone = delivered imported in
+      Result.is_ok alone
+      && Result.equal
+           ~ok:(List.equal (fun (path, text) (other_path, other) -> String.equal path other_path && String.equal text other))
+           ~error:Int.equal alone
+           (delivered ({ Source.path = "Stray.elm"; text = stray } :: imported)))
+
 let suite =
   QCheck_ounit.to_ounit2_test_list
     [
       changes_nothing "names that JavaScript keeps for itself change nothing" gen_new_names;
       changes_nothing "helpers in a module of their own change nothing" gen_new_module;
       changes_nothing "a call in tail position means what it means as an argument" gen_tail_call;
+      a_file_nobody_imports_changes_nothing;
     ]
