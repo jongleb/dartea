@@ -1,0 +1,8 @@
+-- WEIRD NUMBER ------------------------------------------------------- Main.elm
+
+I thought I was reading a number, but `1_000` is not one:
+
+1| x = 1_000
+       ^^^^^
+
+Numbers look like 42, 0x002B, 3.14 and 6.022e23.

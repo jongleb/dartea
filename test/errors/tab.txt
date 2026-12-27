@@ -1,0 +1,8 @@
+-- NO TABS ------------------------------------------------------------ Main.elm
+
+I ran into a tab, but tabs are not allowed in Elm files.
+
+1| x =	1
+      ^
+
+Replace the tab with spaces.

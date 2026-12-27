@@ -10,6 +10,15 @@ let expr_of module_ name =
   | Some expr -> expr
   | None -> assert_failure (Printf.sprintf "declaration %s not found" name)
 
+let without_regions (exposed : Canonical.Exposed.t) =
+  match exposed with
+  | All -> Canonical.Exposed.All
+  | Only items ->
+      Only
+        (List.map
+           (fun (item : Canonical.Exposed.item Data.Located.t) -> Data.Located.dummy item.thing)
+           items)
+
 let test_module_name_and_exports _ =
   let module_ =
     Utils.canonical {|
@@ -23,11 +32,11 @@ x = 1
     ~printer:Canonical.Exposed.show
     (Canonical.Exposed.Only
        [
-         Canonical.Exposed.Value "x";
-         Canonical.Exposed.Type { name = "User"; ctors_exposed = false };
-         Canonical.Exposed.Type { name = "Color"; ctors_exposed = true };
+         Data.Located.dummy (Canonical.Exposed.Value "x");
+         Data.Located.dummy (Canonical.Exposed.Type { name = "User"; ctors_exposed = false });
+         Data.Located.dummy (Canonical.Exposed.Type { name = "Color"; ctors_exposed = true });
        ])
-    module_.Canonical.Module.exports
+    (without_regions module_.Canonical.Module.exports)
 
 let test_open_exports _ =
   let module_ = Utils.canonical {|
@@ -61,7 +70,7 @@ x = 1
       List.equal
         (fun (one : Canonical.Import.t) (other : Canonical.Import.t) ->
           { one with region = Data.Region.nowhere }
-          = { other with region = Data.Region.nowhere })
+          = { other with region = Data.Region.nowhere; exposed = without_regions other.exposed })
         expected actual)
     [
       {
@@ -70,8 +79,8 @@ x = 1
         exposed =
           Canonical.Exposed.Only
             [
-              Canonical.Exposed.Value "map";
-              Canonical.Exposed.Type { name = "Set"; ctors_exposed = true };
+              Data.Located.dummy (Canonical.Exposed.Value "map");
+              Data.Located.dummy (Canonical.Exposed.Type { name = "Set"; ctors_exposed = true });
             ];
         region = Data.Region.nowhere;
       };

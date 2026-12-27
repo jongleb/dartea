@@ -2930,7 +2930,7 @@ upper : Int
 upper = 0xFF
 
 grouped : Int
-grouped = 0xFF_FF
+grouped = 0xffFF
 |}
   in
   assert_js ~src ~expr:"Main.small" ~expected:"31";

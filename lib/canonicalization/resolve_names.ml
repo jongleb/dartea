@@ -254,10 +254,10 @@ let environment_of ~(dependencies : Canonical.Module.t list)
               Reported.return
                 (bring with_qualifier (all_exports dependency.exports))
           | Only items ->
-              let take reported item =
+              let take reported (item : Canonical.Exposed.item Data.Located.t) =
                 Reported.bind reported ~f:(fun env ->
                     Reported.recover ~fallback:env ~region
-                      (Result.map (bring env) (brought_in_by dependency item)))
+                      (Result.map (bring env) (brought_in_by dependency item.thing)))
               in
               List.fold_left take (Reported.return with_qualifier) items
         end
@@ -287,12 +287,45 @@ let environment_of ~(dependencies : Canonical.Module.t list)
       platform_kernel = (fun _ -> None);
     }
   in
+  let unknown_exports =
+    let missing kind ~known ~own name =
+      if Names.mem name known then None
+      else
+        Some
+          (Problem.Unknown_export
+             {
+               kind;
+               name;
+               near =
+                 Reporting.Suggest.nearest ~target:name (Names.elements own)
+                 |> List.filteri (fun index _ -> index < 4);
+             })
+    in
+    match m.exports with
+    | Canonical.Exposed.All -> []
+    | Only items ->
+        List.filter_map
+          (fun (item : Canonical.Exposed.item Data.Located.t) ->
+            Option.map
+              (Reporting.Error.name ~region:item.region)
+              begin
+                match item.thing with
+                | Value name ->
+                    missing Problem.Value
+                      ~known:(Names.union start.term_scope.visible (Exports.declared_terms m))
+                      ~own:(Exports.declared_values m) name
+                | Type { name; ctors_exposed = _ } ->
+                    missing Problem.Type ~known:start.type_scope.visible
+                      ~own:(Exports.declared_types m) name
+              end)
+          items
+  in
   let env, errors =
     List.fold_left
       (fun (env, errors) (import : Canonical.Import.t) ->
         let env, problems = Reported.collect (from_import env import) in
         (env, List.rev_append problems errors))
-      (start, []) m.imports
+      (start, List.rev unknown_exports) m.imports
   in
   (env, List.rev errors)
 

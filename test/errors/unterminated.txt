@@ -1,7 +1,8 @@
 -- ENDLESS LITERAL ---------------------------------------------------- Main.elm
 
-I got to the end of the file without seeing the end of this string:
+I cannot find the end of this string:
 
-1|>x = "unfinished
+1| x = "unfinished
+       ^^^^^^^^^^^^
 
 Add the closing mark, or delete it and start again.

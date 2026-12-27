@@ -199,19 +199,19 @@ let exposed_by_default = function
   | Basics -> Canonical.Exposed.All
   | Maybe ->
       Canonical.Exposed.Only
-        [ Canonical.Exposed.Type { name = name Maybe; ctors_exposed = true } ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = name Maybe; ctors_exposed = true }) ]
   | Result ->
       Canonical.Exposed.Only
-        [ Canonical.Exposed.Type { name = name Result; ctors_exposed = true } ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = name Result; ctors_exposed = true }) ]
   | Platform ->
       Canonical.Exposed.Only
-        [ Canonical.Exposed.Type { name = "Program"; ctors_exposed = false } ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = "Program"; ctors_exposed = false }) ]
   | Platform_cmd ->
       Canonical.Exposed.Only
-        [ Canonical.Exposed.Type { name = "Cmd"; ctors_exposed = false } ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = "Cmd"; ctors_exposed = false }) ]
   | Platform_sub ->
       Canonical.Exposed.Only
-        [ Canonical.Exposed.Type { name = "Sub"; ctors_exposed = false } ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = "Sub"; ctors_exposed = false }) ]
   | Browser | Browser_dom | Browser_events | Browser_navigation | Char | Debug
   | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | String | Task | Time | Tuple | Url

@@ -13,6 +13,12 @@ type t =
   | Crowded_character
   | Unknown_escape of { found : string }
   | Number_too_big of { found : string }
+  | Leading_zeros
+  | Weird_number of { found : string }
+  | Bad_code_point of { digits : string }
+  | Tab
+  | Unknown_operator of { found : string }
+  | Underscore_name of { found : string }
   | Too_many_tuple_parts of { given : int }
   | Module_name_mismatch of { expected : string }
   | Endless_shader

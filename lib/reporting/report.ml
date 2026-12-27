@@ -14,6 +14,12 @@ let title_of_syntax (problem : Syntax_error.t) =
   | Crowded_character -> "CHAR TOO BIG"
   | Unknown_escape _ -> "UNKNOWN ESCAPE"
   | Number_too_big _ -> "NUMBER TOO BIG"
+  | Leading_zeros -> "LEADING ZEROS"
+  | Weird_number _ -> "WEIRD NUMBER"
+  | Bad_code_point _ -> "BAD UNICODE ESCAPE"
+  | Tab -> "NO TABS"
+  | Unknown_operator _ -> "UNKNOWN OPERATOR"
+  | Underscore_name _ -> "UNEXPECTED NAME"
   | Too_many_tuple_parts _ -> "BAD TUPLE"
   | Module_name_mismatch _ -> "NAME MISMATCH"
   | Endless_shader -> "ENDLESS SHADER"
@@ -23,6 +29,7 @@ let title_of_name (problem : Name_error.t) =
   match problem with
   | Unknown_module _ -> "MODULE NOT FOUND"
   | Not_exposed _ -> "BAD IMPORT"
+  | Unknown_export _ -> "UNKNOWN EXPORT"
   | Ctors_not_exposed _ -> "BAD IMPORT"
   | Ambiguous _ -> "AMBIGUOUS NAME"
   | Unknown_kernel _ -> "UNKNOWN KERNEL"
@@ -853,6 +860,18 @@ let of_name_problem source region (problem : Name_error.t) =
                 (Printf.sprintf "Maybe you want %s instead?" (quote only))
           | _ -> closest "These names seem close though:" near
         end
+  | Unknown_export { kind; name; near } ->
+      show
+        (Printf.sprintf "You are trying to expose a %s named %s but I cannot find its definition."
+           (Name_error.string_of_exported kind) (quote name))
+        begin
+          match near with
+          | [] ->
+              Doc.words
+                "I do not see any super similar names in this file. Is the definition missing?"
+          | [ only ] -> Doc.words (Printf.sprintf "Maybe you want %s instead?" (quote only))
+          | _ -> closest "These names seem close though:" near
+        end
   | Ctors_not_exposed { module_name; type_name } ->
       explain
         (Printf.sprintf "The %s module does not expose the constructors of %s:"
@@ -940,7 +959,7 @@ let of_syntax_problem source region (problem : Syntax_error.t) =
   | Unterminated { what } ->
       explain
         (Printf.sprintf
-           "I got to the end of the file without seeing the end of this %s:"
+           "I cannot find the end of this %s:"
            (Syntax_error.describe_open what))
         "Add the closing mark, or delete it and start again."
   | Empty_character ->
@@ -952,11 +971,34 @@ let of_syntax_problem source region (problem : Syntax_error.t) =
   | Unknown_escape { found } ->
       explain
         (Printf.sprintf "I do not know the escape %s:" (quote ("\\" ^ found)))
-        "The escapes I know are \\n, \\t, \\r, \\b, \\\", \\', \\\\ and \\u{...}."
+        "The escapes I know are \\n, \\t, \\r, \\\", \\', \\\\ and \\u{...}."
   | Number_too_big { found } ->
       explain
         (Printf.sprintf "I cannot hold a whole number as big as %s:" (quote found))
         "Whole numbers are exact only up to 9007199254740991. Write a Float like 1.0e20 for anything this big."
+  | Leading_zeros ->
+      explain "I do not accept numbers with leading zeros:"
+        "Just delete the leading zeros and it should work!"
+  | Weird_number { found } ->
+      explain
+        (Printf.sprintf "I thought I was reading a number, but %s is not one:" (quote found))
+        "Numbers look like 42, 0x002B, 3.14 and 6.022e23."
+  | Bad_code_point { digits } ->
+      explain "Every code point needs four to six digits:"
+        (Option.fold ~none:"The biggest code point is \\u{10FFFF}."
+           ~some:(Printf.sprintf "Try \\u{%04X} instead?")
+           (int_of_string_opt ("0x" ^ digits)))
+  | Tab ->
+      explain "I ran into a tab, but tabs are not allowed in Elm files."
+        "Replace the tab with spaces."
+  | Unknown_operator { found } ->
+      explain
+        (Printf.sprintf "I do not recognize the %s operator." (quote found))
+        "Check its spelling, or put a space between two operators that stand side by side."
+  | Underscore_name { found } ->
+      explain
+        (Printf.sprintf "Names cannot start with an underscore like %s does:" (quote found))
+        "You can either have an underscore like _ to ignore the value, or you can have a name like x to use the matched value."
   | Too_many_tuple_parts { given } ->
       explain
         (Printf.sprintf
@@ -986,7 +1028,8 @@ let suggestions_of (problem : Error.problem) =
   | Error.Name (Unknown_constructor { near; _ })
   | Error.Name (Unknown_type { near; _ })
   | Error.Name (Unknown_module { near; _ })
-  | Error.Name (Not_exposed { near; _ }) ->
+  | Error.Name (Not_exposed { near; _ })
+  | Error.Name (Unknown_export { near; _ }) ->
       near
   | Error.Name
       ( Ctors_not_exposed _ | Ambiguous _ | Unknown_kernel _

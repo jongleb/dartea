@@ -66,6 +66,8 @@ xs = 1
             "module Main exposing (..)\n\nimport Paint exposing (secret)\n\nx = 1\n" );
           ("Paint.elm", "module Paint exposing (shown)\n\nshown = 1\n\nsecret = 2\n");
         ]
+  | Unknown_export _ ->
+      Compiled [ ("Main.elm", "module Main exposing (shown, showm)\n\nshown = 1\n") ]
   | Ctors_not_exposed _ ->
       Compiled
         [
@@ -137,6 +139,17 @@ let sample_of_syntax (problem : Reporting.Syntax_error.t) =
   | Unknown_escape _ -> main {|x = "a\q"
 |}
   | Number_too_big _ -> main {|x = 99999999999999999999
+|}
+  | Leading_zeros -> main {|x = 007
+|}
+  | Weird_number _ -> main {|x = 1_000
+|}
+  | Bad_code_point _ -> main {|x = "\u{41}"
+|}
+  | Tab -> main "x =\t1\n"
+  | Unknown_operator _ -> main {|x = 4 >- 2
+|}
+  | Underscore_name _ -> main {|first _x = 1
 |}
   | Too_many_tuple_parts _ -> main {|x = ( 1, 2, 3, 4 )
 |}
@@ -213,6 +226,7 @@ let name_kinds : (string * Reporting.Name_error.t) list =
     ("unknown-module", Unknown_module { qualifier = "Tuplee"; near = [] });
     ( "not-exposed",
       Not_exposed { module_name = "Paint"; name = "secret"; near = [] } );
+    ("unknown-export", Unknown_export { kind = Value; name = "showm"; near = [] });
     ("ctors-not-exposed", Ctors_not_exposed { module_name = "Paint"; type_name = "Colour" });
     ("ambiguous", Ambiguous { name = "thing"; modules = [ "One"; "Two" ] });
     ( "unknown-kernel",
@@ -240,6 +254,12 @@ let syntax_kinds : (string * Reporting.Syntax_error.t) list =
     ("crowded-character", Crowded_character);
     ("unknown-escape", Unknown_escape { found = "q" });
     ("number-too-big", Number_too_big { found = "99999999999999999999" });
+    ("leading-zeros", Leading_zeros);
+    ("weird-number", Weird_number { found = "1_000" });
+    ("bad-code-point", Bad_code_point { digits = "41" });
+    ("tab", Tab);
+    ("unknown-operator", Unknown_operator { found = ">-" });
+    ("underscore-name", Underscore_name { found = "_x" });
     ("too-many-tuple-parts", Too_many_tuple_parts { given = 4 });
     ("module-name-mismatch", Module_name_mismatch { expected = "Main" });
     ("endless-shader", Endless_shader);

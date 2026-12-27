@@ -106,7 +106,7 @@ module Exposed = struct
   type item = Value of string | Type of { name : string; ctors_exposed : bool }
   [@@deriving show]
 
-  type t = All | Only of item list [@@deriving show]
+  type t = All | Only of item Data.Located.t list [@@deriving show]
 
   let of_frontend (exposing : Frontend.Exposing.t) =
     match exposing with
@@ -115,14 +115,14 @@ module Exposed = struct
         Only
           (List.map
              (function
-               | Frontend.Exposing.Lower name -> Value (Data.Located.unwrap name)
+               | Frontend.Exposing.Lower name -> Data.Located.map (fun name -> Value name) name
                | Frontend.Exposing.Upper { name; privacy } ->
                    let ctors_exposed =
                      match privacy with
                      | Frontend.Exposing.Public _ -> true
                      | Frontend.Exposing.Private -> false
                    in
-                   Type { name = Data.Located.unwrap name; ctors_exposed })
+                   Data.Located.map (fun name -> Type { name; ctors_exposed }) name)
              items)
 end
 
@@ -695,8 +695,8 @@ module Exports = struct
                  m.type_aliases;
         }
     | Only items ->
-        let add acc (item : Exposed.item) =
-          match item with
+        let add acc (item : Exposed.item Data.Located.t) =
+          match item.thing with
           | Value name -> { acc with terms = Names.add name acc.terms }
           | Type { name; ctors_exposed } ->
               let visible = exported_type ~ctors_exposed name in

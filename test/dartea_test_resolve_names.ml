@@ -17,6 +17,7 @@ let without_suggestions (problem : Reporting.Error.problem) =
   match problem with
   | Name (Unbound_value found) ->
       Reporting.Error.Name (Unbound_value { found with near = [] })
+  | Name (Unknown_export found) -> Name (Unknown_export { found with near = [] })
   | Name (Unknown_constructor found) ->
       Name (Unknown_constructor { found with near = [] })
   | Name (Unknown_type found) -> Name (Unknown_type { found with near = [] })

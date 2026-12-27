@@ -1,0 +1,8 @@
+-- UNKNOWN EXPORT ----------------------------------------------------- Main.elm
+
+You are trying to expose a value named `showm` but I cannot find its definition.
+
+1| module Main exposing (shown, showm)
+                                ^^^^^
+
+Maybe you want `shown` instead?

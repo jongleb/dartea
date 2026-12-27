@@ -1,0 +1,9 @@
+-- UNKNOWN OPERATOR --------------------------------------------------- Main.elm
+
+I do not recognize the `>-` operator.
+
+1| x = 4 >- 2
+         ^^
+
+Check its spelling, or put a space between two operators that stand side by
+side.

@@ -538,11 +538,74 @@ let law_literals_keep_their_value =
     ]
   |> Dartea_test_library_laws.law ~imports:[] "A literal"
 
+let law_open_records_keep_every_field =
+  let labels = [ "a"; "b"; "c"; "d"; "e" ] in
+  let gen_some low = Gen.bind (Gen.int_range low 5) (fun size -> Gen.map (List.take size) (Gen.shuffle_list labels)) in
+  let gen_step = Gen.bind (gen_some 1) (fun known -> Gen.map (fun size -> (known, List.take size known)) (Gen.int_range 1 (List.length known))) in
+  let steps_over fields = List.filter (fun (known, _) -> List.for_all (fun label -> List.mem label fields) known) in
+  let commas write items = String.concat ", " (List.map write items) in
+  let source (fields, steps) =
+    let step at (known, changed) =
+      let opened = Printf.sprintf "{ r | %s }" (commas (fun label -> label ^ " : Int") known) in
+      Printf.sprintf "step%d : %s -> %s\nstep%d record =\n    { record | %s }\n" at opened opened at
+        (commas (fun label -> Printf.sprintf "%s = record.%s + %d" label label (at + 1)) changed)
+    in
+    String.concat "\n"
+      ([ "module Main exposing (..)\n" ] @ List.mapi step steps
+      @ [
+          Printf.sprintf "answer start =\n    let\n        last =\n            { %s }%s\n    in\n    [ %s ]\n"
+            (commas (fun label -> label ^ " = start") fields)
+            (String.concat "" (List.mapi (fun at _ -> Printf.sprintf " |> step%d" at) steps))
+            (commas (fun label -> "String.fromInt last." ^ label) fields);
+          "shown =\n    String.join \",\" (answer 5)\n";
+        ])
+  in
+  Test.make ~name:"a function over an open record keeps the fields it does not name" ~count:60 ~print:source
+    (Gen.map2 (fun fields steps -> (fields, steps_over fields steps)) (gen_some 1)
+       (Gen.list_size (Gen.int_range 1 8) gen_step))
+    (fun (fields, steps) ->
+      let wanted label =
+        List.fold_left ( + ) 5
+          (List.mapi (fun at (_, changed) -> if List.mem label changed then at + 1 else 0) steps)
+      in
+      String.equal
+        (Printf.sprintf "%S" (String.concat "," (List.map (fun label -> string_of_int (wanted label)) fields)))
+        (Node_runner.evaluate
+           ~compiled:(Node_runner.output_of (Dartea.Compiler.compile_source (source (fields, steps))))
+           ~expr:"Main.shown"))
+
+let law_strict_reading =
+  let digits = Gen.string_size ~gen:(Gen.char_range '1' '9') (Gen.int_range 1 4) in
+  let around = Gen.map2 (fun before after -> (before, after)) digits digits in
+  let gen =
+    Gen.oneof
+      [
+        Gen.map (fun (one, other) -> one ^ "_" ^ other) around;
+        Gen.map (fun number -> "0" ^ number) digits;
+        Gen.map (fun number -> number ^ ".") digits;
+        Gen.map (fun number -> "identity " ^ number ^ "x") digits;
+        Gen.map (fun number -> "0x" ^ number ^ "G") digits;
+        Gen.map (fun number -> "(\\_x" ^ number ^ " -> 1) 2") digits;
+        Gen.map (Printf.sprintf "\"\\u{%s}\"") (Gen.string_size ~gen:(Gen.char_range '1' '9') (Gen.int_range 1 3));
+        Gen.map (Printf.sprintf "\"\\u{000%s}\"") (Gen.string_size ~gen:(Gen.char_range '1' '9') (Gen.int_range 4 6));
+        Gen.map (fun (one, other) -> Printf.sprintf "\"%s\n%s\"" one other) around;
+        Gen.map (fun (one, other) -> Printf.sprintf "%s\t+ %s" one other) around;
+        Gen.map3
+          (fun one other operator -> Printf.sprintf "%s %s %s" one operator other)
+          digits digits
+          (Gen.oneof_list [ ">-"; "+-"; "*-"; "<-"; "&&-"; "<|-"; "//-"; "^-"; "-+"; "=>>"; "<>"; "===" ]);
+        Gen.map (fun letter -> Printf.sprintf "\"\\%c\"" letter) (Gen.oneof_list [ 'b'; ' '; '0'; 'a'; 'x' ]);
+      ]
+  in
+  let written = Printf.sprintf "module Main exposing (..)\n\n\nx =\n    %s\n" in
+  Test.make ~name:"text that Elm does not read is refused" ~count:300 ~print:written gen (fun text ->
+      not (List.is_empty (Dartea.Compiler.compile_source (written text)).errors))
+
 let suite =
   QCheck_ounit.to_ounit2_test_list
     [
       law_operators_bind_like_elm;
       law_case_reports_exactly_what_is_missed;
       law_names_resolve_like_elm;
-      law_literals_keep_their_value;
+      law_literals_keep_their_value; law_open_records_keep_every_field; law_strict_reading;
     ]

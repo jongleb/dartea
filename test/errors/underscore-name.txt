@@ -1,0 +1,9 @@
+-- UNEXPECTED NAME ---------------------------------------------------- Main.elm
+
+Names cannot start with an underscore like `_x` does:
+
+1| first _x = 1
+         ^^
+
+You can either have an underscore like _ to ignore the value, or you can have a
+name like x to use the matched value.

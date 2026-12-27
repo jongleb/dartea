@@ -1,0 +1,8 @@
+-- BAD UNICODE ESCAPE ------------------------------------------------- Main.elm
+
+Every code point needs four to six digits:
+
+1| x = "\u{41}"
+         ^^^^^
+
+Try \u{0041} instead?

@@ -665,8 +665,7 @@ let whitespace_tests =
       "several_blank_lines_between_decls"
       "\na: Int\na = 1\n\n\n\nb: Int\nb = 2\n";
     ok "trailing_whitespace_on_lines" "\nf: Int   \nf = 1   \n";
-    (* Tabs are accepted as indentation. *)
-    ok "tabs_as_indentation" "\nf: Int\nf = case x of\n\tA -> 1\n\tB -> 2\n";
+    rejects "tabs_as_indentation" "\nf: Int\nf = case x of\n\tA -> 1\n\tB -> 2\n";
     (* No trailing newline: EOF must still close the open block. *)
     ok "no_trailing_newline" "\nf: Int\nf = 1";
     ok "empty_input" "";
