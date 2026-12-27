@@ -6,9 +6,14 @@ let indent n = String.make (n * indent_level) ' '
 
 let escaped_string text =
   let buffer = Buffer.create (String.length text + 2) in
-  String.iter
-    (fun character ->
+  let next index =
+    if index + 1 < String.length text then Some text.[index + 1] else None
+  in
+  String.iteri
+    (fun index character ->
       match character with
+      | '<' when List.mem (next index) [ Some '/'; Some '!' ] ->
+          Buffer.add_string buffer "\\x3c"
       | '"' -> Buffer.add_string buffer "\\\""
       | '\\' -> Buffer.add_string buffer "\\\\"
       | '\n' -> Buffer.add_string buffer "\\n"
