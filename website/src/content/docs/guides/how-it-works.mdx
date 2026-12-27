@@ -25,6 +25,8 @@ dartea ships its own `Html`, compiler and runtime together. That lets the compil
   </Card>
 </CardGrid>
 
+To see this for a program of your own, open the JavaScript tab in the [playground](../../playground/).
+
 There is no tree diff and no walk over the whole page. An update costs as many checks as there are holes whose inputs changed.
 
 ## Why one check is enough
@@ -56,5 +58,5 @@ The output is the JavaScript people write today: ES modules, `const`, arrow func
 Dead code is removed across modules and packages. A declaration nobody reaches from your program does not reach the browser.
 
 <Aside type="note" title="How big is it?">
-The counter from `dartea init`, built to a single script, is about 32 KB, or 8 KB gzipped. Most of that is the runtime, which stays the same size as the program grows.
+The counter from `dartea init`, built to a single script, is about 42 KB, or 10 KB gzipped. With `--minify` it is about 20 KB, or 8 KB gzipped. Most of that is the runtime.
 </Aside>

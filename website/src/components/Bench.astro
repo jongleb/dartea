@@ -1,0 +1,23 @@
+---
+const scores = [
+	{ name: 'vanilla', score: 1.0 },
+	{ name: 'Solid', score: 1.12 },
+	{ name: 'Svelte', score: 1.12 },
+	{ name: 'dartea', score: 1.18 },
+	{ name: 'Elm', score: 1.52 },
+	{ name: 'React', score: 1.58 },
+];
+const slowest = Math.max(...scores.map(({ score }) => score));
+---
+
+<dl class="bench not-content">
+	{scores.map(({ name, score }) => (
+		<div class:list={['bench-row', { ours: name === 'dartea' }]}>
+			<dt>{name}</dt>
+			<dd>
+				<span class="bench-track"><span class="bench-bar" style={`width:${(100 * score) / slowest}%`} /></span>
+				<span>{score.toFixed(2)}</span>
+			</dd>
+		</div>
+	))}
+</dl>

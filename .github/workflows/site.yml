@@ -3,7 +3,15 @@ name: site
 on:
   push:
     branches: ["main"]
-    paths: ["website/**", ".github/workflows/site.yml"]
+    paths:
+      - "website/**"
+      - "lib/**"
+      - "playgrounds/todomvc/**"
+      - "playgrounds/webgl/**"
+      - "NOTICE"
+      - "dune-project"
+      - "dartea.opam"
+      - ".github/workflows/site.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +35,23 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
 
+      - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.4.0"
+
+      - run: opam install . --deps-only
+
+      - run: opam install js_of_ocaml
+
       - run: npm ci
+        working-directory: website
+
+      - run: npm run compiler
+        working-directory: website
+
+      - run: npm test
         working-directory: website
 
       - run: npm run build

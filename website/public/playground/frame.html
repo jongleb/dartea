@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Preview</title>
+		<style>
+			body {
+				margin: 1.25rem;
+				font: 1rem/1.5 system-ui, sans-serif;
+			}
+		</style>
+		<script>
+			const send = (message) => parent.postMessage(message, "*");
+			const show = (value) => {
+				if (typeof value === "string") return value;
+				try {
+					return JSON.stringify(value) ?? String(value);
+				} catch {
+					return String(value);
+				}
+			};
+			const report = (level, values) => send({ kind: "line", level, text: values.map(show).join(" ") });
+
+			for (const level of ["log", "info", "warn", "error"]) {
+				const print = console[level];
+				console[level] = (...values) => {
+					print(...values);
+					report(level === "error" ? "error" : "log", values);
+				};
+			}
+			addEventListener("error", ({ message }) => report("error", [message]));
+			addEventListener("unhandledrejection", ({ reason }) => report("error", [String(reason)]));
+
+			const paint = (theme) => {
+				document.documentElement.style.colorScheme = theme;
+			};
+
+			const run = ({ script, chunks, page }) => {
+				const map = document.createElement("script");
+				map.type = "importmap";
+				map.textContent = JSON.stringify({
+					imports: Object.fromEntries(
+						chunks.map(({ name, content }) => [
+							new URL(name, document.baseURI).href,
+							URL.createObjectURL(new Blob([content], { type: "text/javascript" })),
+						]),
+					),
+				});
+				const program = document.createElement("script");
+				program.textContent = script;
+				const fragment = document.createRange().createContextualFragment(page);
+				const head = [...fragment.children].filter((child) => child.matches("style, link, meta, title"));
+				document.head.append(map, program, ...head);
+				document.body.append(fragment);
+			};
+
+			addEventListener("message", ({ source, data }) => {
+				if (source !== parent) return;
+				if (data.kind === "theme") paint(data.theme);
+				if (data.kind === "run") {
+					paint(data.theme);
+					run(data);
+				}
+			});
+			addEventListener("DOMContentLoaded", () => send({ kind: "ready" }));
+		</script>
+	</head>
+	<body></body>
+</html>

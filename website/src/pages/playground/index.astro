@@ -1,0 +1,75 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { examples } from '../../playground/examples';
+import '../../styles/playground.css';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<StarlightPage
+	frontmatter={{
+		title: 'Playground',
+		description: 'Write Elm, see it run and read the JavaScript dartea makes from it. The compiler runs in your browser.',
+		template: 'splash',
+		hero: {},
+		pagefind: false,
+	}}
+>
+	<div id="playground" class="playground not-content" data-frame={`${base}playground/frame.html`} data-outcome="load">
+		<div class="bar">
+			<h1 id="_top">Playground</h1>
+			<label for="example">Example</label>
+			<select id="example">
+				<option value="" hidden>Your code</option>
+				{examples.map(({ id, label }) => <option value={id}>{label}</option>)}
+			</select>
+			<p id="status" role="status">Loading the compiler</p>
+			<button id="share" class="primary" type="button" aria-live="polite">Share</button>
+		</div>
+		<p id="notice" class="notice" role="alert" hidden>
+			This link does not hold a program I can read. It may have been cut. Here is the counter instead.
+		</p>
+		<noscript><p class="notice">The playground runs the compiler in your browser, so it needs JavaScript.</p></noscript>
+
+		<section class="pane source" aria-label="Source">
+			<div class="tabs">
+				<div role="tablist" aria-label="Source files">
+					<button role="tab" type="button" id="tab-main" aria-controls="main-editor" aria-selected="true">Main.elm</button>
+					<button role="tab" type="button" id="tab-page" aria-controls="page-editor" aria-selected="false" tabindex="-1">Page</button>
+				</div>
+			</div>
+			<div class="panel" role="tabpanel" id="main-editor" aria-labelledby="tab-main"></div>
+			<div class="panel" role="tabpanel" id="page-editor" aria-labelledby="tab-page" hidden></div>
+		</section>
+
+		<section class="pane result" aria-label="Result">
+			<div class="tabs">
+				<div role="tablist" aria-label="Result">
+					<button role="tab" type="button" id="tab-preview" aria-controls="preview" aria-selected="true">Preview</button>
+					<button role="tab" type="button" id="tab-javascript" aria-controls="javascript" aria-selected="false" tabindex="-1">JavaScript</button>
+				</div>
+				<button id="restart" type="button" class="quiet">Restart</button>
+			</div>
+			<div class="panel view" role="tabpanel" id="preview" aria-labelledby="tab-preview">
+				<div id="stage"></div>
+				<div id="warnings"></div>
+				<details id="console" hidden>
+					<summary>Console, <span id="console-count">0 lines</span></summary>
+					<div id="lines" tabindex="0" role="log"></div>
+				</details>
+			</div>
+			<div class="panel view" role="tabpanel" id="javascript" aria-labelledby="tab-javascript" hidden>
+				<div class="module">
+					<label for="module">Module</label>
+					<select id="module"></select>
+				</div>
+				<div id="output-editor"></div>
+			</div>
+			<div id="reports" class="reports"></div>
+		</section>
+	</div>
+</StarlightPage>
+
+<script>
+	import '../../playground/main';
+</script>

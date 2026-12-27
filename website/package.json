@@ -5,15 +5,30 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
+    "compiler": "opam exec -- dune build --root .. --profile playground --build-dir _build_playground ./website/compiler/playground.bc.js",
+    "test": "node --test 'test/*.test.ts'",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.42.6",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@lezer/highlight": "^1.2.5",
     "astro": "^7.2.10",
+    "codemirror": "^6.0.2",
     "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.1"
   }
 }

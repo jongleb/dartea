@@ -1,0 +1,9 @@
+(executable
+ (name playground)
+ (enabled_if
+  (= %{profile} playground))
+ (modes js)
+ (js_of_ocaml
+  (flags --opt=2)
+  (javascript_files integer.js))
+ (libraries dartea reporting project data diagnostic js_of_ocaml))

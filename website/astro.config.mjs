@@ -5,6 +5,8 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
 	site: 'https://jongleb.github.io',
 	base: '/dartea',
+	server: { headers: { 'Access-Control-Allow-Origin': '*' } },
+	vite: { server: { fs: { allow: ['..'] } } },
 	integrations: [
 		starlight({
 			title: 'dartea',
@@ -20,6 +22,10 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { name: 'twitter:image', content: 'https://jongleb.github.io/dartea/brand/dartea-card.png' } },
 				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/dartea/brand/apple-touch-icon.png' } },
 			],
+			components: {
+				Header: './src/components/Header.astro',
+				Hero: './src/components/Blank.astro',
+			},
 			favicon: '/favicon.svg',
 			customCss: ['@fontsource-variable/inter', '@fontsource-variable/jetbrains-mono', './src/styles/theme.css'],
 			social: [

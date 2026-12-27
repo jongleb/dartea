@@ -18,7 +18,7 @@ Refuses to run if the folder already has a `dartea.json` or an `elm.json`.
 ## `dartea make`
 
 ```sh
-dartea make [TARGET] [--output=FILE]
+dartea make [TARGET] [--output=FILE] [--minify]
 ```
 
 Compiles Elm into JavaScript.
@@ -27,6 +27,7 @@ Compiles Elm into JavaScript.
 | --- | --- |
 | `TARGET` | A single `.elm` file to start from, or a source folder. Defaults to the current folder. |
 | `--output=FILE` | Where to write the result. Defaults to `index.html`. |
+| `--minify` | Write the script of a `.js` or `.html` output minified. |
 
 The extension of `--output` decides what is produced:
 
@@ -36,6 +37,8 @@ The extension of `--output` decides what is produced:
 | `app.js` | A script that defines the global `Dartea` |
 | `/dev/null` | Nothing. Only type checks. |
 | anything else | A folder with one `.mjs` file per module |
+
+With `--minify` the script has no whitespace and no comments, local names are short, and everything is wrapped in a function so only `Dartea` is global. It does not touch a folder of modules: your bundler minifies those.
 
 ## `dartea install`
 

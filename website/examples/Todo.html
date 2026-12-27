@@ -1,0 +1,4 @@
+<script>
+  const app = Dartea.Main.init({ flags: null });
+  app.ports.setStorage.subscribe((state) => console.log("setStorage", state));
+</script>

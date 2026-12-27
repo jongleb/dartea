@@ -29,7 +29,7 @@ elm make src/Main.elm --output=index.html
 npx dartea make src/Main.elm --output index.html
 ```
 
-`dartea make` takes the same shape of arguments as `elm make`, and the extension of `--output` chooses a page, a script or a folder of modules.
+There is no `--optimize` flag: every build is optimised, and `--minify` makes the script smaller. The extension of `--output` chooses a page, a script or a folder of modules.
 
 ### Build tools
 
@@ -40,7 +40,7 @@ npx dartea make src/Main.elm --output index.html
 dartea reads `dartea.json`. Without one, it reads `elm.json`: its `source-directories` and the exact versions of its dependencies. `dartea install` downloads those from package.elm-lang.org, the same way `elm` does: the zip from GitHub, checked against the hash the registry gives. Packages dartea brings itself, like `elm/core` or `elm/html`, are not downloaded.
 
 <Aside type="caution">
-A package written against the runtime of Elm, with kernel JavaScript or an effect module, cannot run on dartea. `elm-explorations/markdown` is such a package, and dartea does not bring its own version of it yet. `elm/parser`, `elm/svg`, `elm/random`, `elm/regex`, `elm/bytes`, `elm/file`, `elm-explorations/linear-algebra` and `elm-explorations/webgl` are such packages too, but dartea brings its own. `[glsl| … |]` shader blocks compile as they do in Elm. `install` names the package and stops. Packages written in plain Elm, which is most of the community, work.
+A package written against the runtime of Elm, with kernel JavaScript or an effect module, cannot run on dartea. `install` names the package and stops. `elm-explorations/markdown` is one of them. The other packages of that kind in the table below come with dartea, in its own version. Packages written in plain Elm work.
 </Aside>
 
 ## Standard library
@@ -53,7 +53,7 @@ A package written against the runtime of Elm, with kernel JavaScript or an effec
 | `elm/json` | Ready |
 | `elm/url` | Ready |
 | `elm/http` | Ready, without `Bytes` and `File` bodies |
-| `elm/time` | Partly |
+| `elm/time` | Partly: `Posix`, `every`, `millisToPosix` and `posixToMillis`. No `now`, `here` or time zones. |
 | `elm/random` | Ready |
 | `elm/parser` | Ready |
 | `elm/svg` | Ready |
@@ -61,6 +61,11 @@ A package written against the runtime of Elm, with kernel JavaScript or an effec
 | `elm/bytes` | Ready |
 | `elm/file` | Ready |
 | `elm/virtual-dom` | Ready, through `Html` |
+| `elm-explorations/webgl` | Ready |
+| `elm-explorations/linear-algebra` | Ready |
+| `elm-explorations/markdown` | Missing |
+
+`[glsl| … |]` shader blocks compile as they do in Elm.
 
 ## Differences you might notice
 

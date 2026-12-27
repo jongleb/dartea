@@ -1,0 +1,6 @@
+<div id="app"></div>
+<script>
+  const app = Dartea.Main.init({ node: document.getElementById("app") });
+  const yen = new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY" });
+  app.ports.ask.subscribe((amount) => app.ports.answer.send(yen.format(amount)));
+</script>

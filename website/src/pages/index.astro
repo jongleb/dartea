@@ -1,0 +1,147 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code } from '@astrojs/starlight/components';
+import counter from '../../examples/Counter.elm?raw';
+import mismatch from '../../examples/Mismatch.elm?raw';
+import Bench from '../components/Bench.astro';
+import { build, compile } from '../landing/compiler';
+import { parseReport } from '../playground/report';
+import '../styles/playground.css';
+import '../styles/landing.css';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const { script, main } = build(counter);
+const view = counter.slice(counter.indexOf('view :'), counter.indexOf('main :')).trim();
+const template = main.slice(main.indexOf('const $$form0'), main.indexOf('const update')).trim();
+const verdict = compile(mismatch);
+const reports = verdict.kind === 'refused' ? verdict.reports : [];
+---
+
+<StarlightPage
+	frontmatter={{
+		title: 'dartea',
+		description: 'An Elm compiler. Modern JavaScript output. No virtual DOM.',
+		template: 'splash',
+		hero: {},
+		head: [{ tag: 'title', content: 'dartea, an Elm compiler with no virtual DOM' }],
+	}}
+>
+	<div class="landing not-content">
+		<section class="opening">
+			<div class="pitch">
+				<h1 id="_top">Elm, compiled for today’s browser</h1>
+				<p>
+					dartea is an Elm compiler written in OCaml. Your code, its types and its error messages stay the same.
+					The output is modern JavaScript that updates the page without a virtual DOM.
+				</p>
+				<div class="actions">
+					<a class="action primary" href={`${base}playground/`}>Open the playground</a>
+					<a class="action" href={`${base}guides/getting-started/`}>Get started</a>
+				</div>
+			</div>
+			<div class="specimen">
+				<div id="specimen-app"></div>
+				<div class="log">
+					<p>This counter is Elm compiled by dartea. Press a button and see what changes in the DOM.</p>
+					<p id="specimen-summary" role="status">Text writes: 0. Nodes created: 0.</p>
+					<ol id="specimen-writes"></ol>
+				</div>
+			</div>
+		</section>
+
+		<section>
+			<h2>The view becomes a template</h2>
+			<p class="lead">
+				The compiler reads the shape of <code>view</code>. The <code>div</code> and the buttons go into one template that is cloned once.
+				The number is a hole with a direct link to its DOM node. On an update the runtime compares <code>model</code> with
+				the last one and writes the text only when it changed.
+			</p>
+			<div class="pair">
+				<Code code={view} lang="elm" title="Main.elm" />
+				<Code code={template} lang="js" title="Main.mjs" wrap />
+			</div>
+			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
+		</section>
+
+		<section class="split">
+			<div>
+				<h2>The error messages you know</h2>
+				<p class="lead">
+					Same syntax, same type system, same way of explaining a mistake. This is what dartea says about
+					an <code>Int</code> joined to a <code>String</code>.
+				</p>
+				<p><a href={`${base}playground/#example=mismatch`}>Fix this error in the playground</a></p>
+			</div>
+			<div class="terminal">
+				{reports.map(({ text }) => (
+					<pre class="report" tabindex="0">{parseReport(text).map((part) => <span data-colour={part.colour}>{part.text}</span>)}</pre>
+				))}
+			</div>
+		</section>
+
+		<section>
+			<h2>What changes after the type checker</h2>
+			<table>
+				<thead>
+					<tr><th scope="col">In your Elm code</th><th scope="col">In the output</th></tr>
+				</thead>
+				<tbody>
+					<tr><td>A module</td><td>An ES module with <code>const</code> and arrow functions</td></tr>
+					<tr><td><code>view</code></td><td>A DOM template and the list of its holes</td></tr>
+					<tr><td><code>Task</code></td><td>An <code>async</code> function that takes an <code>AbortSignal</code></td></tr>
+					<tr><td><code>Http</code></td><td><code>fetch</code> with a timeout signal</td></tr>
+					<tr><td>Code nobody calls</td><td>Nothing. It is removed across modules and packages</td></tr>
+				</tbody>
+			</table>
+		</section>
+
+		<section class="split">
+			<div>
+				<h2>Speed on <span class="whole">js-framework-benchmark</span></h2>
+				<p class="lead">
+					Weighted geometric mean of slowdowns, keyed results. Lower is better.
+				</p>
+				<p class="fine">
+					Official runner, official implementations of the other frameworks. Apple M5, headless Chrome, August 30, 2026.
+					One machine, not the published table. <a href={`${base}guides/benchmarks/`}>How it was measured</a>
+				</p>
+			</div>
+			<Bench />
+		</section>
+
+		<section class="split">
+			<div>
+				<h2>Start a project</h2>
+				<p class="lead">
+					The compiler installs from npm on macOS and on Linux with glibc. Packages come from npm too, and plain Elm packages
+					install from <code>elm.json</code>.
+				</p>
+				<p>
+					Moving an existing project? <a href={`${base}guides/coming-from-elm/`}>See what is ready and what is missing</a>
+				</p>
+			</div>
+			<Code
+				lang="sh"
+				code={'npm install --save-dev @dartea/cli\nnpx dartea init\nnpx dartea make src/Main.elm --output index.html'}
+			/>
+		</section>
+
+		<div class="closing">
+			<p>
+				dartea is an independent project under the BSD 3-Clause licence. It is not part of the Elm project and Elm does not
+				endorse it. Parts of the standard library come from Elm packages by Evan Czaplicki.
+			</p>
+			<ul>
+				<li><a href="https://github.com/jongleb/dartea">GitHub</a></li>
+				<li><a href="https://www.npmjs.com/package/@dartea/cli">npm</a></li>
+				<li><a href={`${base}brand/`}>Brand</a></li>
+				<li><a href={`${base}dartea.LICENSE.txt`}>Licences</a></li>
+			</ul>
+		</div>
+	</div>
+	<script is:inline set:html={`(() => {\n${script}\nDartea.Main.init({ node: document.getElementById("specimen-app") });\n})();`} />
+</StarlightPage>
+
+<script>
+	import '../landing/specimen';
+</script>

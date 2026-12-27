@@ -1,0 +1,6 @@
+[
+  { "name": "Sencha", "celsius": 75, "minutes": 1 },
+  { "name": "Darjeeling", "celsius": 90, "minutes": 3 },
+  { "name": "Assam", "celsius": 95, "minutes": 4 },
+  { "name": "Rooibos", "celsius": 100, "minutes": 6 }
+]

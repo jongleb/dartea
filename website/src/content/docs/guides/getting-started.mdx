@@ -5,6 +5,8 @@ description: Install dartea, start a project and build it.
 
 import { Steps, Tabs, TabItem, Aside, FileTree } from '@astrojs/starlight/components';
 
+To try dartea without installing anything, open the [playground](../../playground/). It runs the same compiler in your browser.
+
 ## Install
 
 dartea ships as an npm package with a native binary inside. You need Node.js 18 or newer.
@@ -94,6 +96,12 @@ The extension of `--output` decides what you get.
   </TabItem>
 </Tabs>
 
+For a page or a script that goes to production, add `--minify`:
+
+```sh
+npx dartea make src/Main.elm --output app.js --minify
+```
+
 ## Ports and flags
 
 They work as in Elm. The global object is called `Dartea`, not `Elm`:
@@ -108,7 +116,7 @@ app.ports.save.subscribe((state) => {
 
 ## Licences in the output
 
-Some modules of the standard library come from `elm/core`, `elm/html`, `elm/browser`, `elm/url` and `elm/http`. When any of them ends up in your bundle, dartea writes `dartea.LICENSE.txt` next to it and adds a one line banner pointing there. Your own code stays yours to license.
+Many modules of the standard library come from Elm's own packages, such as `elm/core`, `elm/html` and `elm/browser`. When any of them ends up in your program, its licence has to travel with it. For a script or a folder of modules dartea writes `dartea.LICENSE.txt` next to the output, and a script also gets a one line banner pointing there. A page carries the text inside. Your own code stays yours to license.
 
 ## Next
 

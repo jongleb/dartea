@@ -13,6 +13,7 @@
 
 # Dune build artifacts
 /_build/
+/_build_playground/
 
 # Editor/IDE specific files
 *.merlin
