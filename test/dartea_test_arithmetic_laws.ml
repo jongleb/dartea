@@ -8,6 +8,7 @@ type number =
   | Product of number * number
   | Quotient of number * number
   | Square of number
+  | Power of number * int
 
 type comparison = Equal | Unequal | Less | Greater | At_most | At_least
 
@@ -31,6 +32,7 @@ let gen_number =
                gen_literal;
                Gen.map (fun one -> Negate one) (self (size - 1));
                Gen.map (fun one -> Square one) (self (size - 1));
+               Gen.map2 (fun one times -> Power (one, times)) (self (size - 1)) (Gen.int_range (-2) 3);
                both (fun one other -> Sum (one, other));
                both (fun one other -> Difference (one, other));
                both (fun one other -> Product (one, other));
@@ -55,6 +57,7 @@ let rec elm number =
   | Difference (one, other) -> Printf.sprintf "(%s - %s)" (elm one) (elm other)
   | Product (one, other) -> Printf.sprintf "(%s * %s)" (elm one) (elm other)
   | Quotient (one, other) -> Printf.sprintf "(%s / %s)" (elm one) (elm other)
+  | Power (one, times) -> Printf.sprintf "(%s ^ (%d))" (elm one) times
   | Square one -> Printf.sprintf "(let held = %s in held * held)" (elm one)
 
 let rec meaning number =
@@ -65,6 +68,7 @@ let rec meaning number =
   | Difference (one, other) -> meaning one -. meaning other
   | Product (one, other) -> meaning one *. meaning other
   | Quotient (one, other) -> meaning one /. meaning other
+  | Power (one, times) -> Float.pow (meaning one) (Float.of_int times)
   | Square one -> meaning one *. meaning one
 
 let elm_comparison comparison =
