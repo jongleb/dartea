@@ -583,6 +583,8 @@ let law_strict_reading =
         Gen.map (fun (one, other) -> one ^ "_" ^ other) around;
         Gen.map (fun number -> "0" ^ number) digits;
         Gen.map (fun number -> number ^ ".") digits;
+        Gen.map (fun number -> "- " ^ number) digits;
+        Gen.map (fun (one, other) -> Printf.sprintf "%s + (- %s)" one other) around;
         Gen.map (fun number -> "identity " ^ number ^ "x") digits;
         Gen.map (fun number -> "0x" ^ number ^ "G") digits;
         Gen.map (fun number -> "(\\_x" ^ number ^ " -> 1) 2") digits;

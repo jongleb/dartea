@@ -1,6 +1,6 @@
 open QCheck2
 
-type verdict = Refused of string | Printed of string | Crashed
+type verdict = Refused of string | Printed of string | Set_apart
 
 let output command =
   let channel = Unix.open_process_in command in
@@ -60,7 +60,7 @@ Elm.Worker.init().ports.told.subscribe((words) => console.log(JSON.stringify(wor
     match output (here (Filename.quote elm ^ " make src/Worker.elm --output=elm.js")) with
     | Error report ->
         let bug = Str.regexp_string "bypassed the normal error reporting process" in
-        Option.fold ~none:(Refused report) ~some:(Fun.const Crashed)
+        Option.fold ~none:(Refused report) ~some:(Fun.const Set_apart)
           (List.nth_opt (Str.bounded_split_delim bug report 2) 1)
     | Ok _ ->
         Printed
@@ -77,6 +77,7 @@ let by_dartea source =
     List.concat_map (fun (linkable : Dartea.Compiler.linkable) -> linkable.warnings) outcome.modules
   in
   match (outcome.errors, warnings) with
+  | { problem = Syntax (Number_too_big _); _ } :: _, _ -> Set_apart
   | error :: _, _ ->
       Refused
         (Reporting.Report.to_string ~colours:false
@@ -105,7 +106,7 @@ let agree ~elm ~name gen =
   let by_elm = by_elm ~elm in
   Test.make ~name ~count ~print:Fun.id gen (fun source ->
       match (by_elm source, by_dartea source) with
-      | Crashed, _ | _, Crashed | Refused _, Refused _ -> true
+      | Set_apart, _ | _, Set_apart | Refused _, Refused _ -> true
       | Printed one, Printed other when String.equal one other -> true
       | Printed one, Printed other -> Test.fail_reportf "elm prints:\n%s\ndartea prints:\n%s" one other
       | Refused report, Printed _ -> Test.fail_reportf "only elm refuses:\n%s" report

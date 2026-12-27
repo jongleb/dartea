@@ -26,8 +26,8 @@
     match
       (around (lexbuf.Lexing.lex_start_pos - 1), around lexbuf.Lexing.lex_curr_pos)
     with
-    | Some (' ' | '\n' | '\t' | '\r'), Some (' ' | '\n' | '\t' | '\r') -> MINUS
-    | Some (' ' | '\n' | '\t' | '\r'), Some _ -> NEGATE
+    | _, Some (' ' | '\n') -> SUBTRACT
+    | Some (' ' | '\n'), Some _ -> NEGATE
     | _ -> MINUS
 
   let position lexbuf = lexbuf.Lexing.lex_curr_p.Lexing.pos_cnum

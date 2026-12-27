@@ -33,6 +33,7 @@
 %token PLUS
 %token MINUS
 %token NEGATE
+%token SUBTRACT
 %token TIMES
 %token DIV
 %token IF
@@ -81,7 +82,7 @@
 %nonassoc EQ_EQ NOT_EQ GT LT GT_EQ LT_EQ
 %left PIPE_EQ
 %right CONCAT CONS
-%left PLUS MINUS PIPE_DOT
+%left PLUS MINUS SUBTRACT PIPE_DOT
 %left TIMES DIV IDIV
 %right SLASH_GT
 %right POW
@@ -433,6 +434,7 @@ expr_record_field:
 binop:
     | PLUS { "+" }
     | MINUS { "-" }
+    | SUBTRACT { "-" }
     | DIV { "/" }
     | IDIV { "//" }
     | POW { "^" }
