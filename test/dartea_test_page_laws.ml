@@ -209,11 +209,143 @@ main =
           (Gen.oneof_list [ "click"; "click"; "click"; "input"; "mousedown"; "ping"; "change" ])
           (Gen.oneof_list [ `Wait; `Wait; `Hurry ])))
 
+let gen_navigation =
+  let gen_url =
+    Gen.oneof_list
+      [
+        "/a"; "/a/b?q=1#w"; "?q=2"; "#part"; "#"; "/caf\xc3\xa9 x"; "https://site.test/start"; "//site.test/p"; "/";
+        "https://site.test:443/q"; "https://site.test:8080/p"; "http://site.test/"; "https://other.test/x"; "mailto:a@b.c"; "";
+      ]
+  in
+  let gen_own_url = Gen.oneof_list [ "/a"; "/a/b?q=1#w"; "?q=2"; "#part"; "/caf\xc3\xa9 x"; "/"; "https://site.test/start" ] in
+  let gen_command =
+    Gen.oneof
+      [
+        Gen.map (Printf.sprintf "Nav.pushUrl model.key \"%s\"") gen_own_url;
+        Gen.map (Printf.sprintf "Nav.replaceUrl model.key \"%s\"") gen_own_url;
+        Gen.map (Printf.sprintf "Nav.back model.key %d") (Gen.int_range 0 3);
+        Gen.map (Printf.sprintf "Nav.forward model.key %d") (Gen.int_range 0 3);
+        Gen.return "Cmd.none";
+      ]
+  in
+  let gen_attribute =
+    Gen.oneof_weighted
+      [
+        (6, Gen.map (Printf.sprintf "A.href \"%s\"") gen_url);
+        (1, Gen.oneof_list [ "A.target \"_blank\""; "A.target \"\""; "A.download \"\""; "A.class \"c\"" ]);
+        (2, Gen.map (Printf.sprintf "onClick (Told %d)") (Gen.int_range 0 3));
+        (1, Gen.map2 (Printf.sprintf "stopPropagationOn \"click\" (D.succeed ( Told %d, %s ))") (Gen.int_range 0 3) (Gen.oneof_list [ "True"; "False" ]));
+        (1, Gen.map2 (Printf.sprintf "preventDefaultOn \"click\" (D.succeed ( Told %d, %s ))") (Gen.int_range 0 3) (Gen.oneof_list [ "True"; "False" ]));
+      ]
+  in
+  let rec gen_node size =
+    let attributes = Gen.map (String.concat ", ") (Gen.list_size (Gen.int_range 0 3) gen_attribute) in
+    let children =
+      if size <= 0 then Gen.return "text \"x\""
+      else Gen.map (String.concat ", ") (Gen.list_size (Gen.int_range 1 3) (Gen.delay (fun () -> gen_node (size - 1))))
+    in
+    let whole tag = Gen.map2 (Printf.sprintf "node \"%s\" [ %s ] [ %s ]" tag) attributes children in
+    let link =
+      Gen.map3 (Printf.sprintf "node \"a\" [ A.href \"%s\", %s ] [ %s ]") gen_url
+        (Gen.map (String.concat ", ") (Gen.list_size (Gen.int_range 1 3) gen_attribute))
+        children
+    in
+    Gen.oneof_weighted
+      [
+        (4, link);
+        (2, whole "span");
+        (1, Gen.map (Printf.sprintf "(if List.length model.log > 2 then %s else text \"y\")") link);
+        (1, Gen.map (Printf.sprintf "Html.map identity (%s)") link);
+      ]
+  in
+  let source (told, asked) nodes =
+    let arms = List.mapi (fun at command -> Printf.sprintf "                %d ->\n                    %s\n" at command) told in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Browser.Navigation as Nav
+import Html exposing (Html, node, text)
+import Html.Attributes as A
+import Html.Events exposing (..)
+import Json.Decode as D
+import Url exposing (Url)
+
+
+type alias Model =
+    { key : Nav.Key, url : Url, log : List String }
+
+
+type Msg
+    = Asked Browser.UrlRequest
+    | Moved Url
+    | Told Int
+
+
+init : () -> Url -> Nav.Key -> ( Model, Cmd Msg )
+init _ url key =
+    ( { key = key, url = url, log = [] }, Cmd.none )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Asked (Browser.Internal url) ->
+            ( { model | log = ("in " ++ Url.toString url) :: model.log }, %s )
+
+        Asked (Browser.External href) ->
+            ( { model | log = ("out " ++ href) :: model.log }, Cmd.none )
+
+        Moved url ->
+            ( { model | url = url, log = ("at " ++ Url.toString url) :: model.log }, Cmd.none )
+
+        Told which ->
+            ( { model | log = ("told " ++ String.fromInt which) :: model.log }
+            , case which of
+%s
+                _ ->
+                    Cmd.none
+            )
+
+
+view : Model -> Browser.Document Msg
+view model =
+    { title = Url.toString model.url
+    , body = [ node "main" [] [ node "pre" [] [ text (String.join ", " model.log) ], %s ] ]
+    }
+
+
+main : Program () Model Msg
+main =
+    Browser.application
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = \_ -> Sub.none
+        , onUrlChange = Moved
+        , onUrlRequest = Asked
+        }
+|}
+      asked (String.concat "\n" arms) (String.concat ", " nodes)
+  in
+  Gen.map2
+    (fun source touches -> { source; touches })
+    (Gen.map2 source
+       (Gen.pair (Gen.list_size (Gen.return 4) gen_command)
+          (Gen.oneof_weighted [ (4, Gen.return "Nav.pushUrl model.key (Url.toString url)"); (1, gen_command) ]))
+       (Gen.list_size (Gen.int_range 1 4) (gen_node 2)))
+    (Gen.list_size (Gen.int_range 1 10)
+       (Gen.map2
+          (fun place event -> { place; event; settle = `Wait })
+          (Gen.int_range 0 60)
+          (Gen.oneof_weighted [ (12, Gen.return "click"); (1, Gen.return "ctrl"); (1, Gen.return "middle"); (2, Gen.return "back"); (2, Gen.return "forward") ])))
+
 let harness =
   {|console.warn = () => {};
-const { JSDOM } = require(process.argv[2]);
+const { JSDOM, VirtualConsole } = require(process.argv[2]);
 const { readFileSync } = require("node:fs");
 const touches = JSON.parse(process.argv[3]);
+const paced = process.argv[4] === "paced";
 const serial = (node) => {
   if (node.nodeType === 3) return node.data.replaceAll("<", "&lt;");
   if (node.nodeType !== 1) return "";
@@ -222,14 +354,14 @@ const serial = (node) => {
   return `<${node.localName}${attributes}${live}>${[...node.childNodes].map(serial).join("")}</${node.localName}>`;
 };
 const played = async (file, start) => {
-  const { window } = new JSDOM("<!DOCTYPE html><body><div id=host></div></body>", { runScripts: "outside-only", pretendToBeVisual: true });
+  const { window } = new JSDOM("<!DOCTYPE html><body><div id=host></div></body>", { url: "https://site.test/start", virtualConsole: new VirtualConsole(), runScripts: "outside-only", pretendToBeVisual: true });
   window.requestAnimationFrame = (callback) => setImmediate(() => callback(window.performance.now()));
   const faults = [];
   window.addEventListener("error", (event) => { faults.push(String(event.message)); });
   window.console.warn = () => {};
   window.eval(readFileSync(file, "utf8"));
   start(window, window.document.getElementById("host"));
-  const settled = async () => { for (let turn = 0; turn < 6; turn++) await new Promise(setImmediate); };
+  const settled = async () => { for (let turn = 0; turn < 6; turn++) { await new Promise(setImmediate); if (paced) await new Promise((next) => setTimeout(next, 1)); } };
   await settled();
   const root = () => window.document.querySelector("main");
   const seen = [serial(root())];
@@ -238,10 +370,19 @@ const played = async (file, start) => {
     if (all.length === 0) continue;
     const node = all[place % all.length];
     if (event === "input" && ["input", "textarea"].includes(node.localName)) node.value = "t" + place;
-    const fired = new window.Event(event, { bubbles: true, cancelable: true });
+    if (event === "back" || event === "forward") {
+      window.history[event]();
+      await settled();
+      seen.push(`${event} ${window.location.href} ${window.document.title} ${serial(root())}`);
+      continue;
+    }
+    const options = { bubbles: true, cancelable: true, ctrlKey: event === "ctrl", button: event === "middle" ? 1 : 0 };
+    const fired = ["click", "ctrl", "middle", "mousedown"].includes(event)
+      ? new window.MouseEvent(event === "mousedown" ? event : "click", options)
+      : new window.Event(event, options);
     node.dispatchEvent(fired);
     if (wait) await settled();
-    seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? serial(root()) : ""}`);
+    seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? `${window.location.href} ${window.document.title} ${serial(root())}` : ""}`);
   }
   await settled();
   seen.push(serial(root()), ...faults);
@@ -258,7 +399,7 @@ const played = async (file, start) => {
 
 let count = Option.fold ~none:30 ~some:int_of_string (Sys.getenv_opt "DARTEA_PAGE_LAWS")
 
-let law ~elm ~jsdom =
+let law ~elm ~jsdom (name, pace, scenarios) =
   let steps touches =
     Printf.sprintf "[%s]"
       (String.concat ","
@@ -272,16 +413,16 @@ let law ~elm ~jsdom =
       (let folder = Sample.folder () in
        Sample.written ~folder ~path:"elm.json"
          {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
-  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3" },
-    "indirect": { "elm/time": "1.0.0", "elm/url": "1.0.0", "elm/virtual-dom": "1.0.3" } },
+  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3", "elm/url": "1.0.0" },
+    "indirect": { "elm/time": "1.0.0", "elm/virtual-dom": "1.0.3" } },
   "test-dependencies": { "direct": {}, "indirect": {} } }|};
        Unix.mkdir (Filename.concat folder "src") 0o755;
        Sample.written ~folder ~path:"run.cjs" harness;
        folder)
   in
-  Test.make ~name:"a page shows what Elm's page shows after every event" ~count
+  Test.make ~name ~count
     ~print:(fun { source; touches } -> source ^ "\n" ^ steps touches)
-    gen_scenario
+    scenarios
     (fun { source; touches } ->
       let folder = Lazy.force folder in
       let here command =
@@ -299,7 +440,8 @@ let law ~elm ~jsdom =
       let verdict =
         String.trim
           (here
-             (Printf.sprintf "node run.cjs %s %s" (Filename.quote jsdom) (Filename.quote (steps touches))))
+             (Printf.sprintf "node run.cjs %s %s %s" (Filename.quote jsdom) (Filename.quote (steps touches))
+                (match pace with `Paced -> "paced" | `Prompt -> "prompt")))
       in
       if String.equal verdict "same" then true else Test.fail_reportf "%s" verdict)
 
@@ -497,9 +639,109 @@ console.log(fields.join("|") + ".");
       let actual = Dartea_test_delivery.printed_by ~program:(source shape) ~stub in
       if String.equal wanted actual then true else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
+let law_a_link_asks_before_it_tells =
+  let source layers =
+    let written at (kind, listener) inner =
+      Printf.sprintf "node \"%s\" [ %s ] [ %s ]"
+        (match kind with `Link -> "a" | `Plain -> "span")
+        (String.concat ", "
+           (List.filter_map Fun.id
+              [
+                (match kind with
+                 | `Link -> Some (Printf.sprintf "A.href \"https://site.test/%d\"" at)
+                 | `Plain -> None);
+                (match listener with
+                 | `Quiet -> None
+                 | `Tells -> Some (Printf.sprintf "onClick (Told %d)" at)
+                 | `Halts -> Some (Printf.sprintf "stopPropagationOn \"click\" (D.succeed ( Told %d, True ))" at));
+              ]))
+        inner
+    in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Html exposing (node, text)
+import Html.Attributes as A
+import Html.Events exposing (onClick, stopPropagationOn)
+import Json.Decode as D
+
+
+type Msg
+    = Asked Browser.UrlRequest
+    | Moved
+    | Told Int
+
+
+update msg model =
+    ( case msg of
+        Asked (Browser.Internal url) ->
+            model ++ "ask" ++ String.dropLeft 1 url.path ++ ","
+
+        Asked (Browser.External _) ->
+            model ++ "out,"
+
+        Moved ->
+            model ++ "moved,"
+
+        Told at ->
+            model ++ "tell" ++ String.fromInt at ++ ","
+    , Cmd.none
+    )
+
+
+main : Program () String Msg
+main =
+    Browser.application
+        { init = \_ _ _ -> ( "", Cmd.none )
+        , update = update
+        , view = \model -> { title = "", body = [ node "pre" [] [ text model ], %s ] }
+        , subscriptions = \_ -> Sub.none
+        , onUrlChange = \_ -> Moved
+        , onUrlRequest = Asked
+        }
+|}
+      (List.fold_right (fun (at, layer) inner -> written at layer inner)
+         (List.mapi (fun at layer -> (at, layer)) layers) "node \"b\" [] []")
+  in
+  let gen_layer = Gen.pair (Gen.oneof_list [ `Link; `Plain ]) (Gen.oneof_list [ `Quiet; `Quiet; `Tells; `Halts ]) in
+  Test.make ~name:"a link asks before its own listener is told, and a listener inside can stop it" ~count:60 ~print:source
+    (Gen.list_size (Gen.int_range 1 5) gen_layer)
+    (fun layers ->
+      let rec heard path =
+        match path with
+        | [] -> []
+        | (at, (kind, listener)) :: outer ->
+            let asks = match kind with `Link -> [ Printf.sprintf "ask%d," at ] | `Plain -> [] in
+            let told = Printf.sprintf "tell%d," at in
+            asks @ (match listener with `Quiet -> heard outer | `Tells -> told :: heard outer | `Halts -> [ told ])
+      in
+      let wanted = String.concat "" (heard (List.rev (List.mapi (fun at layer -> (at, layer)) layers))) ^ "." in
+      let stub =
+        Sample.dom
+        ^ {|Object.defineProperty(Made.prototype, "localName", { get() { return this.tag; } });
+Made.prototype.hasAttribute = function (name) { return name in this.attributes; };
+globalThis.window = { addEventListener: () => {} };
+globalThis.location = { href: "https://site.test/start" };
+const host = await mounted();
+fired(found(host, "b"), "click", { button: 0 });
+await new Promise((settle) => setTimeout(settle, 1));
+console.log(shown(found(host, "pre")) + ".");
+|}
+      in
+      let actual = Dartea_test_delivery.printed_by ~program:(source layers) ~stub in
+      if String.equal wanted actual then true else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
+
 let suite =
   Option.bind (Sys.getenv_opt "DARTEA_ELM") (fun elm ->
-      Option.map (fun jsdom -> law ~elm ~jsdom) (Sys.getenv_opt "DARTEA_JSDOM"))
-  |> Option.to_list
-  |> List.append [ law_events_climb_in_order; law_a_field_shows_the_model ]
+      Option.map
+        (fun jsdom ->
+          List.map (law ~elm ~jsdom)
+            [
+              ("a page shows what Elm's page shows after every event", `Prompt, gen_scenario);
+              ("an application goes where Elm's application goes", `Paced, gen_navigation);
+            ])
+        (Sys.getenv_opt "DARTEA_JSDOM"))
+  |> Option.value ~default:[]
+  |> List.append [ law_events_climb_in_order; law_a_field_shows_the_model; law_a_link_asks_before_it_tells ]
   |> QCheck_ounit.to_ounit2_test_list

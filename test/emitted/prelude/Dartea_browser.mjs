@@ -410,21 +410,18 @@ const $$sameOrigin = (one, other) =>
   one.host === other.host &&
   JSON.stringify(one.port_) === JSON.stringify(other.port_);
 
-const $$interceptLinks = (parse, dispatch, onUrlRequest) => {
-  document.addEventListener("click", (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button >= 1) return;
-    const anchor = event.target.closest?.("a");
-    if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
-    const href = anchor.href;
-    if (typeof href !== "string" || href === "") return;
-    event.preventDefault();
-    const next = parse(href);
-    const request =
-      next !== "Nothing" && $$sameOrigin($$currentUrl(parse), next._0)
-        ? { TAG: "Internal", _0: next._0 }
-        : { TAG: "External", _0: href };
-    dispatch(onUrlRequest(request));
-  });
+const $$followed = (parse, onUrlRequest) => (anchor, event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.button >= 1) return undefined;
+  if (anchor.target || anchor.hasAttribute("download")) return undefined;
+  const href = anchor.href;
+  if (typeof href !== "string" || href === "") return undefined;
+  event.preventDefault();
+  const next = parse(href);
+  return onUrlRequest(
+    next !== "Nothing" && $$sameOrigin($$currentUrl(parse), next._0)
+      ? { TAG: "Internal", _0: next._0 }
+      : { TAG: "External", _0: href },
+  );
 };
 
 const $$Browser$application = (parse, config) => ({
@@ -432,9 +429,9 @@ const $$Browser$application = (parse, config) => ({
   start: (flags, dispatch) => {
     const key = { TAG: "Key", notify: () => dispatch(config.onUrlChange($$currentUrl(parse))) };
     window.addEventListener("popstate", key.notify);
-    $$interceptLinks(parse, dispatch, config.onUrlRequest);
     return config.init(flags, $$currentUrl(parse), key);
   },
+  follow: $$followed(parse, config.onUrlRequest),
   step: (msg, model) => config.update(msg, model),
   page: (model) => {
     const shown = config.view(model);

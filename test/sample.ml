@@ -351,6 +351,7 @@ const fired = (node, type, extra = {}) => {
     type,
     bubbles,
     get target() { return current; },
+    get cancelBubble() { return halted; },
     stopPropagation() { stopped += 1; halted = true; },
     preventDefault() { prevented += 1; },
   };

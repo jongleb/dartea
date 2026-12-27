@@ -18,7 +18,7 @@ let expected =
     "elm_code 129/129 declarations, 23141/23141 bytes";
     "fib 4/4 declarations, 719/719 bytes";
     "http 130/135 declarations, 24430/24736 bytes";
-    "spa 125/130 declarations, 34581/34887 bytes";
+    "spa 125/130 declarations, 34442/34748 bytes";
     "todomvc 162/162 declarations, 30996/30996 bytes";
     "webgl 132/132 declarations, 36409/36409 bytes";
   ]
