@@ -956,6 +956,7 @@ app.ports.saved.subscribe((value) => heard.push(value));
 app.ports.arrived.send("fromJs");
 fired(tagged(host, "button")[0], "click");
 app.ports.arrived.send("more");
+await new Promise((settle) => setTimeout(settle));
 console.log(shown(host) + " | outgoing " + JSON.stringify(heard));
 |}
 

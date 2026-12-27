@@ -37,6 +37,8 @@ let suite =
          "test_mutation" >::: Dartea_test_mutation.suite;
          "test_blocks" >::: Dartea_test_blocks.suite;
          "test_block_laws" >::: Dartea_test_block_laws.suite;
+         "test_arithmetic_laws" >::: Dartea_test_arithmetic_laws.suite;
+         "test_port_laws" >::: Dartea_test_port_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;
          "test_glsl_api" >::: Dartea_test_glsl_api.suite;
          (* "test_infer" >::: Dartea_infer_test.suite; *)

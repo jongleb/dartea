@@ -127,12 +127,16 @@ const $$Task$perform = (toMsg, task) => ({
   _0: async (dispatch) => dispatch(toMsg(await task(new AbortController().signal))),
 });
 
-const $$ports = { outgoing: new Map(), incoming: new Map() };
+const $$ports = { outgoing: new Map(), incoming: new Map(), queue: undefined };
 
 const $$subscribers = (name) => {
   const found = $$ports.outgoing.get(name) ?? new Set();
   $$ports.outgoing.set(name, found);
   return found;
+};
+
+const $$transmit = (name, value) => {
+  for (const send of [...$$subscribers(name)]) send(value);
 };
 
 const $$Port$at = (name) => ({
@@ -141,8 +145,19 @@ const $$Port$at = (name) => ({
   send: (value) => $$ports.incoming.get(name)?.(value),
 });
 
-const $$Port$wiring = () =>
-  new Proxy({}, { get: (_holder, name) => $$Port$at(name) });
+const $$Port$wiring = () => {
+  if ($$ports.queue === undefined) {
+    $$ports.queue = [];
+    setTimeout(() => {
+      try {
+        for (const [name, value] of $$ports.queue) $$transmit(name, value);
+      } finally {
+        $$ports.queue = undefined;
+      }
+    });
+  }
+  return new Proxy({}, { get: (_holder, name) => $$Port$at(name) });
+};
 
 const $$Time$every = (interval, tagger) => ({
   TAG: "Listen",
