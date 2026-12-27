@@ -12,6 +12,7 @@ type t =
   | Empty_character
   | Crowded_character
   | Unknown_escape of { found : string }
+  | Number_too_big of { found : string }
   | Too_many_tuple_parts of { given : int }
   | Module_name_mismatch of { expected : string }
   | Endless_shader

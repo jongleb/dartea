@@ -1,0 +1,9 @@
+-- NUMBER TOO BIG ----------------------------------------------------- Main.elm
+
+I cannot hold a whole number as big as `99999999999999999999`:
+
+1| x = 99999999999999999999
+       ^^^^^^^^^^^^^^^^^^^^
+
+Whole numbers are exact only up to 9007199254740991. Write a Float like 1.0e20
+for anything this big.

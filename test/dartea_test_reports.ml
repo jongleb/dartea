@@ -136,6 +136,8 @@ let sample_of_syntax (problem : Reporting.Syntax_error.t) =
 |}
   | Unknown_escape _ -> main {|x = "a\q"
 |}
+  | Number_too_big _ -> main {|x = 99999999999999999999
+|}
   | Too_many_tuple_parts _ -> main {|x = ( 1, 2, 3, 4 )
 |}
   | Module_name_mismatch _ -> main {|module Deep.Thing exposing (..)
@@ -237,6 +239,7 @@ let syntax_kinds : (string * Reporting.Syntax_error.t) list =
     ("empty-character", Empty_character);
     ("crowded-character", Crowded_character);
     ("unknown-escape", Unknown_escape { found = "q" });
+    ("number-too-big", Number_too_big { found = "99999999999999999999" });
     ("too-many-tuple-parts", Too_many_tuple_parts { given = 4 });
     ("module-name-mismatch", Module_name_mismatch { expected = "Main" });
     ("endless-shader", Endless_shader);

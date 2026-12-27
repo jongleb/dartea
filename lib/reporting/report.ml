@@ -13,6 +13,7 @@ let title_of_syntax (problem : Syntax_error.t) =
   | Empty_character -> "EMPTY CHAR"
   | Crowded_character -> "CHAR TOO BIG"
   | Unknown_escape _ -> "UNKNOWN ESCAPE"
+  | Number_too_big _ -> "NUMBER TOO BIG"
   | Too_many_tuple_parts _ -> "BAD TUPLE"
   | Module_name_mismatch _ -> "NAME MISMATCH"
   | Endless_shader -> "ENDLESS SHADER"
@@ -952,6 +953,10 @@ let of_syntax_problem source region (problem : Syntax_error.t) =
       explain
         (Printf.sprintf "I do not know the escape %s:" (quote ("\\" ^ found)))
         "The escapes I know are \\n, \\t, \\r, \\b, \\\", \\', \\\\ and \\u{...}."
+  | Number_too_big { found } ->
+      explain
+        (Printf.sprintf "I cannot hold a whole number as big as %s:" (quote found))
+        "Whole numbers are exact only up to 9007199254740991. Write a Float like 1.0e20 for anything this big."
   | Too_many_tuple_parts { given } ->
       explain
         (Printf.sprintf

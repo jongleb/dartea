@@ -55,16 +55,26 @@
     | None -> position lexbuf
     | Some last -> position lexbuf - (String.length lexeme - last - 1)
 
-  let escaped lexbuf codes =
+  let whole lexbuf =
+    let found = Lexing.lexeme lexbuf in
+    match int_of_string_opt found with
+    | Some number -> Token (INT number)
+    | None -> reject lexbuf (Reporting.Syntax_error.Number_too_big { found })
+
+  let escaped lexbuf digits =
     let buffer = Buffer.create 4 in
+    let unknown () =
+      reject lexbuf (Reporting.Syntax_error.Unknown_escape { found = Lexing.lexeme lexbuf })
+    in
+    let code digits =
+      match int_of_string_opt ("0x" ^ digits) with Some code -> code | None -> unknown ()
+    in
     let add code =
       if Uchar.is_valid code then Buffer.add_utf_8_uchar buffer (Uchar.of_int code)
-      else
-        reject lexbuf
-          (Reporting.Syntax_error.Unknown_escape { found = Lexing.lexeme lexbuf })
+      else unknown ()
     in
     begin
-      match codes with
+      match List.map code digits with
       | [ high; low ]
         when 0xD800 <= high && high <= 0xDBFF && 0xDC00 <= low && low <= 0xDFFF ->
           add (0x10000 + ((high - 0xD800) lsl 10) + (low - 0xDC00))
@@ -170,8 +180,8 @@ rule token = parse
   | "||"            { Token (OR) }
   | ">"             { Token (GT) }
   | "<"             { Token (LT) }
-  | hexadecimal     { Token (INT (int_of_string (Lexing.lexeme lexbuf))) }
-  | int             { Token (INT (int_of_string (Lexing.lexeme lexbuf))) }
+  | hexadecimal     { whole lexbuf }
+  | int             { whole lexbuf }
   | float           { Token (FLOAT (float_of_string(Lexing.lexeme lexbuf))) }
   | "\"\"\""       { let start = token_start lexbuf in
                       Token (STRING (from_token_start lexbuf (block_string start ""))) }
@@ -254,9 +264,9 @@ rule token = parse
   and escape = parse
   | 'u' '{' (hex_digit+ as high) '}' '\\' 'u' '{' (hex_digit+ as low) '}'
                         { escaped lexbuf
-                            [ int_of_string ("0x" ^ high); int_of_string ("0x" ^ low) ] }
+                            [ high; low ] }
   | 'u' '{' (hex_digit+ as code) '}'
-                        { escaped lexbuf [ int_of_string ("0x" ^ code) ] }
+                        { escaped lexbuf [ code ] }
   | _                   { let str = Lexing.lexeme lexbuf in
                           try List.assoc str escaped_characters
                           with Not_found ->
