@@ -167,7 +167,7 @@ const $$Time$every = (interval, tagger) => ({
     return () => clearInterval(id);
   },
   _2: (dispatch, now) => dispatch(tagger(now)),
-  order: "given",
+  _3: "Given",
 });
 
 const $$nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -359,6 +359,7 @@ const $$Http$track = (tracker, toMsg) => ({
     return () => found.delete(emit);
   },
   _2: (dispatch, progress) => dispatch(toMsg(progress)),
+  _3: "Reversed",
 });
 
 const $$Http$toTask = (request) => async (signal) => {
@@ -499,6 +500,7 @@ const $$Browser$on = (node, event, decoder) => ({
     const decoded = decoder._0(happened);
     if (decoded.TAG === "Ok") dispatch(decoded._0);
   },
+  _3: "Reversed",
 });
 
 const $$frames = (key, step) => ({
@@ -516,6 +518,7 @@ const $$frames = (key, step) => ({
     return () => cancelAnimationFrame(handle);
   },
   _2: (dispatch, frame) => dispatch(step(frame.now, frame.previous)),
+  _3: "Reversed",
 });
 
 const $$Browser$onAnimationFrame = (toMsg) =>

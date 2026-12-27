@@ -10,7 +10,12 @@ type Raw
 type Sub msg
     = None
     | Batch (List (Sub msg))
-    | Listen String ((Raw -> ()) -> () -> ()) ((msg -> ()) -> Raw -> ())
+    | Listen String ((Raw -> ()) -> () -> ()) ((msg -> ()) -> Raw -> ()) Order
+
+
+type Order
+    = Given
+    | Reversed
 
 
 none : Sub msg
@@ -32,5 +37,5 @@ map tagger subscription =
         Batch subscriptions ->
             Batch (List.map (map tagger) subscriptions)
 
-        Listen key start deliver ->
-            Listen key start (\dispatch raw -> deliver (\value -> dispatch (tagger value)) raw)
+        Listen key start deliver order ->
+            Listen key start (\dispatch raw -> deliver (\value -> dispatch (tagger value)) raw) order

@@ -135,27 +135,43 @@ let law_every_subscription_hears =
   let program listeners =
     heard_by ~init:[]
       ~subscriptions:
-        (List.mapi (fun at event -> Printf.sprintf "Events.%s (D.succeed (Heard \"%d\"))" event at) listeners)
+        (List.mapi
+           (fun at (source, route) ->
+             let heard =
+               match source with
+               | `Event event -> Printf.sprintf "Events.%s (D.succeed (Heard \"%d\"))" event at
+               | `Clock -> Printf.sprintf "Time.every 5 (\\_ -> Heard \"%d\")" at
+             in
+             match route with
+             | `Direct -> heard
+             | `Mapped -> Printf.sprintf "Sub.map (\\(Heard word) -> Heard (word ++ \"m\")) (%s)" heard)
+           listeners)
   in
-  let events = [ "onKeyDown"; "onKeyUp"; "onClick" ] in
+  let sources = [ `Event "onKeyDown"; `Event "onKeyUp"; `Clock ] in
   Test.make ~name:"every subscription of every application on the page hears its event" ~count:40 ~print:program
-    (Gen.list_size (Gen.int_range 1 6) (Gen.oneof_list events))
+    (Gen.list_size (Gen.int_range 1 6) (Gen.pair (Gen.oneof_list sources) (Gen.oneof_list [ `Direct; `Mapped ])))
     (fun listeners ->
-      let heard event =
-        List.mapi (fun at held -> (at, held)) listeners
-        |> List.filter_map (fun (at, held) -> if String.equal held event then Some (string_of_int at ^ ",") else None)
-        |> List.rev |> String.concat ""
+      let key source = match source with `Event event -> event | `Clock -> "tick" in
+      let heard source =
+        let words =
+          List.mapi (fun at (held, route) -> (held, string_of_int at ^ match route with `Direct -> "," | `Mapped -> "m,")) listeners
+          |> List.filter_map (fun (held, word) -> if String.equal (key held) (key source) then Some word else None)
+        in
+        String.concat "" (match source with `Clock -> words | `Event _ -> List.rev words)
       in
-      let shown = String.concat "" (List.map heard events) in
+      let shown = String.concat "" (List.map heard sources) in
       let stub =
         Sample.dom
         ^ {|const hub = new Map();
 document.addEventListener = (type, handler) => hub.set(type, [...(hub.get(type) ?? []), handler]);
 document.removeEventListener = () => {};
+const clocks = [];
+globalThis.setInterval = (ring) => clocks.push(ring);
 const one = await mounted();
 const two = make("div");
 globalThis.Dartea.Main.init({ node: two });
-for (const type of ["keydown", "keyup", "click"]) for (const handler of hub.get(type) ?? []) handler({ type });
+for (const type of ["keydown", "keyup"]) for (const handler of hub.get(type) ?? []) handler({ type });
+for (const ring of clocks) ring();
 await new Promise((settle) => setTimeout(settle, 40));
 console.log([one, two].map(shown).join("|") + ".");
 |}
