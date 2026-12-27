@@ -151,6 +151,17 @@ let bind_arguments
              })
     bindings body
 
+let shelter ~taken (pairs : (string Data.Located.t * Optimized.Expr.t) list) body =
+  let outer, inner =
+    Optimized.Expr.with_fresh_names ~taken pairs
+    |> List.map
+         (fun (fresh, ((parameter : string Data.Located.t), (argument : Optimized.Expr.t))) ->
+           ( (Data.Located.at parameter.region fresh, argument),
+             (parameter, { argument with expr = Expr_ident (Data.Name.local fresh) }) ))
+    |> List.split
+  in
+  bind_arguments outer (bind_arguments inner body)
+
 let propagate_constants (e : Optimized.Expr.t) : Optimized.Expr.t =
   let boolean value : Optimized.Expr.expr =
     Expr_constr { name = Primitives.bool_constructor value; arguments = [] }
@@ -201,8 +212,8 @@ let propagate_constants (e : Optimized.Expr.t) : Optimized.Expr.t =
         |> Option.fold ~none:e ~some:(fun atom -> { e with expr = Atom.to_expr atom })
     | Expr_let { binding; body } ->
         let name = Optimized.Expr.let_name binding in
-        let value = propagate ~constants binding.bind_body.body in
         let constants = forget ~names:(Data.Name.Set.singleton name) constants in
+        let value = propagate ~constants binding.bind_body.body in
         let constants =
           Atom.of_expr value
           |> Option.fold ~none:constants ~some:(fun atom ->
@@ -312,7 +323,20 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
         match match_pattern scrutinee case.pattern with
         | Refuted -> pick_known scrutinee rest
         | Undecided -> None
-        | Bound bindings -> Some (bind_arguments bindings case.expr)
+        | Bound bindings ->
+            let names =
+              Data.Name.Set.of_list
+                (List.map (fun (name, _) -> Data.Name.local (Data.Located.unwrap name)) bindings)
+            in
+            let free = arguments_free (List.map snd bindings) in
+            Some
+              (if Data.Name.Set.disjoint names free then bind_arguments bindings case.expr
+               else
+                 shelter
+                   ~taken:
+                     (List.fold_left Data.Name.Set.union names
+                        [ free; Optimized.Expr.free_variables ~bound:Data.Name.Set.empty case.expr ])
+                   bindings case.expr)
       end
   in
   let settles (case : Optimized.Expr.expr_pattern_case) =
@@ -540,17 +564,6 @@ end
 
 let inline_calls ~(table : unfolding Data.Name.Map.t) ~(bound : Data.Name.Set.t)
     (e : Optimized.Expr.t) : Optimized.Expr.t =
-  let shelter ~taken (pairs : (string Data.Located.t * Optimized.Expr.t) list) body =
-    let outer, inner =
-      Optimized.Expr.with_fresh_names ~taken pairs
-      |> List.map
-           (fun (fresh, ((parameter : string Data.Located.t), (argument : Optimized.Expr.t))) ->
-             ( (Data.Located.at parameter.region fresh, argument),
-               (parameter, { argument with expr = Expr_ident (Data.Name.local fresh) }) ))
-      |> List.split
-    in
-    bind_arguments outer (bind_arguments inner body)
-  in
   let expand ~bound (candidate : unfolding) arguments =
     let params = candidate.declaration.params in
     let arity = List.length params in
