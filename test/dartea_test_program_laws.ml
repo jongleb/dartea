@@ -119,6 +119,7 @@ let elm_word word =
   "\"" ^ String.concat "" (List.map escaped (List.of_seq (String.to_seq word))) ^ "\""
 
 let gen_small = Gen.int_range 0 4
+let taken = "_"
 let fresh scope = Printf.sprintf "v%d" (List.length scope)
 
 let rec gen_irrefutable scope typ =
@@ -207,7 +208,8 @@ let rec gen_expr ~functions scope typ size : expr Gen.t =
   let half = size / 2 in
   let variables =
     List.filter_map
-      (fun (name, found) -> if found = typ then Some (Gen.return (Variable name)) else None)
+      (fun (name, found) ->
+        if found = typ && not (String.equal name taken) then Some (Gen.return (Variable name)) else None)
       scope
   in
   let literal =
@@ -290,7 +292,7 @@ let rec gen_expr ~functions scope typ size : expr Gen.t =
       | Point ->
           List.filter_map
             (fun (name, found) ->
-              if found = Point then
+              if found = Point && not (String.equal name taken) then
                 Some
                   (Gen.map2
                      (fun field value -> Update (name, field, value))
@@ -357,7 +359,7 @@ let rec gen_expr ~functions scope typ size : expr Gen.t =
         Gen.bind (gen_typ 1) (fun bound ->
             Gen.map2
               (fun value rest -> Let (one, value, rest))
-              (self scope bound half)
+              (self (under [ (taken, bound) ]) bound half)
               (self (under [ (one, bound) ]) typ half));
         Gen.bind (gen_typ 1) (fun scrutinee ->
             Gen.map2 (fun value branches -> Case (value, branches)) (self scope scrutinee half)
@@ -386,7 +388,8 @@ let rec gen_expr ~functions scope typ size : expr Gen.t =
           (fun body times start ->
             Loop { name = "go" ^ one; count = one; total = two; body; times; start })
           (self (under [ (one, Int); (two, typ) ]) typ half)
-          gen_small (self scope typ half);
+          gen_small
+          (self (under [ (taken, typ) ]) typ half);
       ]
     in
     Gen.oneof_weighted
@@ -467,9 +470,9 @@ let rec elm indent expr =
   | Not inside -> Printf.sprintf "(not %s)" (self inside)
   | If (test, yes, no) -> Printf.sprintf "(if %s then %s else %s)" (self test) (self yes) (self no)
   | Let (name, value, rest) ->
-      Printf.sprintf "(let%s%s = %s%sin%s%s)" line name (self value) short short (self rest)
+      Printf.sprintf "(%slet%s%s = %s%sin%s%s)" short line name (self value) short short (self rest)
   | Local { name; parameters; body; rest } ->
-      Printf.sprintf "(let%s%s = %s%sin%s%s)" line
+      Printf.sprintf "(%slet%s%s = %s%sin%s%s)" short line
         (String.concat " " (name :: parameters))
         (self body) short short (self rest)
   | Case (value, branches) ->
@@ -500,8 +503,8 @@ let rec elm indent expr =
       Printf.sprintf "(List.foldl (\\%s %s -> %s) %s %s)" item total (self body) (self start) (self items)
   | Loop { name; count; total; body; times; start } ->
       Printf.sprintf
-        "(let%s%s %s %s = if %s <= 0 then %s else %s (%s - 1) %s%sin%s%s %d %s)"
-        line name count total count total name count (self body) short short name times (self start)
+        "(%slet%s%s %s %s = if %s <= 0 then %s else %s (%s - 1) %s%sin%s%s %d %s)"
+        short line name count total count total name count (self body) short short name times (self start)
 
 let rec elm_shown depth typ value =
   let held = Printf.sprintf "s%d" depth in
@@ -858,7 +861,7 @@ let wrong_type_law =
 
 type edit = Drop | Twice | Swap | Insert of string
 
-let broken_text_law =
+let gen_edits =
   let gen_number =
     Gen.map2
       (fun exponent offset ->
@@ -882,35 +885,37 @@ Printf.sprintf "%.0f" (Float.abs (Float.ldexp 1. exponent +. Float.of_int offset
              ]);
       ]
   in
-  let applied text edits =
-    List.fold_left
-      (fun pieces (place, edit) ->
-        let at = place mod List.length pieces in
-        List.concat
-          (List.mapi
-             (fun index piece ->
-               if index <> at then [ piece ]
-               else
-                 match edit with
-                 | Drop -> [ "" ]
-                 | Twice -> [ piece; piece ]
-                 | Swap -> [ List.nth pieces ((at + 2) mod List.length pieces); piece ]
-                 | Insert text -> [ piece; " "; text; " " ])
-             pieces))
-      (List.map
-         (function Str.Text piece | Str.Delim piece -> piece)
-         (Str.full_split (Str.regexp "[ \n]+\\|[][(){},.]") text))
-      edits
-    |> String.concat ""
-  in
+  Gen.list_size (Gen.int_range 1 3) (Gen.pair (Gen.int_range 0 100000) gen_edit)
+
+let applied text edits =
+  List.fold_left
+    (fun pieces (place, edit) ->
+      let at = place mod List.length pieces in
+      List.concat
+        (List.mapi
+           (fun index piece ->
+             if index <> at then [ piece ]
+             else
+               match edit with
+               | Drop -> [ "" ]
+               | Twice -> [ piece; piece ]
+               | Swap -> [ List.nth pieces ((at + 2) mod List.length pieces); piece ]
+               | Insert text -> [ piece; " "; text; " " ])
+           pieces))
+    (List.map
+       (function Str.Text piece | Str.Delim piece -> piece)
+       (Str.full_split (Str.regexp "[ \n]+\\|[][(){},.]") text))
+    edits
+  |> String.concat ""
+
+let broken_text_law =
   let gen =
     Gen.map2
       (fun program edits ->
         List.map
           (fun (path, content) -> (path, applied content edits))
           (sources One_module program))
-      gen_program
-      (Gen.list_size (Gen.int_range 1 3) (Gen.pair (Gen.int_range 0 100000) gen_edit))
+      gen_program gen_edits
   in
   Test.make ~name:"a program with broken text gets a report or a script that parses" ~count:(count * 5)
     ~print:shown_files gen
