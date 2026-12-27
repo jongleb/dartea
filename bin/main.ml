@@ -242,7 +242,7 @@ let make_command =
 
 let dartea =
   let doc = "an independent compiler for the Elm language" in
-  Cmdliner.Cmd.group (Cmdliner.Cmd.info "dartea" ~version:"0.3.1" ~doc)
+  Cmdliner.Cmd.group (Cmdliner.Cmd.info "dartea" ~version:"0.3.2" ~doc)
     [ init_command; make_command; install_command; publish_command ]
 
 let () = exit (Cmdliner.Cmd.eval dartea)
