@@ -342,16 +342,20 @@ type world = {
 
 let law_names_resolve_like_elm =
   let names = [ "ant"; "bee"; "cat" ] in
-  let gen_some = Gen.map2 (fun count names -> List.filteri (fun at _ -> at < count) names) (Gen.int_range 0 3) (Gen.shuffle_list names) in
+  let gen_part least =
+    Gen.map2
+      (fun count names -> List.filteri (fun at _ -> at < count) names)
+      (Gen.int_range least 3) (Gen.shuffle_list names)
+  in
   let gen_owned =
-    Gen.map2 (fun held shown -> (held, List.filter (fun name -> List.mem name shown) held)) gen_some gen_some
+    Gen.map2 (fun held shown -> (held, List.filter (fun name -> List.mem name shown) held)) (gen_part 2) (gen_part 2)
   in
   let gen_import owner =
     Gen.map2
       (fun alias opening -> { owner; alias; opening })
       (Gen.oneof_list [ None; None; Some "Shared"; Some "Short"; Some "East" ])
       (Gen.oneof
-         [ Gen.return Closed; Gen.return Open; Gen.map (fun names -> Chosen names) gen_some ])
+         [ Gen.return Closed; Gen.return Open; Gen.map (fun names -> Chosen names) (gen_part 0) ])
   in
   let gen =
     Gen.map3
@@ -363,7 +367,7 @@ let law_names_resolve_like_elm =
            Gen.map2 (fun one other -> [ one; other ]) (gen_import "East") (gen_import "West");
            Gen.map (fun one -> [ one ]) (gen_import "East");
          ])
-      (Gen.pair gen_some
+      (Gen.pair (Gen.oneof [ Gen.return []; gen_part 0 ])
          (Gen.pair
             (Gen.oneof_list [ None; None; Some "East"; Some "West"; Some "Shared"; Some "Short" ])
             (Gen.oneof_list names)))
@@ -427,7 +431,7 @@ let law_names_resolve_like_elm =
     else if qualifier = None && List.mem name local then "Main." ^ name
     else match holders with [ { owner; _ } ] -> owner ^ "." ^ name | [] | _ :: _ :: _ -> "refused"
   in
-  Test.make ~name:"a name means what Elm's import rules say, or is refused" ~count:300
+  Test.make ~name:"a name means what Elm's import rules say, or is refused" ~count:400
     ~print:(fun world ->
       String.concat "\n" (List.map (fun (path, content) -> "-- " ^ path ^ "\n" ^ content) (files world)))
     gen
