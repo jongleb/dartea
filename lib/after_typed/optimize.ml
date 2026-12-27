@@ -155,12 +155,26 @@ let propagate_constants (e : Optimized.Expr.t) : Optimized.Expr.t =
   let boolean value : Optimized.Expr.expr =
     Expr_constr { name = Primitives.bool_constructor value; arguments = [] }
   in
+  let largest_exact = if Sys.int_size > 53 then 1 lsl 53 else max_int in
+  let exact number = abs number <= largest_exact in
   let fold_primitive (operator : Data.Operator.t) (left : Optimized.Expr.t)
       (right : Optimized.Expr.t) : Optimized.Expr.expr option =
     match (operator, left.expr, right.expr) with
-    | Add, Expr_int a, Expr_int b -> Some (Expr_int (a + b))
-    | Subtract, Expr_int a, Expr_int b -> Some (Expr_int (a - b))
-    | Multiply, Expr_int a, Expr_int b -> Some (Expr_int (a * b))
+    | ( (Add | Subtract | Multiply | Divide | Equal | Less | Greater),
+        Expr_int a,
+        Expr_int b )
+      when not (exact a && exact b) ->
+        None
+    | (Multiply | Divide), Expr_int a, Expr_int b
+      when (a = 0 && b <= 0) || (a < 0 && b = 0) ->
+        None
+    | Add, Expr_int a, Expr_int b when abs a <= largest_exact - abs b ->
+        Some (Expr_int (a + b))
+    | Subtract, Expr_int a, Expr_int b when abs a <= largest_exact - abs b ->
+        Some (Expr_int (a - b))
+    | Multiply, Expr_int a, Expr_int b
+      when b = 0 || abs a <= largest_exact / abs b ->
+        Some (Expr_int (a * b))
     | Divide, Expr_int a, Expr_int b when b <> 0 && a mod b = 0 ->
         Some (Expr_int (a / b))
     | Append, Expr_string a, Expr_string b -> Some (Expr_string (a ^ b))
