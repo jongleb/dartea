@@ -225,11 +225,24 @@ module Type = struct
         match_all bindings parameters arguments
     | TRecord parameter_row, TRecord argument_row ->
         match_types bindings parameter_row argument_row
-    | ( TRowExtend (_, parameter_field, parameter_rest),
-        TRowExtend (_, argument_field, argument_rest) ) ->
-        match_types
-          (match_types bindings parameter_field argument_field)
-          parameter_rest argument_rest
+    | TRowExtend (label, parameter_field, parameter_rest), (TRowExtend _ as row) ->
+        let rec taken row =
+          match row with
+          | TRowExtend (found, field, rest) when String.equal found label -> Some (field, rest)
+          | TRowExtend (found, field, rest) ->
+              Option.map
+                (fun (wanted, rest) -> (wanted, TRowExtend (found, field, rest)))
+                (taken rest)
+          | TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _
+          | TCustom _ | TRecord _ | TRowEmpty ->
+              None
+        in
+        Option.fold ~none:bindings
+          ~some:(fun (argument_field, argument_rest) ->
+            match_types
+              (match_types bindings parameter_field argument_field)
+              parameter_rest argument_rest)
+          (taken row)
     | ( ( TInt | TFloat | TChar | TBool | TStr | TUnit | TRowEmpty | TFun _
         | TTup _ | TCustom _ | TRecord _ | TRowExtend _ ),
         _ ) ->
