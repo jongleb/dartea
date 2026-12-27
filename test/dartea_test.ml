@@ -41,6 +41,7 @@ let suite =
          "test_port_laws" >::: Dartea_test_port_laws.suite;
          "test_program_laws" >::: Dartea_test_program_laws.suite;
          "test_library_laws" >::: Dartea_test_library_laws.suite;
+         "test_codec_laws" >::: Dartea_test_codec_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;
          "test_glsl_api" >::: Dartea_test_glsl_api.suite;
          (* "test_infer" >::: Dartea_infer_test.suite; *)

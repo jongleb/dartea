@@ -786,20 +786,23 @@ for (const _ of [1, 2]) {
 console.log(pages.join("\n"));
 |}
 
+let compiled files =
+  Dartea.Compiler.compile_modules ~entry:(Some "Main")
+    (Project.Sources.of_list (List.map (fun (path, content) -> Node_runner.source path content) files))
+
+let count =
+  Option.fold ~none:60 ~some:int_of_string (Sys.getenv_opt "DARTEA_PROGRAM_LAWS")
+
+let shown_files files =
+  String.concat "\n" (List.map (fun (path, content) -> "-- " ^ path ^ "\n" ^ content) files)
+
 let law ~layout name =
-  let print program =
-    String.concat "\n" (List.map (fun (path, content) -> "-- " ^ path ^ "\n" ^ content) (sources layout program))
-  in
-  Test.make ~name
-    ~count:(Option.fold ~none:60 ~some:int_of_string (Sys.getenv_opt "DARTEA_PROGRAM_LAWS"))
-    ~print gen_program
+  Test.make ~name ~count
+    ~print:(fun program -> shown_files (sources layout program))
+    gen_program
     (fun program ->
       let wanted = try String.trim (expected program) with Too_long -> assume_fail () in
-      let outcome =
-        Dartea.Compiler.compile_modules ~entry:(Some "Main")
-          (Project.Sources.of_list
-             (List.map (fun (path, content) -> Node_runner.source path content) (sources layout program)))
-      in
+      let outcome = compiled (sources layout program) in
       match outcome.errors with
       | error :: _ ->
           Test.fail_reportf "refused: %s"
@@ -810,10 +813,130 @@ let law ~layout name =
           if String.equal wanted actual then true
           else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
+let wrong_type_law =
+  let head typ =
+    match typ with
+    | Int -> 0
+    | Bool -> 1
+    | Text -> 2
+    | Shape -> 3
+    | Point -> 4
+    | List _ -> 5
+    | Maybe _ -> 6
+    | Pair _ -> 7
+  in
+  let gen =
+    Gen.map3
+      (fun { functions; answers } stranger at ->
+        let last = List.length functions - 1 in
+        let at = at mod (last + 1) in
+        let result = (List.nth functions at).result in
+        if head stranger = head result then None
+        else
+          Some
+            {
+              functions =
+                List.mapi
+                  (fun index func -> if index = at then { func with result = stranger } else func)
+                  functions;
+              answers;
+            })
+      gen_program (gen_typ 1) Gen.nat_small
+  in
+  Test.make ~name:"a function whose body has another type is refused" ~count
+    ~print:(Option.fold ~none:"" ~some:(fun program -> shown_files (sources One_module program)))
+    gen
+    (Option.fold ~none:true ~some:(fun program ->
+         match (compiled (sources One_module program)).errors with [] -> false | _ :: _ -> true))
+
+type edit = Drop | Twice | Swap | Insert of string
+
+let broken_text_law =
+  let gen_number =
+    Gen.map2
+      (fun exponent offset ->
+Printf.sprintf "%.0f" (Float.abs (Float.ldexp 1. exponent +. Float.of_int offset)))
+      (Gen.int_range 0 80) (Gen.int_range (-2) 2)
+  in
+  let gen_edit =
+    Gen.oneof
+      [
+        Gen.oneof_list [ Drop; Twice; Swap ];
+        Gen.map (fun number -> Insert number) gen_number;
+        Gen.map (fun digits -> Insert (Printf.sprintf "\"\\u{%s}\"" digits))
+          (Gen.string_size ~gen:(Gen.oneof_list [ '0'; '1'; 'D'; 'F' ]) (Gen.int_range 0 20));
+        Gen.map (fun text -> Insert text)
+          (Gen.oneof_list
+             [
+               "case"; "of"; "let"; "in"; "if"; "then"; "else"; "->"; "="; ":"; "|"; "\\"; "("; ")";
+               "["; "]"; "{"; "}"; ","; "::"; "++"; ".."; "_"; "-"; "."; "\""; "'"; "\"\"\""; "{-"; "-}";
+               "--"; "\n"; "\n    "; "type"; "alias"; "import"; "module"; "port"; "v0"; "f0"; "Just"; "0x";
+               "1e999"; "1.5"; "é"; "\xff"; "\t"; "as"; "[glsl|"; "|]"; "<|"; ">>"; "main"; "Int";
+             ]);
+      ]
+  in
+  let applied text edits =
+    List.fold_left
+      (fun pieces (place, edit) ->
+        let at = place mod List.length pieces in
+        List.concat
+          (List.mapi
+             (fun index piece ->
+               if index <> at then [ piece ]
+               else
+                 match edit with
+                 | Drop -> [ "" ]
+                 | Twice -> [ piece; piece ]
+                 | Swap -> [ List.nth pieces ((at + 2) mod List.length pieces); piece ]
+                 | Insert text -> [ piece; " "; text; " " ])
+             pieces))
+      (List.map
+         (function Str.Text piece | Str.Delim piece -> piece)
+         (Str.full_split (Str.regexp "[ \n]+\\|[][(){},.]") text))
+      edits
+    |> String.concat ""
+  in
+  let gen =
+    Gen.map2
+      (fun program edits ->
+        List.map
+          (fun (path, content) -> (path, applied content edits))
+          (sources One_module program))
+      gen_program
+      (Gen.list_size (Gen.int_range 1 3) (Gen.pair (Gen.int_range 0 100000) gen_edit))
+  in
+  Test.make ~name:"a program with broken text gets a report or a script that parses" ~count:(count * 5)
+    ~print:shown_files gen
+    (fun files ->
+      let outcome = compiled files in
+      match outcome.errors with
+      | _ :: _ as errors ->
+          let known = Reporting.Sources.of_list outcome.sources in
+          List.for_all
+            (fun error ->
+              String.length
+                (Reporting.Report.to_string ~colours:false (Reporting.Sources.report known error))
+              > 0)
+            errors
+      | [] ->
+          let directory = Sample.folder () in
+          Dartea_test_delivery.delivered ~size:Readable ~delivery:Dartea_test_delivery.script
+            ~output:"main.js" outcome
+          |> List.iter (Dartea_test_delivery.written directory);
+          let channel =
+            Unix.open_process_in
+              (Printf.sprintf "cd %s && node --check main.js 2>&1" (Filename.quote directory))
+          in
+          let complaint = Node_runner.read_all channel in
+          let (_ : Unix.process_status) = Unix.close_process_in channel in
+          if String.equal complaint "" then true else Test.fail_report complaint)
+
 let suite =
   QCheck_ounit.to_ounit2_test_list
     [
       law ~layout:One_module
         "a compiled program prints what a direct interpreter computes, readable and minified";
       law ~layout:Three_modules "a program spread over modules prints what a direct interpreter computes";
+      wrong_type_law;
+      broken_text_law;
     ]

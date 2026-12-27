@@ -302,13 +302,11 @@ let gen_string =
         (fun word -> match word with first :: rest -> rest @ [ first ] | [] -> []);
     ]
 
-let program questions =
+let program ~imports questions =
   Printf.sprintf
     {|module Main exposing (..)
 
-import Array
-import Dict
-import Set
+%s
 
 
 shownInts : List Int -> String
@@ -317,14 +315,15 @@ shownInts numbers =
 
 
 %s|}
+    (String.concat "\n" (List.map (( ^ ) "import ") imports))
     (String.concat "\n\n"
        (List.mapi
           (fun index { asked; _ } -> Printf.sprintf "v%d : String\nv%d =\n    %s\n" index index asked)
           questions))
 
-let law name gen =
+let law ~imports name gen =
   Test.make ~name:(name ^ " agrees with its plain model under any chain of calls") ~count:25
-    ~print:program
+    ~print:(program ~imports)
     (Gen.list_size (Gen.int_range 1 25) gen)
     (fun questions ->
       let wanted = String.concat "\n" (List.map (fun { answer; _ } -> answer) questions) in
@@ -334,7 +333,7 @@ let law name gen =
       in
       let actual =
         Node_runner.evaluate
-          ~compiled:(Node_runner.output_of (Dartea.Compiler.compile_source (program questions)))
+          ~compiled:(Node_runner.output_of (Dartea.Compiler.compile_source (program ~imports questions)))
           ~expr
       in
       if String.equal (String.trim (wanted ^ "0")) actual then true
@@ -342,4 +341,4 @@ let law name gen =
 
 let suite =
   QCheck_ounit.to_ounit2_test_list
-    [ law "List" gen_list; law "Array" gen_array; law "Dict" gen_dict; law "Set" gen_set; law "String" gen_string ]
+    [ law ~imports:[] "List" gen_list; law ~imports:[ "Array" ] "Array" gen_array; law ~imports:[ "Dict" ] "Dict" gen_dict; law ~imports:[ "Set" ] "Set" gen_set; law ~imports:[] "String" gen_string ]
