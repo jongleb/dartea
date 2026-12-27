@@ -524,7 +524,7 @@ let rec elm_shown depth typ value =
         (inside other (Printf.sprintf "(Tuple.second %s)" held))
         value
 
-type layout = One_module | Three_modules
+type layout = One_module | Three_modules | Without_annotations
 
 let shapes_source =
   {|type Shape
@@ -562,12 +562,19 @@ showPoint point =
     String.fromInt point.x ++ "@" ++ String.fromInt point.y
 |}
 
-let functions_source functions =
+let functions_source layout functions =
   String.concat "\n\n"
     (List.map
        (fun { name; parameters; result; body } ->
-         Printf.sprintf "%s : %s\n%s =\n    %s\n" name
-           (String.concat " -> " (List.map (fun (_, typ) -> elm_typ typ) parameters @ [ elm_typ result ]))
+         let annotation =
+           match layout with
+           | Without_annotations -> ""
+           | One_module | Three_modules ->
+               Printf.sprintf "%s : %s\n" name
+                 (String.concat " -> "
+                    (List.map (fun (_, typ) -> elm_typ typ) parameters @ [ elm_typ result ]))
+         in
+         Printf.sprintf "%s%s =\n    %s\n" annotation
            (String.concat " " (name :: List.map fst parameters))
            (elm 4 body))
        functions)
@@ -604,17 +611,17 @@ main =
             answers))
   in
   match layout with
-  | One_module ->
-      [ ("Main.elm", main ~imports:"" ~above:(shapes_source ^ "\n\n" ^ functions_source functions)) ]
+  | One_module | Without_annotations ->
+      [ ("Main.elm", main ~imports:"" ~above:(shapes_source ^ "\n\n" ^ functions_source layout functions)) ]
   | Three_modules ->
       let far, near = List.partition (fun { name; _ } -> name = "f0" || name = "f1") functions in
       [
         ("Shapes.elm", "module Shapes exposing (..)\n\n\n" ^ shapes_source);
         ( "Far.elm",
-          "module Far exposing (..)\n\nimport Shapes exposing (..)\n\n\n" ^ functions_source far );
+          "module Far exposing (..)\n\nimport Shapes exposing (..)\n\n\n" ^ functions_source layout far );
         ( "Main.elm",
           main ~imports:"import Far exposing (..)\nimport Shapes exposing (..)\n"
-            ~above:(functions_source near) );
+            ~above:(functions_source layout near) );
       ]
 
 type closure = value list -> value
@@ -937,6 +944,8 @@ let suite =
       law ~layout:One_module
         "a compiled program prints what a direct interpreter computes, readable and minified";
       law ~layout:Three_modules "a program spread over modules prints what a direct interpreter computes";
+      law ~layout:Without_annotations
+        "a program without annotations prints what a direct interpreter computes";
       wrong_type_law;
       broken_text_law;
     ]
