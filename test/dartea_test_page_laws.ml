@@ -345,7 +345,8 @@ let harness =
 const { JSDOM, VirtualConsole } = require(process.argv[2]);
 const { readFileSync } = require("node:fs");
 const touches = JSON.parse(process.argv[3]);
-const paced = process.argv[4] === "paced";
+const paced = process.argv[4] !== "prompt";
+const twice = process.argv[4] === "twice";
 const serial = (node) => {
   if (node.nodeType === 3) return node.data.replaceAll("<", "&lt;");
   if (node.nodeType !== 1) return "";
@@ -395,29 +396,58 @@ const painter = (calls, options) => {
   });
 };
 const played = async (file, start) => {
-  const { window } = new JSDOM("<!DOCTYPE html><body><div id=host></div></body>", { url: "https://site.test/start", virtualConsole: new VirtualConsole(), runScripts: "outside-only", pretendToBeVisual: true });
+  const { window } = new JSDOM("<!DOCTYPE html><body><div id=host></div><div id=other></div></body>", { url: "https://site.test/start", virtualConsole: new VirtualConsole(), runScripts: "outside-only", pretendToBeVisual: true });
   window.requestAnimationFrame = (callback) => setImmediate(() => callback(window.performance.now()));
   const faults = [];
   const calls = [];
+  const later = [];
+  let clock = 0;
   const drawn = () => calls.splice(0).map((call) => "\n  " + call).join("");
   window.HTMLCanvasElement.prototype.getContext = (kind, options) => painter(calls, options);
   window.Image = class {
     set src(address) {
       this.address = address;
-      const [, width, height] = address.match(/(\d+)x(\d+)/) ?? [];
+      const [, width, height, , delay] = address.match(/(\d+)x(\d+)(@(\d+))?/) ?? [];
       Object.assign(this, { width: Number(width), height: Number(height) });
-      setImmediate(() => (width === undefined ? this.onerror() : this.onload()));
+      const answer = () => (width === undefined ? this.onerror() : this.onload());
+      if (delay === undefined) setImmediate(answer);
+      else later.push({ due: clock + Number(delay), answer });
     }
   };
   window.addEventListener("error", (event) => { faults.push(String(event.message)); });
   window.console.warn = () => {};
+  const clocks = new Map();
+  window.setInterval = (ring, interval) => {
+    clocks.set(clocks.size + 1, { ring, interval });
+    return clocks.size;
+  };
+  window.clearInterval = (id) => { clocks.get(id).interval = undefined; };
   window.eval(readFileSync(file, "utf8"));
   start(window, window.document.getElementById("host"));
+  if (twice) start(window, window.document.getElementById("other"));
   const settled = async () => { for (let turn = 0; turn < 6; turn++) { await new Promise(setImmediate); if (paced) await new Promise((next) => setTimeout(next, 1)); } };
   await settled();
+  const passed = async (span) => {
+    clock += span;
+    for (;;) {
+      const next = later.filter(({ due }) => due <= clock).sort((one, other) => one.due - other.due)[0];
+      if (next === undefined) return;
+      later.splice(later.indexOf(next), 1);
+      next.answer();
+      await settled();
+    }
+  };
   const root = () => window.document.querySelector("main");
-  const seen = [serial(root()) + drawn()];
+  const page = () => [...window.document.querySelectorAll("main")].map(serial).join("");
+  const seen = [page() + drawn()];
   for (const { place, event, wait } of touches) {
+    await passed(10);
+    if (event.startsWith("tick")) {
+      for (const { ring, interval } of [...clocks.values()]) if (`tick${interval}` === event) ring();
+      await settled();
+      seen.push(event + page());
+      continue;
+    }
     const all = [...root().querySelectorAll("*")].filter((node) => node.localName !== "pre");
     if (all.length === 0) continue;
     const node = all[place % all.length];
@@ -425,19 +455,20 @@ const played = async (file, start) => {
     if (event === "back" || event === "forward") {
       window.history[event]();
       await settled();
-      seen.push(`${event} ${window.location.href} ${window.document.title} ${serial(root())}${drawn()}`);
+      seen.push(`${event} ${window.location.href} ${window.document.title} ${page()}${drawn()}`);
       continue;
     }
     const options = { bubbles: true, cancelable: true, ctrlKey: event === "ctrl", button: event === "middle" ? 1 : 0 };
     const fired = ["click", "ctrl", "middle", "mousedown"].includes(event)
       ? new window.MouseEvent(event === "mousedown" ? event : "click", options)
       : new window.Event(event, options);
-    node.dispatchEvent(fired);
+    (event === "resize" ? window : event === "visibilitychange" ? window.document : node).dispatchEvent(fired);
     if (wait) await settled();
-    seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? `${window.location.href} ${window.document.title} ${serial(root())}${drawn()}` : ""}`);
+    seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? `${window.location.href} ${window.document.title} ${page()}${drawn()}` : ""}`);
   }
   await settled();
-  seen.push(serial(root()) + drawn(), ...faults);
+  await passed(1000);
+  seen.push(page() + drawn(), ...faults);
   window.close();
   return seen;
 };
@@ -465,8 +496,8 @@ let law ~elm ~jsdom (name, pace, scenarios) =
       (let folder = Sample.folder () in
        Sample.written ~folder ~path:"elm.json"
          {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
-  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3", "elm/url": "1.0.0", "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3" },
-    "indirect": { "elm/time": "1.0.0", "elm/virtual-dom": "1.0.3" } },
+  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3", "elm/time": "1.0.0", "elm/url": "1.0.0", "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3" },
+    "indirect": { "elm/virtual-dom": "1.0.3" } },
   "test-dependencies": { "direct": {}, "indirect": {} } }|};
        Unix.mkdir (Filename.concat folder "src") 0o755;
        Sample.written ~folder ~path:"run.cjs" harness;
@@ -493,7 +524,7 @@ let law ~elm ~jsdom (name, pace, scenarios) =
         String.trim
           (here
              (Printf.sprintf "node run.cjs %s %s %s" (Filename.quote jsdom) (Filename.quote (steps touches))
-                (match pace with `Paced -> "paced" | `Prompt -> "prompt")))
+                (match pace with `Paced -> "paced" | `Twice -> "twice" | `Prompt -> "prompt")))
       in
       if String.equal verdict "same" then true else Test.fail_reportf "%s" verdict)
 
