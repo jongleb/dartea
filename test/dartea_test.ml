@@ -47,6 +47,7 @@ let suite =
          "test_runtime_laws" >::: Dartea_test_runtime_laws.suite;
          "test_package_laws" >::: Dartea_test_package_laws.suite;
          "test_http_laws" >::: Dartea_test_http_laws.suite;
+         "test_row_laws" >::: Dartea_test_row_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;
          "test_glsl_api" >::: Dartea_test_glsl_api.suite;
          (* "test_infer" >::: Dartea_infer_test.suite; *)
