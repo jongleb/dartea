@@ -261,7 +261,7 @@ and emit_group env (bindings : O.Expr.expr_let_binding Non_empty_list.t) =
       ~some:(fun ({ params; body } : O.Expr.expr_lambda) ->
         let env_fn, param_names = bind_lambda_params env' params in
         let tc = { fn = source binding; js = name; params = param_names; triggered = false } in
-        [ J.ConstDecl { name; init = J.arrow_of_body param_names (loop_body env_fn tc body) } ])
+        [ J.ConstDecl { name; init = emit_function env_fn tc body } ])
       (O.Expr.lambda_of bound)
   in
   (env', List.concat_map declare (List.rev named))
@@ -278,8 +278,7 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
       let env' = Env.with_local_arity env' src (Exactly (List.length params)) in
       let env_fn, param_names = bind_lambda_params env' params in
       let tc = { fn = src; js = name; params = param_names; triggered = false } in
-      let stmts = loop_body env_fn tc body in
-      (env', [ J.ConstDecl { name; init = J.arrow_of_body param_names stmts } ])
+      (env', [ J.ConstDecl { name; init = emit_function env_fn tc body } ])
   | _ ->
       let sv, ev = emit_value env' bound in
       let own =
@@ -520,9 +519,27 @@ and emit_lambda env params body =
   let env, param_names = bind_lambda_params env params in
   J.arrow_of_body param_names (emit_return env None body)
 
-and loop_body env tc body =
+and emit_function env tc body =
   let stmts = emit_return env (Some tc) body in
-  if tc.triggered then [ J.While { test = J.bool true; body = stmts } ] else stmts
+  if tc.triggered then emit_loop env tc stmts else J.arrow_of_body tc.params stmts
+
+and emit_loop env tc stmts =
+  let carriers =
+    List.map
+      (fun param -> (param, Names.fresh env.Env.names (param ^ "$next")))
+      (J.captures ~among:tc.params stmts)
+  in
+  let carrier param = Option.value ~default:param (List.assoc_opt param carriers) in
+  let own = List.map (fun (param, carrier) -> J.ConstDecl { name = param; init = J.Identifier carrier }) carriers in
+  let step =
+    J.map_program
+      (function
+        | J.Assignment { left = J.Identifier param; right } ->
+            J.Assignment { left = J.Identifier (carrier param); right }
+        | expression -> expression)
+      stmts
+  in
+  J.arrow_of_body (List.map carrier tc.params) [ J.While { test = J.bool true; body = own @ step } ]
 
 and self_tail_args env tc (e : O.Expr.t) : O.Expr.t list option =
   let callee, args = O.Expr.spine e in
@@ -670,8 +687,7 @@ let decl_stmts env (decl : O.Declaration.t) : J.stmt list =
           triggered = false;
         }
       in
-      let body = loop_body env tc decl.body in
-      [ J.ConstDecl { name; init = J.arrow_of_body param_names body } ]
+      [ J.ConstDecl { name; init = emit_function env tc decl.body } ]
 
 let is_defined_here (name : Data.Name.t) =
   match name with Data.Name.Local _ -> true | Data.Name.Global _ -> false

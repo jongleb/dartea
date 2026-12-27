@@ -52,6 +52,7 @@ let suite =
          "test_page_laws" >::: Dartea_test_page_laws.suite;
          "test_webgl_laws" >::: Dartea_test_webgl_laws.suite;
          "test_effect_laws" >::: Dartea_test_effect_laws.suite;
+         "test_rewrite_laws" >::: Dartea_test_rewrite_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;
          "test_glsl_api" >::: Dartea_test_glsl_api.suite;
          (* "test_infer" >::: Dartea_infer_test.suite; *)

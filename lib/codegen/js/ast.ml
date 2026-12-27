@@ -208,6 +208,17 @@ let references (wanted : identifier) (p : program) : bool =
       | _ -> false)
     false p
 
+let captures ~(among : identifier list) (p : program) : identifier list =
+  fold
+    (fun found expression ->
+      match expression with
+      | Function _ | Arrow _ ->
+          List.filter
+            (fun name -> List.mem name found || references name [ ExprStmt expression ])
+            among
+      | _ -> found)
+    [] p
+
 let members_of ~(object_ : identifier) (p : program) : identifier list =
   List.rev
     (fold

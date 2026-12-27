@@ -615,12 +615,12 @@ let rec shown typ =
   | Array item -> Printf.sprintf "(Array.toList >> %s)" (shown (List item))
   | Function _ | Any _ | Comparable _ | Number _ -> "(always \"?\")"
 
-let gen_source =
+let imports = "import Array exposing (Array)\nimport Dict exposing (Dict)\nimport Set exposing (Set)\n"
+
+let gen_answers =
   Gen.map
     (fun answers ->
-      Printf.sprintf
-        "module Answers exposing (answers)\n\nimport Array exposing (Array)\nimport Dict exposing (Dict)\nimport Set exposing (Set)\n\n\n%s\n\nanswers : Int -> String\nanswers model =\n    String.join \"|\"\n        [ %s\n        ]\n"
-        prelude
+      Printf.sprintf "answers : Int -> String\nanswers model =\n    String.join \"|\"\n        [ %s\n        ]\n"
         (String.concat "\n        , " answers))
     (Gen.list_size (Gen.int_range 1 4)
        (Gen.bind (gen_typ 2) (fun typ ->
@@ -628,3 +628,8 @@ let gen_source =
                 Gen.map
                   (Printf.sprintf "%s %s" (shown typ))
                   (gen_term 12 [ ("model", Int) ] typ size)))))
+
+let source answers =
+  Printf.sprintf "module Answers exposing (answers)\n\n%s\n\n%s\n\n%s" imports prelude answers
+
+let gen_source = Gen.map source gen_answers
