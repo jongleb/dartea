@@ -298,7 +298,6 @@ glue a = a
 smaller : comparable -> comparable
 smaller x = x
 
-both : appendable -> appendable
 both a = glue (smaller a)
 |}
     ~name:"both" ~expected:"compappend -> compappend"

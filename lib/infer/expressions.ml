@@ -14,7 +14,7 @@ let deeper_variables ty =
        (fun collected variable ->
          match Variable.state variable with
          | Variable.Linked _ -> collected
-         | Variable.Unbound { level; _ } ->
+         | Variable.Unbound { level; _ } | Variable.Rigid { level; _ } ->
              if level > bound_here then Variables.add variable collected
              else collected)
        Variables.empty ty)
@@ -37,6 +37,9 @@ let instantiate = function
           By_variable.empty quantified
       in
       substitute copies ty
+
+let scheme_of_annotation ~region type_env impl =
+  generalize (infer_deeper (fun () -> snd (Type_env.read_annotation ~region type_env impl)))
 
 let pattern_category_of (pattern : Canonical.Pattern.t) :
     Reporting.Category.pattern =
@@ -250,6 +253,19 @@ let expect_in ~(context : Reporting.Context.t) ~expected
     ~expected:(From_context { context; expected })
     found
 
+let own_scheme type_env ({ bind_type; bind_body } : Canonical.Expr.expr_let_binding) =
+  Option.fold
+    ~none:(Scheme ([], fresh_variable None))
+    ~some:(fun (annotation : Canonical.Expr.expr_let_binding_type) ->
+      scheme_of_annotation ~region:bind_body.body.region type_env annotation.content)
+    bind_type
+
+let bind_own visible ((binding : Canonical.Expr.expr_let_binding), scheme) =
+  Value_env.bind (Data.Name.local binding.bind_body.name.thing) scheme visible
+
+let bind_result visible ({ bind_body } : Typed.Expr.expr_let_binding) =
+  Value_env.bind (Data.Name.local bind_body.name.thing) (generalize bind_body.body.typ) visible
+
 let rec infer_with_env (exp : Canonical.Expr.t) ctx (type_env : Type_env.t) :
     Typed.Expr.t =
   let infer exp ctx = infer_with_env exp ctx type_env in
@@ -355,74 +371,28 @@ let rec infer_with_env (exp : Canonical.Expr.t) ctx (type_env : Type_env.t) :
       let typed_tail = go tail in
       expect ~expected:(list_of typed_head.typ) tail typed_tail.typ;
       node (Expr_cons { head = typed_head; tail = typed_tail }) typed_tail.typ
-  | Expr_let { binding = { bind_type; bind_body = { name; body = rhs } }; body }
-    ->
-      let typed_bound =
+  | Expr_let { binding; body } ->
+      let typed_binding =
         infer_deeper (fun () ->
-            let own_type = fresh_variable None in
-            let visible_to_itself = Value_env.bind_one name.thing own_type ctx in
-            let typed_bound = infer rhs visible_to_itself in
-            expect ~expected:own_type rhs typed_bound.typ;
-            Option.iter
-              (fun annotation ->
-                annotate ~region:rhs.region ~name:name.thing
-                  ~category:(category_of rhs)
-                  ~expected:
-                    (Type_env.expand_written ~region:rhs.region type_env
-                       annotation.content)
-                  typed_bound.typ)
-              bind_type;
-            typed_bound)
+            let own = own_scheme type_env binding in
+            infer_binding type_env (bind_own ctx (binding, own)) (binding, own))
       in
-      let visible_to_the_body =
-        Value_env.bind
-          (Data.Name.local name.thing)
-          (generalize typed_bound.typ) ctx
-      in
-      let typed_body = infer body visible_to_the_body in
-      node
-        (Expr_let
-           {
-             binding = { bind_body = { name; body = typed_bound } };
-             body = typed_body;
-           })
-        typed_body.typ
+      let typed_body = infer body (bind_result ctx typed_binding) in
+      node (Expr_let { binding = typed_binding; body = typed_body }) typed_body.typ
   | Expr_let_group { bindings; body } ->
       let typed_bindings =
         infer_deeper (fun () ->
             let owned =
-              Non_empty_list.map bindings ~f:(fun (binding : Canonical.Expr.expr_let_binding) ->
-                  (binding, fresh_variable None))
+              Non_empty_list.map bindings ~f:(fun binding ->
+                  (binding, own_scheme type_env binding))
             in
-            let visible_to_the_group =
-              List.fold_left
-                (fun ctx ((binding : Canonical.Expr.expr_let_binding), own_type) ->
-                  Value_env.bind_one binding.bind_body.name.thing own_type ctx)
-                ctx (Non_empty_list.to_list owned)
-            in
-            Non_empty_list.map owned ~f:(fun ((binding : Canonical.Expr.expr_let_binding), own_type) ->
-                let rhs = binding.bind_body.body in
-                let typed_bound = infer rhs visible_to_the_group in
-                expect ~expected:own_type rhs typed_bound.typ;
-                Option.iter
-                  (fun (annotation : Canonical.Expr.expr_let_binding_type) ->
-                    annotate ~region:rhs.region ~name:binding.bind_body.name.thing
-                      ~category:(category_of rhs)
-                      ~expected:
-                        (Type_env.expand_written ~region:rhs.region type_env annotation.content)
-                      typed_bound.typ)
-                  binding.bind_type;
-                { Typed.Expr.bind_body = { name = binding.bind_body.name; body = typed_bound } }))
+            let visible = List.fold_left bind_own ctx (Non_empty_list.to_list owned) in
+            Non_empty_list.map owned ~f:(infer_binding type_env visible))
       in
-      let visible_to_the_body =
-        List.fold_left
-          (fun ctx (binding : Typed.Expr.expr_let_binding) ->
-            Value_env.bind
-              (Data.Name.local (Data.Located.unwrap binding.bind_body.name))
-              (generalize binding.bind_body.body.typ) ctx)
-          ctx (Non_empty_list.to_list typed_bindings)
+      let typed_body =
+        infer body
+          (List.fold_left bind_result ctx (Non_empty_list.to_list typed_bindings))
       in
-      let typed_body = infer body visible_to_the_body in
       node (Expr_let_group { bindings = typed_bindings; body = typed_body }) typed_body.typ
   | Expr_let_pattern { pattern; value; body } ->
       go
@@ -511,3 +481,21 @@ let rec infer_with_env (exp : Canonical.Expr.t) ctx (type_env : Type_env.t) :
            })
         (function_of param_types ~result:typed_body.typ)
 
+and infer_binding type_env visible
+    (({ bind_type; bind_body = { name; body } } : Canonical.Expr.expr_let_binding), own) =
+  let typed_body =
+    match bind_type with
+    | None ->
+        let typed_body = infer_with_env body visible type_env in
+        expect ~expected:(instantiate own) body typed_body.typ;
+        typed_body
+    | Some annotation ->
+        let type_env, expected =
+          Type_env.read_annotation ~region:body.region type_env annotation.content
+        in
+        let typed_body = infer_with_env body visible type_env in
+        annotate ~region:body.region ~name:name.thing ~category:(category_of body) ~expected
+          typed_body.typ;
+        typed_body
+  in
+  { Typed.Expr.bind_body = { name; body = typed_body } }

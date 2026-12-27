@@ -53,11 +53,13 @@ let infer_declaration type_env visible
     assume_parameters visible body_part.params
   in
   let name = Data.Located.unwrap body_part.name in
-  let written =
-    Option.map
-      (fun (type_part : Canonical.Declaration.type_part) ->
-        Type_env.expand_written ~region:type_part.name.region type_env
-          type_part.type_alias)
+  let type_env, written =
+    Option.fold ~none:(type_env, None)
+      ~some:(fun (type_part : Canonical.Declaration.type_part) ->
+        let type_env, expected =
+          Type_env.read_annotation ~region:type_part.name.region type_env type_part.type_alias
+        in
+        (type_env, Some expected))
       type_part_data
   in
   let result_of_the_annotation =
@@ -140,10 +142,7 @@ let announce type_env visible (declarations : Canonical.Declaration.t list) =
       | None -> collected
       | Some annotation ->
           Value_env.bind (declared_name declaration)
-            (generalize
-               (infer_deeper (fun () ->
-                    Type_env.expand_written ~region:annotation.name.region
-                      type_env annotation.type_alias)))
+            (scheme_of_annotation ~region:annotation.name.region type_env annotation.type_alias)
             collected)
     visible declarations
 

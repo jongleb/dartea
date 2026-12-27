@@ -241,7 +241,7 @@ let rec has_linked_variable ty =
   | T.TVar variable -> begin
       match V.state variable with
       | V.Linked _ -> true
-      | V.Unbound _ -> false
+      | V.Unbound _ | V.Rigid _ -> false
     end
   | T.TFun (parameter, result) ->
       has_linked_variable parameter || has_linked_variable result
@@ -495,7 +495,7 @@ let levels_of ty =
     (fun collected variable ->
       match V.state variable with
       | V.Linked _ -> collected
-      | V.Unbound { level; _ } -> level :: collected)
+      | V.Unbound { level; _ } | V.Rigid { level; _ } -> level :: collected)
     [] ty
 
 let law_generalization_keeps_what_the_binding_holds =

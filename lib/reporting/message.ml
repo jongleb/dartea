@@ -15,30 +15,42 @@ let number text round =
 let namer () =
   { given = Hashtbl.create 16; rounds = Hashtbl.create 4; plain = 0 }
 
-let round_of namer carried =
-  let taken = Option.value ~default:0 (Hashtbl.find_opt namer.rounds carried) in
-  Hashtbl.replace namer.rounds carried (taken + 1);
-  taken
-
-let letter namer =
-  let taken = namer.plain in
-  namer.plain <- taken + 1;
-  number
-    (String.make 1 letters.[taken mod String.length letters])
-    (taken / String.length letters)
-
 let name_of namer variable =
+  let letter () =
+    let taken = namer.plain in
+    namer.plain <- taken + 1;
+    number
+      (String.make 1 letters.[taken mod String.length letters])
+      (taken / String.length letters)
+  in
+  let constrained carried () =
+    let round = Option.value ~default:0 (Hashtbl.find_opt namer.rounds carried) in
+    Hashtbl.replace namer.rounds carried (round + 1);
+    number (Data.Constraint.name carried) round
+  in
+  let rec free next =
+    let name = next () in
+    if Hashtbl.fold (fun _ given found -> found || String.equal given name) namer.given false then
+      free next
+    else name
+  in
   match Hashtbl.find_opt namer.given (Variable.identity variable) with
   | Some name -> name
   | None ->
       let name =
-        match Variable.constraint_of variable with
-        | Some carried ->
-            number (Data.Constraint.name carried) (round_of namer carried)
-        | None -> letter namer
+        free (Option.fold ~none:letter ~some:constrained (Variable.constraint_of variable))
       in
       Hashtbl.add namer.given (Variable.identity variable) name;
       name
+
+let reserve_written namer ty =
+  Type.iter_variables
+    (fun variable ->
+      match Variable.state variable with
+      | Variable.Rigid { written; _ } ->
+          Hashtbl.replace namer.given (Variable.identity variable) written
+      | Variable.Unbound _ | Variable.Linked _ -> ())
+    ty
 
 let same_shape left right =
   match (left, right) with
@@ -81,29 +93,48 @@ let could_fit one other =
   | _, _ -> same_shape one other
 
 let told_apart left right =
-  match (Type.head left, Type.head right) with
-  | TInt, TFloat | TFloat, TInt -> [ Hint.Int_float ]
-  | TInt, TStr -> [ Hint.String_from_int ]
-  | TFloat, TStr -> [ Hint.String_from_float ]
-  | TStr, TInt -> [ Hint.String_to_int ]
-  | TStr, TFloat -> [ Hint.String_to_float ]
-  | _, TBool -> [ Hint.Anything_to_bool ]
-  | TCustom (name, [ inside ]), other
-    when Primitives.Known_type.fits Primitives.Known_type.Maybe name
-         && could_fit (Type.head inside) other ->
-      [ Hint.Anything_from_maybe ]
-  | TFun _, TFun _ ->
-      [
-        Hint.Arity_mismatch
-          { found = arrow_length left; expected = arrow_length right };
-      ]
-  | _, _ -> (
-      match (constraint_of left, constraint_of right) with
-      | Some required, None ->
-          [ Hint.Bad_flex_super { direction = Have; required; found = right } ]
-      | None, Some required ->
-          [ Hint.Bad_flex_super { direction = Need; required; found = left } ]
-      | Some _, Some _ | None, None -> [])
+  let rigid_name ty =
+    match ty with
+    | TVar variable -> begin
+        match Variable.state variable with
+        | Variable.Rigid { written; _ } -> Some written
+        | Variable.Unbound _ | Variable.Linked _ -> None
+      end
+    | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _ | TCustom _
+    | TRecord _ | TRowExtend _ | TRowEmpty ->
+        None
+  in
+  let left = Type.head left and right = Type.head right in
+  match (rigid_name left, rigid_name right) with
+  | Some one, Some other -> [ Hint.Rigid_pair (one, other) ]
+  | Some written, None -> [ Hint.Rigid_wants { written; wanted = right } ]
+  | None, Some written -> [ Hint.Rigid_wants { written; wanted = left } ]
+  | None, None -> begin
+      match (left, right) with
+      | TInt, TFloat | TFloat, TInt -> [ Hint.Int_float ]
+      | TInt, TStr -> [ Hint.String_from_int ]
+      | TFloat, TStr -> [ Hint.String_from_float ]
+      | TStr, TInt -> [ Hint.String_to_int ]
+      | TStr, TFloat -> [ Hint.String_to_float ]
+      | _, TBool -> [ Hint.Anything_to_bool ]
+      | TCustom (name, [ inside ]), other
+        when Primitives.Known_type.fits Primitives.Known_type.Maybe name
+             && could_fit (Type.head inside) other ->
+          [ Hint.Anything_from_maybe ]
+      | TFun _, TFun _ ->
+          [
+            Hint.Arity_mismatch
+              { found = arrow_length left; expected = arrow_length right };
+          ]
+      | _, _ -> begin
+          match (constraint_of left, constraint_of right) with
+          | Some required, None ->
+              [ Hint.Bad_flex_super { direction = Have; required; found = right } ]
+          | None, Some required ->
+              [ Hint.Bad_flex_super { direction = Need; required; found = left } ]
+          | Some _, Some _ | None, None -> []
+        end
+    end
 
 let rec fields_of row =
   match Type.head row with
@@ -250,11 +281,15 @@ and record namer ~against ty =
   in
   (Doc.beside [ opening; entries; Doc.text " }" ], !problems @ about)
 
-let alone namer ty = plain namer ty
+let alone namer ty =
+  reserve_written namer ty;
+  plain namer ty
+
 let within namer ty = Doc.to_string ~colours:false (alone namer ty)
 let of_type ty = within (namer ()) ty
 
 let comparison namer ~found ~expected =
+  List.iter (reserve_written namer) [ found; expected ];
   let found_doc, these = written namer ~against:(Some expected) found in
   let expected_doc, those = written namer ~against:(Some found) expected in
   (found_doc, expected_doc, these @ those)

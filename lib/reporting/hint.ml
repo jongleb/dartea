@@ -14,6 +14,8 @@ type t =
       required : Data.Constraint.t;
       found : Typed.Type.t;
     }
+  | Rigid_pair of string * string
+  | Rigid_wants of { written : string; wanted : Typed.Type.t }
   | Fields_missing of string list
   | Field_typo of { typo : string; possibilities : string list }
 [@@deriving show]

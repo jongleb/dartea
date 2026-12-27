@@ -2,8 +2,8 @@ type t
 
 val build : imports:Interface.t list -> Canonical.Module.t -> t
 
-val expand_written :
-  region:Data.Region.t -> t -> Canonical.Typedef.Impl.t -> Typed.Type.t
+val read_annotation :
+  region:Data.Region.t -> t -> Canonical.Typedef.Impl.t -> t * Typed.Type.t
 
 val constructor_of :
   Data.Name.t ->

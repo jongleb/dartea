@@ -136,6 +136,9 @@ let no_implicit_casts =
   note
     "Read <https://elm-lang.org/0.19.1/implicit-casts> to learn why Elm does not implicitly convert Ints to Floats."
 
+let annotations_link =
+  Doc.words "Read <https://elm-lang.org/0.19.1/type-annotations> for more advice!"
+
 let hint_of (problem : Hint.t) =
   match problem with
   | Int_float ->
@@ -185,6 +188,57 @@ let hint_of (problem : Hint.t) =
             (found - expected)
       in
       [ simple_hint observation ]
+  | Rigid_pair (one, other) ->
+      [
+        simple_hint
+          (Printf.sprintf
+             "Your type annotation uses %s and %s as separate type variables. Your code seems to be saying they are the same though. Maybe they should be the same in your type annotation? Maybe your code uses them in a weird way?"
+             (quote one) (quote other));
+        annotations_link;
+      ]
+  | Rigid_wants { written; wanted } ->
+      let value name = Some (Printf.sprintf "a %s value" (quote name)) in
+      let wanted =
+        match Typed.Type.head wanted with
+        | TVar variable -> begin
+            match Typed.Variable.constraint_of variable with
+            | Some (Appendable as carried) ->
+                Some (Printf.sprintf "an %s value" (quote (Data.Constraint.name carried)))
+            | Some ((Number | Comparable | Comp_appendable) as carried) ->
+                value (Data.Constraint.name carried)
+            | None -> None
+          end
+        | TFun _ -> Some "a function"
+        | TTup _ -> Some "a tuple"
+        | TUnit -> Some "a unit value"
+        | TRecord _ | TRowExtend _ | TRowEmpty -> Some "a record"
+        | TCustom (name, _) -> value (Data.Name.base name)
+        | (TInt | TFloat | TChar | TBool | TStr) as scalar -> value (Message.of_type scalar)
+      in
+      let promise =
+        let things flow =
+          Printf.sprintf "The %s in your type annotation is saying that %s can flow through"
+            (quote written) flow
+        in
+        match Data.Constraint.of_written written with
+        | None ->
+            Printf.sprintf
+              "Your type annotation uses type variable %s which means ANY type of value can flow through"
+              (quote written)
+        | Some Number -> things "ints AND floats"
+        | Some Comparable -> things "ints, floats, chars, strings, lists, and tuples"
+        | Some (Appendable | Comp_appendable) -> things "strings AND lists"
+      in
+      Option.fold ~none:[]
+        ~some:(fun wanted ->
+          [
+            simple_hint
+              (Printf.sprintf
+                 "%s, but your code is saying it specifically wants %s. Maybe change your type annotation to be more specific? Maybe change the code to be more general?"
+                 promise wanted);
+            annotations_link;
+          ])
+        wanted
   | Bad_flex_super { direction; required; found } -> begin
       match (required : Data.Constraint.t) with
       | Comparable -> begin

@@ -1,27 +1,30 @@
 open Typed
 open Typed.Type
 module Name_map = Data.Name.Map
+module Written = Map.Make (String)
 
 type t = {
   types : Canonical.Typedecl.t Name_map.t;
   constructors :
     (Canonical.Typedecl.t * Canonical.Typedecl.type_ctor) Name_map.t;
   aliases : (Typed.Type.t Variable.t list * Typed.Type.t) Name_map.t;
+  rigid : Typed.Type.t Variable.t Written.t;
+      (** The variables named by the annotations around this place. *)
 }
 
 let concrete_type = Primitives.concrete_type
 
-module Written = Map.Make (String)
+let remember known ~create written =
+  match Written.find_opt written !known with
+  | Some variable -> variable
+  | None ->
+      let variable = create written in
+      known := Written.add written variable !known;
+      variable
 
 let source_variables () =
-  let known = ref Written.empty in
-  fun written ->
-    match Written.find_opt written !known with
-    | Some variable -> variable
-    | None ->
-        let variable = Variable.fresh (Data.Constraint.of_written written) in
-        known := Written.add written variable !known;
-        variable
+  remember (ref Written.empty) ~create:(fun written ->
+      Variable.fresh (Data.Constraint.of_written written))
 
 let typedef_to_type ~variables (impl : Canonical.Typedef.Impl.t) =
   let open Canonical.Typedef in
@@ -49,8 +52,6 @@ let typedef_to_type ~variables (impl : Canonical.Typedef.Impl.t) =
         TRecord row_type
   in
   conv impl
-
-let written_type impl = typedef_to_type ~variables:(source_variables ()) impl
 
 let typedecl_payloads (typedef : Canonical.Typedecl.t) =
   let variables = source_variables () in
@@ -99,6 +100,7 @@ let build ~(imports : Interface.t list) (module_ : Canonical.Module.t) : t =
     types = List.fold_left add_type Name_map.empty visible;
     constructors = List.fold_left add_constructors Name_map.empty visible;
     aliases;
+    rigid = Written.empty;
   }
 
 let rec expand ~region type_env ty =
@@ -155,8 +157,11 @@ let rec expand ~region type_env ty =
   | TTup _ | TRecord _ | TRowExtend _ ->
       map_children expand ty
 
-let expand_written ~region type_env impl =
-  expand ~region type_env (written_type impl)
+let read_annotation ~region type_env impl =
+  let known = ref type_env.rigid in
+  let written = typedef_to_type ~variables:(remember known ~create:Variable.rigid) impl in
+  let typ = expand ~region type_env written in
+  ({ type_env with rigid = !known }, typ)
 
 let constructor_scheme type_env (typedef : Canonical.Typedecl.t)
     (ctor : Canonical.Typedecl.type_ctor) =

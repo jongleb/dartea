@@ -398,7 +398,7 @@ let rec carries_a_live_reference (ty : Typed.Type.t) =
   | TVar variable -> begin
       match Typed.Variable.state variable with
       | Typed.Variable.Linked _ -> true
-      | Typed.Variable.Unbound _ -> false
+      | Typed.Variable.Unbound _ | Typed.Variable.Rigid _ -> false
     end
   | TFun (parameter, result) -> inside [ parameter; result ]
   | TTup items | TCustom (_, items) -> inside items

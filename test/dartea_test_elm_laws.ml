@@ -149,6 +149,8 @@ let suite =
                (fun program edits -> Dartea_test_program_laws.applied (answers_source program) edits)
                Dartea_test_program_laws.gen_program Dartea_test_program_laws.gen_edits);
           agree ~elm ~name:"a literal is read as Elm reads it" gen_lexemes;
+          agree ~elm ~name:"a signature is accepted exactly when Elm accepts it"
+            Dartea_test_signature_laws.gen_any;
           agree ~elm ~name:"a broken program over the library is refused exactly when Elm refuses it"
             (Gen.map2 Dartea_test_program_laws.applied Dartea_test_rich_program.gen_source
                Dartea_test_program_laws.gen_edits);

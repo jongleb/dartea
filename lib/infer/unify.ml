@@ -19,12 +19,13 @@ let combine left right =
   | None -> raise Cannot
 
 let narrow required variable =
-  match Variable.constraint_of variable with
-  | None -> Variable.constrain variable required
-  | Some carried ->
-      let together = combine carried required in
-      if not (Data.Constraint.equal together carried) then
-        Variable.constrain variable together
+  match (Variable.state variable, Variable.constraint_of variable) with
+  | Variable.Rigid _, Some carried
+    when Data.Constraint.equal (combine carried required) carried ->
+      ()
+  | Variable.Rigid _, _ -> raise Cannot
+  | (Variable.Unbound _ | Variable.Linked _), carried ->
+      Variable.constrain variable (Option.fold ~none:required ~some:(combine required) carried)
 
 let rec satisfy (required : Data.Constraint.t) ty =
   match (required, Type.head ty) with
@@ -56,18 +57,30 @@ let admit variable ty =
   Type.iter_variables
     (fun found ->
       if Variable.equal Typed.Type.equal variable found then raise (Loops ty)
-      else Variable.lower_to ~from:variable found)
+      else
+        match (Variable.state variable, Variable.state found) with
+        | Variable.Unbound outer, Variable.Rigid inner when inner.level > outer.level ->
+            raise Cannot
+        | (Unbound _ | Rigid _ | Linked _), (Unbound _ | Rigid _ | Linked _) ->
+            Variable.lower_to ~from:variable found)
     ty
 
 let bind variable ty =
-  admit variable ty;
-  Option.iter (fun required -> satisfy required ty) (Variable.constraint_of variable);
-  Variable.link variable ty
+  match Variable.state variable with
+  | Variable.Rigid _ | Variable.Linked _ -> raise Cannot
+  | Variable.Unbound { constrained; _ } ->
+      admit variable ty;
+      Option.iter (fun required -> satisfy required ty) constrained;
+      Variable.link variable ty
 
 let merge one other =
-  Option.iter (Variable.constrain other) (constraint_of_both one other);
-  Variable.lower_to ~from:one other;
-  Variable.link one (TVar other)
+  match (Variable.state one, Variable.state other) with
+  | _, Variable.Rigid _ -> bind one (TVar other)
+  | Variable.Rigid _, _ -> bind other (TVar one)
+  | (Unbound _ | Linked _), (Unbound _ | Linked _) ->
+      Option.iter (Variable.constrain other) (constraint_of_both one other);
+      Variable.lower_to ~from:one other;
+      Variable.link one (TVar other)
 
 let rec rewrite_row row label =
   match Type.head row with
@@ -100,7 +113,7 @@ let still_open tail =
   | TVar variable -> begin
       match Variable.state variable with
       | Variable.Linked _ -> raise Cannot
-      | Variable.Unbound _ -> ()
+      | Variable.Unbound _ | Variable.Rigid _ -> ()
     end
   | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _ | TCustom _
   | TRecord _ | TRowExtend _ | TRowEmpty ->

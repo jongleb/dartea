@@ -3,9 +3,12 @@ module Variable : sig
 
   type 'a state =
     | Unbound of { level : int; constrained : Data.Constraint.t option }
+    | Rigid of { level : int; written : string; constrained : Data.Constraint.t option }
+        (** A variable an annotation names: it stands for every type at once. *)
     | Linked of 'a
 
   val fresh : Data.Constraint.t option -> 'a t
+  val rigid : string -> 'a t
   val state : 'a t -> 'a state
   val constraint_of : 'a t -> Data.Constraint.t option
   val link : 'a t -> 'a -> unit
@@ -22,6 +25,8 @@ module Variable : sig
 end = struct
   type 'a state =
     | Unbound of { level : int; constrained : Data.Constraint.t option }
+    | Rigid of { level : int; written : string; constrained : Data.Constraint.t option }
+        (** A variable an annotation names: it stands for every type at once. *)
     | Linked of 'a
 
   type 'a t = { identity : int; mutable state : 'a state }
@@ -36,11 +41,18 @@ end = struct
     incr born;
     { identity = !born; state = Unbound { level = !depth; constrained } }
 
+  let rigid written =
+    incr born;
+    {
+      identity = !born;
+      state = Rigid { level = !depth; written; constrained = Data.Constraint.of_written written };
+    }
+
   let state variable = variable.state
 
   let constraint_of variable =
     match variable.state with
-    | Unbound carried -> carried.constrained
+    | Unbound { constrained; _ } | Rigid { constrained; _ } -> constrained
     | Linked _ -> None
 
   let link variable target = variable.state <- Linked target
@@ -48,13 +60,13 @@ end = struct
   let constrain variable carried =
     match variable.state with
     | Unbound held -> variable.state <- Unbound { held with constrained = Some carried }
-    | Linked _ -> ()
+    | Rigid _ | Linked _ -> ()
 
   let lower_to ~from variable =
     match (from.state, variable.state) with
     | Unbound source, Unbound held when held.level > source.level ->
         variable.state <- Unbound { held with level = source.level }
-    | (Unbound _ | Linked _), (Unbound _ | Linked _) -> ()
+    | (Unbound _ | Rigid _ | Linked _), (Unbound _ | Rigid _ | Linked _) -> ()
 
   let identity variable = variable.identity
   let compare _ left right = Stdlib.Int.compare left.identity right.identity
@@ -67,6 +79,7 @@ end = struct
     | Unbound { level; constrained = Some carried } ->
         Format.fprintf formatter "'%d@%d:%s" variable.identity level
           (Data.Constraint.name carried)
+    | Rigid { level; written; _ } -> Format.fprintf formatter "%s@%d" written level
     | Linked target -> inner formatter target
 end
 
@@ -144,7 +157,7 @@ module Type = struct
     | TVar variable -> begin
         match Variable.state variable with
         | Variable.Linked target -> head target
-        | Variable.Unbound _ -> ty
+        | Variable.Unbound _ | Variable.Rigid _ -> ty
       end
     | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _ | TCustom _
     | TRecord _ | TRowExtend _ | TRowEmpty ->
