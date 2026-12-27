@@ -129,6 +129,10 @@ const $$listOf = (items) => {
   return list;
 };
 
+const $$stringIsInt = (text) => /^[+-]?[0-9]+$/.test(text);
+
+const $$stringIsFloat = (text) => text !== "" && !/[\sxbo]/.test(text) && !Number.isNaN(+text);
+
 const $$stringToList = (text) => $$listOf([...text]);
 
 const $$stringFromList = (chars) => {
@@ -216,6 +220,8 @@ export {
   $$charToCode,
   $$charFromCode,
   $$stringToList,
+  $$stringIsInt,
+  $$stringIsFloat,
   $$stringFromList,
   $$stringSplit,
   $$debugToString,

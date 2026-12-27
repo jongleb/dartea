@@ -1006,7 +1006,7 @@ let test_prelude_is_emitted_as_modules _ =
 let test_saturated_primitive_lowers_to_an_operation _ =
   let string_module = module_source ~name:"String" "x : Int\nx = 1" in
   assert_bool "a saturated primitive becomes the JS operation itself"
-    (contains ~needle:"Number.isInteger(Number(" string_module);
+    (contains ~needle:"=> Number(" string_module);
   assert_bool "an unapplied primitive becomes an arrow"
     (contains ~needle:"const length = " string_module)
 

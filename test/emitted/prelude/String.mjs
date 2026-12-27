@@ -149,7 +149,7 @@ const indexes = (needle$1, text$13) => {
   }
 };
 const indices = (needle$2, text$14) => indexes(needle$2, text$14);
-const isInt = x => (x !== "") && Number.isInteger(Number(x));
+const isInt = x => Dartea_runtime.$$stringIsInt(x);
 const toIntUnsafe = x => Number(x);
 const toInt = text$15 => {
   if (isInt(text$15)) {
@@ -159,7 +159,7 @@ const toInt = text$15 => {
   }
 };
 const fromInt = x => String(x);
-const isFloat = x => (x !== "") && !isNaN(Number(x));
+const isFloat = x => Dartea_runtime.$$stringIsFloat(x);
 const toFloatUnsafe = x => Number(x);
 const toFloat = text$16 => {
   if (isFloat(text$16)) {

@@ -289,7 +289,7 @@ const $$Http$options = (request, controller, outer) => {
   return {
     method: request.method,
     headers,
-    body: request.body?.content,
+    body: /^(get|head)$/i.test(request.method) ? undefined : request.body?.content,
     credentials: request.allowCookiesFromOtherDomains ? "include" : "same-origin",
     signal: $$Http$signal(request, controller, outer),
   };
@@ -317,7 +317,7 @@ const $$Http$send = async (request, outer) => {
   } catch (problem) {
     return $$Http$raw($$Http$kind(problem, controller), request.url, undefined, "");
   } finally {
-    if (tracker !== undefined) $$Http$requests.delete(tracker);
+    if ($$Http$requests.get(tracker) === controller) $$Http$requests.delete(tracker);
   }
 };
 

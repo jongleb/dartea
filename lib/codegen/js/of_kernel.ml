@@ -19,18 +19,9 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   | String_length -> member subject "length"
   | String_from_number -> call "String" [ subject ]
   | String_to_int_unsafe -> call "Number" [ subject ]
-  | String_is_int ->
-      binary
-        (binary subject J.StrictNotEqual (J.Literal (J.String "")))
-        J.And
-        (method_call (J.Identifier "Number") "isInteger"
-           [ call "Number" [ subject ] ])
+  | String_is_int -> runtime Runtime.string_is_int [ subject ]
   | String_to_float_unsafe -> call "Number" [ subject ]
-  | String_is_float ->
-      binary
-        (binary subject J.StrictNotEqual (J.Literal (J.String "")))
-        J.And
-        (J.Unary { op = J.Not; arg = call "isNaN" [ call "Number" [ subject ] ] })
+  | String_is_float -> runtime Runtime.string_is_float [ subject ]
   | String_to_list -> runtime Runtime.string_to_list [ subject ]
   | String_from_list -> runtime Runtime.string_from_list [ subject ]
   | Basics_to_float -> subject
