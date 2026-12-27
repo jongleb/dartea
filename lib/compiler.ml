@@ -36,7 +36,7 @@ module Js_backend : BACKEND = struct
     Option.map
       (fun (_, holes) ->
         List.map (fun (hole : Codegen_js.Blocks.hole) -> hole.value) holes)
-      (Codegen_js.Blocks.of_expression expression)
+      (Codegen_js.Blocks.of_expression ~declared:(Fun.const None) expression)
 
   let emit_module ~blocks ~arities ~constructors ~built ~siblings
       ~typedecls ~imports ~exports decls =

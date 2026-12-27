@@ -135,4 +135,7 @@ let emit ~emit_value ~emit_values env (e : O.Expr.t) : (J.stmt list * J.expr) op
         @ carried) )
   in
   Option.bind env.Env.forms (fun table ->
-      Option.map (shape table) (Blocks.of_expression e))
+      let declared name =
+        if Scope.mem name env.Env.scope then None else Scope.find_opt name env.Env.declared
+      in
+      Option.map (shape table) (Blocks.of_expression ~declared e))

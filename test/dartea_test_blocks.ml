@@ -18,7 +18,13 @@ let declaration ~name folder =
       String.equal (Data.Located.unwrap d.name) name)
     main.declarations
 
-let forms_in ~name folder = Blocks.forms (declaration ~name folder).body
+let declared_in (module_ : Dartea.Compiler.linkable) name =
+  List.find_opt
+    (fun (d : Optimized.Declaration.t) -> Data.Name.equal (Optimized.Declaration.name_of d) name)
+    module_.declarations
+
+let forms_in ~name folder =
+  Blocks.forms ~declared:(declared_in (main_of folder)) (declaration ~name folder).body
 
 let count named holes =
   List.length
@@ -52,7 +58,7 @@ let test_todomvc_view _ =
 
 let test_todomvc_view_input _ =
   assert_shape
-    ~expected:"forms 1, nodes 3, text 0, attribute 2, attributes 1, slot 1, event 0, children 0, rows 0, subtree 0"
+    ~expected:"forms 1, nodes 3, text 0, attribute 3, attributes 0, slot 1, event 0, children 0, rows 0, subtree 0"
     (forms_in ~name:"viewInput" "todomvc")
 
 let test_todomvc_view_entries _ =
@@ -62,7 +68,7 @@ let test_todomvc_view_entries _ =
 
 let test_todomvc_view_entry _ =
   assert_shape
-    ~expected:"forms 1, nodes 6, text 1, attribute 2, attributes 1, slot 3, event 4, children 0, rows 0, subtree 0"
+    ~expected:"forms 1, nodes 6, text 1, attribute 3, attributes 0, slot 3, event 4, children 0, rows 0, subtree 0"
     (forms_in ~name:"viewEntry" "todomvc")
 
 let test_todomvc_view_controls _ =
@@ -108,7 +114,7 @@ view tag =
 |}
   in
   assert_bool "a dynamic tag is not a form"
-    (Option.is_none (Blocks.of_expression (body_of ~name:"view" source)))
+    (Option.is_none (Blocks.of_expression ~declared:(Fun.const None) (body_of ~name:"view" source)))
 
 let test_refuse_dynamic_attributes _ =
   let source =
@@ -128,7 +134,7 @@ view model =
 |}
   in
   assert_bool "a dynamic attribute list is not a form"
-    (Option.is_none (Blocks.of_expression (body_of ~name:"view" source)))
+    (Option.is_none (Blocks.of_expression ~declared:(Fun.const None) (body_of ~name:"view" source)))
 
 let forms_of_source ~name source =
   let outcome = Dartea.Compiler.compile_source source in
@@ -137,7 +143,7 @@ let forms_of_source ~name source =
       (fun (module_ : Dartea.Compiler.linkable) -> String.equal module_.module_name "Main")
       outcome.modules
   in
-  Blocks.forms
+  Blocks.forms ~declared:(declared_in main)
     (List.find
        (fun (d : Optimized.Declaration.t) -> String.equal (Data.Located.unwrap d.name) name)
        main.declarations)

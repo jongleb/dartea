@@ -74,7 +74,7 @@ let declarations decls =
                   | Rows _ -> Option.bind (Blocks.map_call hole.value) (row_of ~local)
                   | Text | Attribute | Attributes | Slot _ | Event _ | Children _ | Subtree -> None)
                 holes)
-            (Blocks.of_expression node))
+            (Blocks.of_expression ~declared:(Fun.const None) node))
         everything
     in
     let written = List.filter_map (function Written e -> Some e | Named _ -> None) rows in

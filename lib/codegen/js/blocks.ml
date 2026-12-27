@@ -135,91 +135,99 @@ let attribute ~element (e : Expr.t) =
     end
   | (Some _ | None), (`Builtin | `Custom) -> Dynamic (Attribute, e)
 
-(** The two kinds of class attribute elm/virtual-dom joins, each on its own. *)
-type classes = Class_property | Class_attribute [@@deriving equal]
+(** What one attribute sets. elm/virtual-dom keeps one value for each. *)
+module Fact = struct
+  open Ppx_compare_lib.Builtin
 
-let attributes ~tag (e : Expr.t) =
+  type t = Property of string | Attribute of string | Style of string | Event of string
+  [@@deriving equal]
+end
+
+(** How much is known about an attribute before the program runs. *)
+type role = Sets of Fact.t | Sets_some_event | Opaque
+
+let attributes ~declared ~tag (e : Expr.t) =
   let element = if String.contains tag '-' then `Custom else `Builtin in
-  let role item =
+  let rec role ~bound (item : Expr.t) =
+    let keyed key fact =
+      Option.fold ~none:Opaque ~some:(fun key -> Sets (fact key)) (Html_calls.literal_string key)
+    in
+    let under (inner, body) = role ~bound:(Expr.Names.union bound inner) body in
     match Html_calls.call item with
-    | Some (((Html_calls.Known.Property | Html_calls.Known.Attribute) as name), [ key; _ ]) ->
-        Option.fold ~none:`Opaque
-          ~some:(fun key ->
-            match (name, key) with
-            | Html_calls.Known.Property, "className" -> `Classes Class_property
-            | Html_calls.Known.Attribute, "class" -> `Classes Class_attribute
-            | _ -> `Other)
-          (Html_calls.literal_string key)
-    | Some ((Html_calls.Known.Style | Html_calls.Known.On), _) -> `Other
-    | Some _ | None ->
-        let events = [ Prelude.name Prelude.Html_events; Prelude.name Prelude.Svg_events ] in
-        Option.fold ~none:`Opaque
-          ~some:(fun (module_name, _) ->
-            if List.exists (String.equal module_name) events then `Other else `Opaque)
-          (Html_calls.global_name (fst (Expr.spine item)))
+    | Some (Html_calls.Known.Property, key :: _) -> keyed key (fun key -> Fact.Property key)
+    | Some (Html_calls.Known.Attribute, key :: _) -> keyed key (fun key -> Fact.Attribute key)
+    | Some (Html_calls.Known.Style, key :: _) -> keyed key (fun key -> Fact.Style key)
+    | Some (Html_calls.Known.On, key :: _) -> keyed key (fun key -> Fact.Event key)
+    | Some _ | None -> begin
+        match (item.expr, Expr.spine item) with
+        | (Expr_let _ | Expr_let_group _), _ -> under (List.hd (List.rev (Expr.scoped_children item)))
+        | _, ({ expr = Expr_ident (Data.Name.Local _ as name); _ }, arguments)
+          when not (Expr.Names.mem name bound) ->
+            Option.fold ~none:Opaque
+              ~some:(fun (decl : Optimized.Declaration.t) ->
+                if List.length decl.params = List.length arguments then
+                  under (Expr.Names.add name (Optimized.Declaration.bound decl), decl.body)
+                else Opaque)
+              (declared name)
+        | _, (head, arguments) ->
+            Option.fold ~none:Opaque
+              ~some:(fun (module_name, exported_name) ->
+                let from = List.exists (fun home -> String.equal module_name (Prelude.name home)) in
+                match (exported_name, List.rev arguments) with
+                | "classList", _ when from [ Prelude.Html_attributes ] -> Sets (Property "className")
+                | ("map" | "mapAttribute"), mapped :: _ when from [ Prelude.VirtualDom; Prelude.Html_attributes ] ->
+                    role ~bound mapped
+                | "onInput", _ when from [ Prelude.Html_events ] -> Sets (Event "input")
+                | "onCheck", _ when from [ Prelude.Html_events ] -> Sets (Event "change")
+                | "onSubmit", _ when from [ Prelude.Html_events ] -> Sets (Event "submit")
+                | _ when from [ Prelude.Html_events; Prelude.Svg_events ] -> Sets_some_event
+                | _ -> Opaque)
+              (Html_calls.global_name head)
+      end
   in
   let merged items =
-    let parsed = List.map (fun item -> (item, attribute ~element item, role item)) items in
-    let count wanted =
-      List.length
-        (List.filter
-           (fun (_, _, found) ->
-             match (found, wanted) with
-             | `Classes classes, `Classes other -> equal_classes classes other
-             | `Opaque, `Opaque -> true
-             | (`Classes _ | `Opaque | `Other), _ -> false)
-           parsed)
+    let parsed = List.map (fun item -> (item, attribute ~element item, role ~bound:Expr.Names.empty item)) items in
+    let count wanted = List.length (List.filter (fun (_, _, role) -> wanted role) parsed) in
+    let opaque = count (function Opaque -> true | Sets _ | Sets_some_event -> false) in
+    let some_event = count (function Sets_some_event -> true | Opaque | Sets _ -> false) in
+    let events =
+      count (function
+        | Sets_some_event | Sets (Event _) -> true
+        | Opaque | Sets (Property _ | Attribute _ | Style _) -> false)
     in
-    let crowded classes = count (`Classes classes) + count `Opaque >= 2 in
-    let dynamic (_, found, role) =
-      match (role, found) with
-      | `Classes _, Dynamic _ | `Opaque, _ -> true
-      | `Classes _, Static _ | `Other, _ -> false
-    in
-    let plan =
-      if not (crowded Class_property || crowded Class_attribute) then `Kept
-      else if List.exists dynamic parsed then `Grouped
-      else `Joined
-    in
-    let placed ~equal ~bucket ~first =
-      List.fold_left
-        (fun (seen, kept) (_, found, role) ->
-          Option.fold ~none:(seen, found :: kept)
-            ~some:(fun held ->
-              if List.exists (equal held) seen then (seen, kept)
-              else (held :: seen, first held found :: kept))
-            (bucket role))
-        ([], []) parsed
-      |> snd |> List.rev
-    in
-    match plan with
-    | `Kept -> List.map (fun (_, found, _) -> found) parsed
-    | `Joined ->
-        let joined classes =
+    let grouped items = Dynamic (Attributes, { e with expr = Expr_list items }) in
+    let together (role, first, later) =
+      match (role, later) with
+      | Sets (Property "className" | Attribute "class"), _ :: _ ->
           List.fold_left
-            (fun held (_, found, role) ->
-              match (role, found) with
-              | `Classes other, Static { value; _ } when equal_classes classes other ->
-                  if String.equal held "" then value else held ^ " " ^ value
-              | (`Classes _ | `Opaque | `Other), (Static _ | Dynamic _) -> held)
-            "" parsed
-        in
-        placed ~equal:equal_classes
-          ~bucket:(function `Classes classes -> Some classes | `Opaque | `Other -> None)
-          ~first:(fun classes found ->
-            match found with
-            | Static static -> Static { static with value = joined classes }
-            | Dynamic _ -> found)
-    | `Grouped ->
-        let sources =
-          List.filter_map
-            (fun (item, _, role) ->
-              match role with `Classes _ | `Opaque -> Some item | `Other -> None)
-            parsed
-        in
-        placed ~equal:Unit.equal
-          ~bucket:(function `Classes _ | `Opaque -> Some () | `Other -> None)
-          ~first:(fun () _ -> Dynamic (Attributes, { e with expr = Expr_list sources }))
+              (fun joined (_, found) ->
+                match (joined, found) with
+                | Static one, Static other ->
+                    let value = if String.equal one.value "" then other.value else one.value ^ " " ^ other.value in
+                    Static { one with value }
+                | (Static _ | Dynamic _), (Static _ | Dynamic _) ->
+                    grouped (List.map fst (first :: later)))
+              (snd first) later
+      | (Sets _ | Sets_some_event | Opaque), _ ->
+          snd (List.fold_left (fun _ last -> last) first later)
+    in
+    if List.length parsed > 1 && (opaque > 0 || (some_event > 0 && events > 1)) then [ grouped items ]
+    else
+      List.fold_left
+        (fun groups (item, found, role) ->
+          let same (held, _, _) =
+            match (held, role) with
+            | Sets one, Sets other -> Fact.equal one other
+            | (Sets _ | Sets_some_event | Opaque), (Sets _ | Sets_some_event | Opaque) -> false
+          in
+          if List.exists same groups then
+            List.map
+              (fun ((held, first, later) as group) ->
+                if same group then (held, first, later @ [ (item, found) ]) else group)
+              groups
+          else groups @ [ (role, (item, found), []) ])
+        [] parsed
+      |> List.map together
   in
   Html_calls.literal_list e |> Option.map merged
 
@@ -268,12 +276,12 @@ let row_call ~arity ~mapping (row : Expr.t) =
   in
   Option.value through_lambda ~default:(row, [])
 
-let rec element ~path (e : Expr.t) : (t * hole list) option =
+let rec element ~declared ~path (e : Expr.t) : (t * hole list) option =
   match Html_calls.call e with
   | Some (Html_calls.Known.Node, [ { expr = Expr_string tag; _ }; attribute_list; child_list ]) ->
-      shape ~path ~keyed:false ~namespace:None ~tag attribute_list child_list
+      shape ~declared ~path ~keyed:false ~namespace:None ~tag attribute_list child_list
   | Some (Html_calls.Known.Keyed_node, [ { expr = Expr_string tag; _ }; attribute_list; child_list ]) ->
-      shape ~path ~keyed:true ~namespace:None ~tag attribute_list child_list
+      shape ~declared ~path ~keyed:true ~namespace:None ~tag attribute_list child_list
   | Some
       ( Html_calls.Known.Node_ns,
         [
@@ -282,7 +290,7 @@ let rec element ~path (e : Expr.t) : (t * hole list) option =
           attribute_list;
           child_list;
         ] ) ->
-      shape ~path ~keyed:false ~namespace:(Some namespace) ~tag attribute_list child_list
+      shape ~declared ~path ~keyed:false ~namespace:(Some namespace) ~tag attribute_list child_list
   | Some
       ( Html_calls.Known.Keyed_node_ns,
         [
@@ -291,10 +299,10 @@ let rec element ~path (e : Expr.t) : (t * hole list) option =
           attribute_list;
           child_list;
         ] ) ->
-      shape ~path ~keyed:true ~namespace:(Some namespace) ~tag attribute_list child_list
+      shape ~declared ~path ~keyed:true ~namespace:(Some namespace) ~tag attribute_list child_list
   | Some _ | None -> None
 
-and shape ~path ~keyed ~namespace ~tag attribute_list child_list =
+and shape ~declared ~path ~keyed ~namespace ~tag attribute_list child_list =
   let form_of found =
     let attribute_holes =
       List.filter_map
@@ -309,12 +317,12 @@ and shape ~path ~keyed ~namespace ~tag attribute_list child_list =
         (fun found -> match found with Static static -> Some static | Dynamic _ -> None)
         found
     in
-    let children, child_holes = children ~path ~keyed child_list in
+    let children, child_holes = children ~declared ~path ~keyed child_list in
     ({ tag; namespace; attributes = static; children }, attribute_holes @ child_holes)
   in
-  if Html_calls.Guarded_tag.holds tag then None else Option.map form_of (attributes ~tag attribute_list)
+  if Html_calls.Guarded_tag.holds tag then None else Option.map form_of (attributes ~declared ~tag attribute_list)
 
-and children ~path ~keyed (e : Expr.t) : child list * hole list =
+and children ~declared ~path ~keyed (e : Expr.t) : child list * hole list =
   let literal = if keyed then None else Html_calls.literal_list e in
   match literal with
   | None ->
@@ -327,21 +335,21 @@ and children ~path ~keyed (e : Expr.t) : child list * hole list =
       ([], [ { path; kind; value = e } ])
   | Some items ->
       let entries =
-        List.mapi (fun index item -> child ~path:(path @ [ index ]) item) items
+        List.mapi (fun index item -> child ~declared ~path:(path @ [ index ]) item) items
       in
       (List.map fst entries, List.concat_map snd entries)
 
-and child ~path (e : Expr.t) : child * hole list =
+and child ~declared ~path (e : Expr.t) : child * hole list =
   match Html_calls.call e with
   | Some (Html_calls.Known.Text, [ { expr = Expr_string text; _ } ]) -> (Static_text text, [])
   | Some (Html_calls.Known.Text, [ value ]) -> (Hole Text, [ { path; kind = Text; value } ])
   | Some _ | None -> begin
-      match element ~path e with
+      match element ~declared ~path e with
       | Some (form, holes) -> (Element form, holes)
       | None -> (Hole Subtree, [ { path; kind = Subtree; value = e } ])
     end
 
-let of_expression (e : Expr.t) = element ~path:[] e
+let of_expression ~declared (e : Expr.t) = element ~declared ~path:[] e
 
 module Guard = struct
   let rec chain ~local (e : Expr.t) =
@@ -422,7 +430,7 @@ let rec size (form : t) =
       | Static_text _ | Hole _ -> total)
     1 form.children
 
-let rec forms (e : Expr.t) : (t * hole list) list =
-  match of_expression e with
+let rec forms ~declared (e : Expr.t) : (t * hole list) list =
+  match of_expression ~declared e with
   | Some found -> [ found ]
-  | None -> List.concat_map forms (Expr.children e)
+  | None -> List.concat_map (forms ~declared) (Expr.children e)
