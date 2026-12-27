@@ -221,6 +221,33 @@ let gen_number_question =
           })
         quarter;
       Gen.map
+        (fun written : Dartea_test_library_laws.question ->
+          let whole = Str.string_match (Str.regexp "^[-+]?[0-9]+$") written 0 in
+          let real =
+            Str.string_match
+              (Str.regexp "^[-+]?\\([0-9]+\\.?[0-9]*\\|\\.[0-9]+\\)\\(e[-+]?[0-9]+\\)?$") written 0
+            && not (String.contains written '\n')
+          in
+          {
+            asked =
+              Printf.sprintf
+                "Maybe.withDefault \"none\" (Maybe.map String.fromInt (String.toInt \"%s\")) ++ \" \" ++ (if String.toFloat \"%s\" == Nothing then \"none\" else \"some\")"
+                (String.concat "\\n" (String.split_on_char '\n' written))
+                (String.concat "\\n" (String.split_on_char '\n' written));
+            answer =
+              (if whole && not (String.contains written '\n') then
+                 string_of_int
+                   (int_of_string
+                      (if String.starts_with ~prefix:"+" written then
+                         String.sub written 1 (String.length written - 1)
+                       else written))
+               else "none")
+              ^ if real then " some" else " none";
+          })
+        (Gen.map (String.concat "")
+           (Gen.list_size (Gen.int_range 0 4)
+              (Gen.oneof_list [ "0"; "1"; "7"; "42"; "-"; "+"; "."; "e"; "x"; " "; "\n"; "0x"; "b" ])));
+      Gen.map
         (fun code : Dartea_test_library_laws.question ->
           let letter = Char.chr code in
           let within ranges = List.exists (fun (first, last) -> letter >= first && letter <= last) ranges in

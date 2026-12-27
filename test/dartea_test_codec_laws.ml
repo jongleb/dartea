@@ -190,6 +190,98 @@ let gen_json_question : Dartea_test_library_laws.question Gen.t =
             gen_step);
     ]
 
+type segment = Fixed of string | A_number | A_word
+
+let gen_route_question =
+  let gen_step = Gen.oneof_list [ "a"; "b"; "7"; "-3"; "7a"; "07" ] in
+  let gen_segment =
+    Gen.oneof_weighted
+      [ (3, Gen.map (fun word -> Fixed word) gen_step); (1, Gen.return A_number); (1, Gen.return A_word) ]
+  in
+  let whole text =
+    let digits =
+      if String.starts_with ~prefix:"-" text then String.sub text 1 (String.length text - 1) else text
+    in
+    if digits <> "" && String.for_all (fun letter -> letter >= '0' && letter <= '9') digits then
+      int_of_string_opt text
+    else None
+  in
+  let rec reads route steps =
+    match (route, steps) with
+    | [], [] -> Some []
+    | Fixed word :: route, step :: steps when String.equal word step -> reads route steps
+    | A_word :: route, step :: steps -> Option.map (List.cons step) (reads route steps)
+    | A_number :: route, step :: steps ->
+        Option.bind (whole step) (fun number ->
+            Option.map (List.cons (string_of_int number)) (reads route steps))
+    | (Fixed _ | A_word | A_number) :: _, _ | [], _ :: _ -> None
+  in
+  let elm_route index route =
+    let taken =
+      List.filter_map
+        (fun (at, segment) ->
+          match segment with
+          | Fixed _ -> None
+          | A_number -> Some (Printf.sprintf "v%d" at, Printf.sprintf "String.fromInt v%d" at)
+          | A_word -> Some (Printf.sprintf "v%d" at, Printf.sprintf "v%d" at))
+        (List.mapi (fun at segment -> (at, segment)) route)
+    in
+    Printf.sprintf
+      "Parser.map (\\%s -> String.join \",\" [ %s ]) (%s <?> Query.string \"q\" <?> Query.int \"n\")"
+      (String.concat " " (List.map fst taken @ [ "q"; "n" ]))
+      (String.concat ", "
+         ((Printf.sprintf "\"%d\"" index :: List.map snd taken)
+         @ [ "Maybe.withDefault \"-\" q"; "Maybe.withDefault \"-\" (Maybe.map String.fromInt n)" ]))
+      (match route with
+      | [] -> "Parser.top"
+      | route ->
+          String.concat " </> "
+            (List.map
+               (function
+                 | Fixed word -> Printf.sprintf "Parser.s \"%s\"" word
+                 | A_number -> "Parser.int"
+                 | A_word -> "Parser.string")
+               route))
+  in
+  let gen_parameter =
+    Gen.pair (Gen.oneof_list [ "q"; "n"; "other" ]) (Gen.oneof [ gen_word; gen_step ])
+  in
+  Gen.map3
+    (fun routes steps parameters : Dartea_test_library_laws.question ->
+      let single name =
+        match List.filter (fun (key, _) -> String.equal key name) parameters with
+        | [ (_, value) ] -> Some value
+        | [] | _ :: _ :: _ -> None
+      in
+      let answers =
+        List.mapi (fun index route -> (index, reads route steps)) routes
+        |> List.find_map (fun (index, read) ->
+               Option.map
+                 (fun taken ->
+                   String.concat ","
+                     ((string_of_int index :: taken)
+                     @ [
+                         Option.value ~default:"-" (single "q");
+                         Option.fold ~none:"-" ~some:string_of_int (Option.bind (single "n") whole);
+                       ]))
+                 read)
+      in
+      {
+        asked =
+          Printf.sprintf
+            "Url.fromString (Builder.crossOrigin \"http://host\" [ %s ] [ %s ]) |> Maybe.andThen (Parser.parse (Parser.oneOf [ %s ])) |> Maybe.withDefault \"lost\""
+            (String.concat ", " (List.map quoted steps))
+            (String.concat ", "
+               (List.map
+                  (fun (key, value) -> Printf.sprintf "Builder.string %s %s" (quoted key) (quoted value))
+                  parameters))
+            (String.concat ", " (List.mapi elm_route routes));
+        answer = Option.value ~default:"lost" answers;
+      })
+    (Gen.list_size (Gen.int_range 1 6) (Gen.list_size (Gen.int_range 0 3) gen_segment))
+    (Gen.list_size (Gen.int_range 0 3) gen_step)
+    (Gen.list_size (Gen.int_range 0 3) gen_parameter)
+
 type endian = Big | Little
 
 type item =
@@ -459,5 +551,12 @@ let suite =
         "Bytes" gen_bytes_question;
       Dartea_test_library_laws.law ~imports:[ "Bitwise" ] "Bitwise" gen_bitwise_question;
       Dartea_test_library_laws.law ~imports:[ "Url" ] "Url" gen_url_question;
+      Dartea_test_library_laws.law
+        ~imports:
+          [
+            "Url"; "Url.Builder as Builder"; "Url.Parser as Parser exposing ((</>), (<?>))";
+            "Url.Parser.Query as Query";
+          ]
+        "A route" gen_route_question;
       Dartea_test_library_laws.law ~imports:[ "Regex" ] "Regex" gen_regex_question;
     ]
