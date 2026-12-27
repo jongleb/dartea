@@ -27,11 +27,13 @@ let float_to_string value =
   let render precision = Printf.sprintf "%.*g" precision value in
   let round_trips precision = float_of_string (render precision) = value in
   let shortest =
-    if round_trips 15 then render 15
+    if Float.is_nan value then "NaN"
+    else if Float.abs value = Float.infinity then if value > 0. then "1e999" else "-1e999"
+    else if round_trips 15 then render 15
     else if round_trips 16 then render 16
     else render 17
   in
-  if String.exists (fun c -> c = '.' || c = 'e' || c = 'E') shortest then
+  if String.exists (fun c -> c = '.' || c = 'e' || c = 'N') shortest then
     shortest
   else shortest ^ ".0"
 
@@ -80,11 +82,20 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
     | written when String.starts_with ~prefix:"-" written -> "(" ^ written ^ ")"
     | written -> written
   in
+  let head (operand : J.expr) =
+    match operand with
+    | J.Literal (J.Int _ | J.Float _) | J.Unary _ | J.Assignment _ ->
+        "(" ^ expr_to_string operand ^ ")"
+    | operand -> expr_to_string ~parens:true operand
+  in
   match e with
   | J.Literal lit -> literal_to_string lit
   | J.Identifier id -> id
   | J.Binary { left; op = J.Exponent; right } ->
-      wrap_if_needed (signed left ^ " ** " ^ expr_to_string ~parens:true right)
+      let base =
+        match left with J.Unary _ -> "(" ^ expr_to_string left ^ ")" | left -> signed left
+      in
+      wrap_if_needed (base ^ " ** " ^ expr_to_string ~parens:true right)
   | J.Binary { left; op; right } ->
       let s =
         expr_to_string ~parens:true left ^ " "
@@ -95,11 +106,14 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
   | J.Unary { op; arg } ->
       unop_to_string op ^ signed arg
   | J.Call { callee; args } ->
-      expr_to_string ~parens:true callee ^ "("
+      head callee ^ "("
       ^ String.concat ", " (List.map (expr_to_string ~parens:false) args)
       ^ ")"
   | J.New { callee; args } ->
-      "new " ^ expr_to_string ~parens:true callee ^ "("
+      let made =
+        match callee with J.Identifier name -> name | callee -> "(" ^ expr_to_string callee ^ ")"
+      in
+      "new " ^ made ^ "("
       ^ String.concat ", " (List.map (expr_to_string ~parens:false) args)
       ^ ")"
   | J.Function { params; body } ->
@@ -121,11 +135,7 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
       in
       wrap_if_needed (params_str ^ " => " ^ body_str))
   | J.Member { object_; property; computed } -> (
-      let obj_str =
-        match object_ with
-        | J.Literal (J.Int _ | J.Float _) -> "(" ^ expr_to_string object_ ^ ")"
-        | object_ -> expr_to_string ~parens:true object_
-      in
+      let obj_str = head object_ in
       if computed then obj_str ^ "[" ^ expr_to_string property ^ "]"
       else
         match property with
@@ -161,6 +171,7 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
 and stmt_to_string ?(indent_lvl = 0) (s : J.stmt) : string =
   let ind = indent indent_lvl in
   match s with
+  | J.ExprStmt (J.Object _ as e) -> ind ^ "(" ^ expr_to_string e ^ ");"
   | J.ExprStmt e -> ind ^ expr_to_string e ^ ";"
   | J.Return None -> ind ^ "return;"
   | J.Return (Some e) -> ind ^ "return " ^ expr_to_string e ^ ";"
