@@ -353,10 +353,62 @@ const serial = (node) => {
   const live = ["value", "checked", "disabled", "selected"].filter((key) => typeof node[key] !== "undefined" && node.localName !== "li" && node.localName !== "button").map((key) => ` .${key}=${JSON.stringify(node[key])}`).join("");
   return `<${node.localName}${attributes}${live}>${[...node.childNodes].map(serial).join("")}</${node.localName}>`;
 };
+const numbered = (name) => {
+  const known = { FLOAT: 5126, INT: 5124, FLOAT_VEC2: 35664, FLOAT_VEC3: 35665, FLOAT_VEC4: 35666, FLOAT_MAT4: 35676, SAMPLER_2D: 35678, BOOL: 35670 };
+  return known[name] ?? [...name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 1000003, 7);
+};
+const painter = (calls, options) => {
+  const kinds = { float: "FLOAT", int: "INT", vec2: "FLOAT_VEC2", vec3: "FLOAT_VEC3", vec4: "FLOAT_VEC4", mat4: "FLOAT_MAT4", sampler2D: "SAMPLER_2D" };
+  const made = {};
+  const told = (value) =>
+    ArrayBuffer.isView(value) ? `${value.constructor.name}[${[...value]}]`
+      : value === null || typeof value !== "object" ? `${typeof value}:${String(value)}`
+        : value.known ?? `image:${value.address}:${value.crossOrigin}`;
+  const active = (program, word) => [...new Map(program.shaders.flatMap(({ source }) =>
+    [...source.matchAll(new RegExp(`${word}\\s+(\\w+)\\s+(\\w+)\\s*;`, "g"))].map(([, kind, name]) => [name, { name, type: numbered(kinds[kind]), size: 1 }]))).values()];
+  const answers = {
+    shaderSource: (shader, source) => { shader.source = source; },
+    attachShader: (program, shader) => { (program.shaders ??= []).push(shader); },
+    getProgramParameter: (program, asked) =>
+      asked === numbered("ACTIVE_UNIFORMS") ? active(program, "uniform").length : asked === numbered("ACTIVE_ATTRIBUTES") ? active(program, "attribute").length : true,
+    getActiveUniform: (program, at) => active(program, "uniform")[at],
+    getActiveAttrib: (program, at) => active(program, "attribute")[at],
+    getUniformLocation: (program, name) => ({ known: `${program.known}.${name}` }),
+    getAttribLocation: (program, name) => active(program, "attribute").findIndex((held) => held.name === name) * 4,
+    getParameter: () => 4294967295,
+  };
+  calls.push("context " + JSON.stringify(Object.entries(options ?? {}).sort()));
+  return new Proxy({ drawingBufferWidth: 300, drawingBufferHeight: 150 }, {
+    get: (held, name) => {
+      if (name in held) return held[name];
+      if (typeof name !== "string") return undefined;
+      if (name === name.toUpperCase()) return numbered(name);
+      return (...given) => {
+        calls.push(`${name}(${given.map(told).join(", ")})`);
+        if (name.startsWith("create")) {
+          made[name] = (made[name] ?? 0) + 1;
+          return { known: name.slice(6) + made[name] };
+        }
+        return answers[name]?.(...given);
+      };
+    },
+  });
+};
 const played = async (file, start) => {
   const { window } = new JSDOM("<!DOCTYPE html><body><div id=host></div></body>", { url: "https://site.test/start", virtualConsole: new VirtualConsole(), runScripts: "outside-only", pretendToBeVisual: true });
   window.requestAnimationFrame = (callback) => setImmediate(() => callback(window.performance.now()));
   const faults = [];
+  const calls = [];
+  const drawn = () => calls.splice(0).map((call) => "\n  " + call).join("");
+  window.HTMLCanvasElement.prototype.getContext = (kind, options) => painter(calls, options);
+  window.Image = class {
+    set src(address) {
+      this.address = address;
+      const [, width, height] = address.match(/(\d+)x(\d+)/) ?? [];
+      Object.assign(this, { width: Number(width), height: Number(height) });
+      setImmediate(() => (width === undefined ? this.onerror() : this.onload()));
+    }
+  };
   window.addEventListener("error", (event) => { faults.push(String(event.message)); });
   window.console.warn = () => {};
   window.eval(readFileSync(file, "utf8"));
@@ -364,7 +416,7 @@ const played = async (file, start) => {
   const settled = async () => { for (let turn = 0; turn < 6; turn++) { await new Promise(setImmediate); if (paced) await new Promise((next) => setTimeout(next, 1)); } };
   await settled();
   const root = () => window.document.querySelector("main");
-  const seen = [serial(root())];
+  const seen = [serial(root()) + drawn()];
   for (const { place, event, wait } of touches) {
     const all = [...root().querySelectorAll("*")].filter((node) => node.localName !== "pre");
     if (all.length === 0) continue;
@@ -373,7 +425,7 @@ const played = async (file, start) => {
     if (event === "back" || event === "forward") {
       window.history[event]();
       await settled();
-      seen.push(`${event} ${window.location.href} ${window.document.title} ${serial(root())}`);
+      seen.push(`${event} ${window.location.href} ${window.document.title} ${serial(root())}${drawn()}`);
       continue;
     }
     const options = { bubbles: true, cancelable: true, ctrlKey: event === "ctrl", button: event === "middle" ? 1 : 0 };
@@ -382,10 +434,10 @@ const played = async (file, start) => {
       : new window.Event(event, options);
     node.dispatchEvent(fired);
     if (wait) await settled();
-    seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? `${window.location.href} ${window.document.title} ${serial(root())}` : ""}`);
+    seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? `${window.location.href} ${window.document.title} ${serial(root())}${drawn()}` : ""}`);
   }
   await settled();
-  seen.push(serial(root()), ...faults);
+  seen.push(serial(root()) + drawn(), ...faults);
   window.close();
   return seen;
 };
@@ -413,7 +465,7 @@ let law ~elm ~jsdom (name, pace, scenarios) =
       (let folder = Sample.folder () in
        Sample.written ~folder ~path:"elm.json"
          {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
-  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3", "elm/url": "1.0.0" },
+  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3", "elm/url": "1.0.0", "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3" },
     "indirect": { "elm/time": "1.0.0", "elm/virtual-dom": "1.0.3" } },
   "test-dependencies": { "direct": {}, "indirect": {} } }|};
        Unix.mkdir (Filename.concat folder "src") 0o755;
@@ -732,16 +784,16 @@ console.log(shown(found(host, "pre")) + ".");
       let actual = Dartea_test_delivery.printed_by ~program:(source layers) ~stub in
       if String.equal wanted actual then true else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
-let suite =
+let against_elm laws =
   Option.bind (Sys.getenv_opt "DARTEA_ELM") (fun elm ->
-      Option.map
-        (fun jsdom ->
-          List.map (law ~elm ~jsdom)
-            [
-              ("a page shows what Elm's page shows after every event", `Prompt, gen_scenario);
-              ("an application goes where Elm's application goes", `Paced, gen_navigation);
-            ])
-        (Sys.getenv_opt "DARTEA_JSDOM"))
+      Option.map (fun jsdom -> List.map (law ~elm ~jsdom) laws) (Sys.getenv_opt "DARTEA_JSDOM"))
   |> Option.value ~default:[]
+
+let suite =
+  against_elm
+    [
+      ("a page shows what Elm's page shows after every event", `Prompt, gen_scenario);
+      ("an application goes where Elm's application goes", `Paced, gen_navigation);
+    ]
   |> List.append [ law_events_climb_in_order; law_a_field_shows_the_model; law_a_link_asks_before_it_tells ]
   |> QCheck_ounit.to_ounit2_test_list
