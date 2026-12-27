@@ -14,7 +14,7 @@ let expected =
     "comparison 92/98 declarations, 8852/9937 bytes";
     "counter 15/15 declarations, 2397/2397 bytes";
     "crossmod 10/10 declarations, 951/951 bytes";
-    "currying 18/18 declarations, 1361/1361 bytes";
+    "currying 18/18 declarations, 1363/1363 bytes";
     "elm_code 128/128 declarations, 23091/23091 bytes";
     "fib 4/4 declarations, 719/719 bytes";
     "http 130/135 declarations, 24357/24663 bytes";

@@ -75,9 +75,16 @@ let unop_to_string = function
 
 let rec expr_to_string ?(parens = false) (e : J.expr) : string =
   let wrap_if_needed s = if parens then "(" ^ s ^ ")" else s in
+  let signed (operand : J.expr) =
+    match expr_to_string ~parens:true operand with
+    | written when String.starts_with ~prefix:"-" written -> "(" ^ written ^ ")"
+    | written -> written
+  in
   match e with
   | J.Literal lit -> literal_to_string lit
   | J.Identifier id -> id
+  | J.Binary { left; op = J.Exponent; right } ->
+      wrap_if_needed (signed left ^ " ** " ^ expr_to_string ~parens:true right)
   | J.Binary { left; op; right } ->
       let s =
         expr_to_string ~parens:true left ^ " "
@@ -86,7 +93,7 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
       in
       wrap_if_needed s
   | J.Unary { op; arg } ->
-      unop_to_string op ^ expr_to_string ~parens:true arg
+      unop_to_string op ^ signed arg
   | J.Call { callee; args } ->
       expr_to_string ~parens:true callee ^ "("
       ^ String.concat ", " (List.map (expr_to_string ~parens:false) args)
@@ -107,7 +114,6 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
       in
       let body_str =
         match body with
-
         | J.ArrowExpr (J.Object _ as e) -> "(" ^ expr_to_string e ^ ")"
         | J.ArrowExpr e -> expr_to_string e
         | J.ArrowBlock stmts ->
@@ -115,7 +121,11 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
       in
       wrap_if_needed (params_str ^ " => " ^ body_str))
   | J.Member { object_; property; computed } -> (
-      let obj_str = expr_to_string ~parens:true object_ in
+      let obj_str =
+        match object_ with
+        | J.Literal (J.Int _ | J.Float _) -> "(" ^ expr_to_string object_ ^ ")"
+        | object_ -> expr_to_string ~parens:true object_
+      in
       if computed then obj_str ^ "[" ^ expr_to_string property ^ "]"
       else
         match property with
@@ -134,13 +144,13 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
         ^ expr_to_string ~parens:false alternate
       in
       wrap_if_needed s
-  | J.Object [] -> "{}"
+  | J.Object [] -> wrap_if_needed "{}"
   | J.Object members ->
       let member = function
         | J.Field (key, value) -> key ^ ": " ^ expr_to_string value
         | J.Spread value -> "..." ^ expr_to_string value
       in
-      "{ " ^ String.concat ", " (List.map member members) ^ " }"
+      wrap_if_needed ("{ " ^ String.concat ", " (List.map member members) ^ " }")
   | J.Array elements ->
       "["
       ^ String.concat ", " (List.map (expr_to_string ~parens:false) elements)

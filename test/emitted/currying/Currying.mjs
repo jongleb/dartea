@@ -13,7 +13,7 @@ const sharesWorkThenReturns = (n, eta1) => {
   return doubled + eta1;
 };
 const etaExpanded = -1 + sharesWorkThenReturns(3, 4);
-const notAnIdentifier = (true ? $s3 => add(1, $s3) : $s4 => mul(2, $s4))(5) + { go: $s5 => add(7, $s5) }.go(5);
+const notAnIdentifier = (true ? $s3 => add(1, $s3) : $s4 => mul(2, $s4))(5) + ({ go: $s5 => add(7, $s5) }).go(5);
 const overApplied = Basics.identity(add)(3, 4);
 const $s6 = Maybe.Just(add);
 let $s7;
