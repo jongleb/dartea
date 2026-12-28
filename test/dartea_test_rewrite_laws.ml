@@ -325,6 +325,54 @@ let gen_new_module =
 let gen_tail_call =
   Gen.map (fun loop -> { before = [ Loop.source Argument loop ]; after = [ Loop.source Tail loop ] }) Loop.gen
 
+let gen_field_order =
+  let fields =
+    [
+      ("one", "List Int", "[ start, 1 ]");
+      ("two", "Int", "start");
+      ("three", "( Int, String )", "( start, \"three\" )");
+      ("four", "Maybe (List Bool)", "Just [ start > 1 ]");
+      ("five", "{ inside : List Int }", "{ inside = [ start ] }");
+    ]
+  in
+  let source (parameter, annotation, literal) =
+    let record separator field fields =
+      "{ " ^ String.concat ", " (List.map (fun (name, typ, value) -> name ^ separator ^ field name typ value) fields) ^ " }"
+    in
+    let open_record = record " : " (fun name _ _ -> "f" ^ name) parameter in
+    let compare (name, _, _) =
+      Printf.sprintf "%sSame : %s -> %s -> Bool\n%sSame left right =\n    left.%s == right.%s" name open_record
+        open_record name name name
+    in
+    let use (name, _, _) =
+      Printf.sprintf "%sSame (point model) (point model), %sSame (point model) (point 1)" name name
+    in
+    Source.answers
+      (Printf.sprintf
+         {|module Answers exposing (answers)
+
+
+%s
+
+
+point : Int -> %s
+point start =
+    %s
+
+
+answers : Int -> String
+answers model =
+    Debug.toString [ %s ]
+|}
+         (String.concat "\n\n\n" (List.map compare fields))
+         (record " : " (fun _ typ _ -> typ) annotation)
+         (record " = " (fun _ _ value -> value) literal)
+         (String.concat ", " (List.map use fields)))
+  in
+  Gen.map
+    (fun orders -> { before = [ source (fields, fields, fields) ]; after = [ source orders ] })
+    (Gen.triple (Gen.shuffle_list fields) (Gen.shuffle_list fields) (Gen.shuffle_list fields))
+
 let a_file_nobody_imports_changes_nothing =
   let main =
     {
@@ -372,5 +420,6 @@ let suite =
       changes_nothing "names that JavaScript keeps for itself change nothing" gen_new_names;
       changes_nothing "helpers in a module of their own change nothing" gen_new_module;
       changes_nothing "a call in tail position means what it means as an argument" gen_tail_call;
+      changes_nothing "the order of record fields changes nothing" gen_field_order;
       a_file_nobody_imports_changes_nothing;
     ]

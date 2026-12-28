@@ -82,43 +82,6 @@ let merge one other =
       Variable.lower_to ~from:one other;
       Variable.link one (TVar other)
 
-let rec rewrite_row row label =
-  match Type.head row with
-  | TRowEmpty -> raise Cannot
-  | TRowExtend (found, ty, tail) when String.equal found label -> (ty, tail)
-  | TRowExtend (found, ty, tail) -> begin
-      match Type.head tail with
-      | TVar variable ->
-          let field = fresh_variable None in
-          let rest = fresh_variable None in
-          bind variable (TRowExtend (label, field, rest));
-          (field, TRowExtend (found, ty, rest))
-      | rest_of_the_row ->
-          let field, rest = rewrite_row rest_of_the_row label in
-          (field, TRowExtend (found, ty, rest))
-    end
-  | TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _
-  | TCustom _ | TRecord _ ->
-      raise Cannot
-
-let rec tail_of row =
-  match Type.head row with
-  | TRowExtend (_, _, rest) -> tail_of rest
-  | ( TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _
-    | TCustom _ | TRecord _ | TRowEmpty ) as tail ->
-      tail
-
-let still_open tail =
-  match tail with
-  | TVar variable -> begin
-      match Variable.state variable with
-      | Variable.Linked _ -> raise Cannot
-      | Variable.Unbound _ | Variable.Rigid _ -> ()
-    end
-  | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _ | TCustom _
-  | TRecord _ | TRowExtend _ | TRowEmpty ->
-      ()
-
 let rec fit left right =
   let in_order these those =
     if List.length these <> List.length those then raise Cannot
@@ -144,13 +107,20 @@ let rec fit left right =
       if Data.Name.equal name other_name then in_order arguments other_arguments
       else raise Cannot
   | TRecord row, TRecord other_row -> fit row other_row
-  | TRowEmpty, TRowExtend _ | TRowExtend _, TRowEmpty -> raise Cannot
-  | TRowExtend (label, field, rest), (TRowExtend _ as other_row) ->
-      let tail = tail_of rest in
-      let other_field, other_rest = rewrite_row other_row label in
-      still_open tail;
-      fit field other_field;
-      fit rest other_rest
+  | TRowExtend _, TRowExtend _ -> begin
+      let pairs, left, right = Row.share (Row.flat left) (Row.flat right) in
+      List.iter (fun (field, other_field) -> fit field other_field) pairs;
+      match (left, right) with
+      | { fields = []; tail }, longer | longer, { fields = []; tail } ->
+          fit tail (Row.typ longer)
+      | { tail = TVar one; _ }, { tail = TVar other; _ }
+        when Variable.equal Typed.Type.equal one other ->
+          raise Cannot
+      | { fields = _ :: _; _ }, { fields = _ :: _; _ } ->
+          let tail = fresh_variable None in
+          fit left.tail (Row.typ { right with tail });
+          fit right.tail (Row.typ { left with tail })
+    end
   | ( ( TInt | TFloat | TChar | TStr | TBool | TUnit | TFun _ | TTup _
       | TCustom _ | TRecord _ | TRowExtend _ | TRowEmpty ),
       _ ) ->

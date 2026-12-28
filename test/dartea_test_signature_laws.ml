@@ -1,6 +1,5 @@
 open QCheck2
 
-(** A definition with the most general signature it has. *)
 type definition = { name : string; signature : string; parameters : string; body : string list }
 
 let definitions =
@@ -22,7 +21,7 @@ let definitions =
 
 type home =
   | Top
-  | Inside of string  (** In a [let] of a function with this signature. *)
+  | Inside of string
 
 let source home { name; signature; parameters; body } =
   let own = [ name ^ " : " ^ signature; name ^ " " ^ parameters ^ " =" ] @ List.map (( ^ ) "    ") body in

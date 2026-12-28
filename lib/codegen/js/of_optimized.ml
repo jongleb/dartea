@@ -290,18 +290,6 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
       in
       (Env.with_local_arity env' src own, sv @ [ J.ConstDecl { name; init = ev } ])
 
-and record_labels (typ : O.Type.t) : string list option =
-  let rec row (t : O.Type.t) =
-    match t with
-    | O.Type.TRowExtend (label, _, rest) -> Option.map (List.cons label) (row rest)
-    | O.Type.TRowEmpty -> Some []
-    | O.Type.TVar _ | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TBool
-    | O.Type.TStr | O.Type.TUnit | O.Type.TFun _ | O.Type.TTup _
-    | O.Type.TCustom _ | O.Type.TRecord _ ->
-        None
-  in
-  match typ with O.Type.TRecord inner -> row inner | _ -> None
-
 and emit_record_update env typ (record : O.Expr.t) (fields : O.Expr.expr_record_row list) =
   let sr, er, share = emit_scrutinee env record in
   let ss, members = emit_fields env fields in
@@ -309,12 +297,12 @@ and emit_record_update env typ (record : O.Expr.t) (fields : O.Expr.expr_record_
     match member with J.Field (name, _) -> name | J.Spread _ -> ""
   in
   let written = List.map field_name members in
-  match record_labels typ with
-  | Some labels ->
+  match O.Type.Row.closed typ with
+  | Some fields ->
       let carried =
-        labels
-        |> List.filter (fun label -> not (List.mem label written))
-        |> List.map (fun label -> J.Field (label, J.member er label))
+        fields
+        |> List.filter (fun (label, _) -> not (List.mem label written))
+        |> List.map (fun (label, _) -> J.Field (label, J.member er label))
       in
       (sr @ share @ ss, J.Object (by_name (carried @ members)))
   | None -> (sr @ ss @ share, J.Object (J.Spread er :: members))

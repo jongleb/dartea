@@ -26,24 +26,6 @@ let instance instances name define =
 
 let expansion_budget = 8
 
-let row_fields row =
-  let rec walk collected (row : O.Type.t) =
-    match row with
-    | O.Type.TRowEmpty -> Some (List.rev collected)
-    | O.Type.TRowExtend (label, field, rest) ->
-        walk ((label, field) :: collected) rest
-    | O.Type.TVar _ | O.Type.TInt | O.Type.TFloat | O.Type.TChar
-    | O.Type.TStr | O.Type.TBool | O.Type.TUnit | O.Type.TFun _
-    | O.Type.TTup _ | O.Type.TCustom _ | O.Type.TRecord _ ->
-        None
-  in
-  walk [] row
-
-let sorted_fields row =
-  Option.map
-    (List.sort (fun (one, _) (other, _) -> String.compare one other))
-    (row_fields row)
-
 let is_list_type name = Data.Name.equal name Typed.Type.list_name
 
 let variant_of instances (name : Data.Name.t) arguments =
@@ -87,7 +69,7 @@ let rec key (ty : O.Type.t) : string option =
   | O.Type.TCustom (name, arguments) ->
       applied_to (Names.type_ident name) arguments
   | O.Type.TRecord row ->
-      Option.bind (sorted_fields row) (fun fields ->
+      Option.bind (O.Type.Row.closed row) (fun fields ->
           let label (label, part) =
             Option.map (fun found -> label ^ "$" ^ found) (key part)
           in
@@ -122,7 +104,7 @@ let product_parts (ty : O.Type.t) =
   | O.Type.TRecord row ->
       Option.map
         (List.map (fun (label, part) -> (field label, part)))
-        (sorted_fields row)
+        (O.Type.Row.closed row)
   | O.Type.TVar _ | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr
   | O.Type.TBool | O.Type.TUnit | O.Type.TFun _ | O.Type.TCustom _
   | O.Type.TRowExtend _ | O.Type.TRowEmpty ->

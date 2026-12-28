@@ -9,7 +9,6 @@ type t = {
     (Canonical.Typedecl.t * Canonical.Typedecl.type_ctor) Name_map.t;
   aliases : (Typed.Type.t Variable.t list * Typed.Type.t) Name_map.t;
   rigid : Typed.Type.t Variable.t Written.t;
-      (** The variables named by the annotations around this place. *)
 }
 
 let concrete_type = Primitives.concrete_type
@@ -38,18 +37,13 @@ let typedef_to_type ~variables (impl : Canonical.Typedef.Impl.t) =
         function_of (List.map conv fn.arguments) ~result:(conv fn.result)
     | Kind.Tkind_unit -> TUnit
     | Kind.Tkind_record fields ->
-        let base =
-          match fields.row_type with
-          | Some row_var -> TVar (variables row_var.thing)
-          | None -> TRowEmpty
+        let tail =
+          Option.fold ~none:TRowEmpty
+            ~some:(fun (variable : string Data.Located.t) -> TVar (variables variable.thing))
+            fields.row_type
         in
-        let row_type =
-          List.fold_right
-            (fun (row : Type_record_row.t) acc ->
-              TRowExtend (row.name.thing, conv row.body, acc))
-            fields.values base
-        in
-        TRecord row_type
+        let written (row : Type_record_row.t) = (row.name.thing, conv row.body) in
+        TRecord (Row.typ { fields = List.map written fields.values; tail })
   in
   conv impl
 
@@ -116,30 +110,14 @@ let rec expand ~region type_env ty =
                 By_variable.add param (expand arg) collected)
               By_variable.empty params args
           in
-          let rec fields row =
-            match Typed.Type.head row with
-            | TRowExtend (label, field, rest) ->
-                let rest, tail = fields rest in
-                ((label, field) :: rest, tail)
-            | TRecord inner -> fields inner
-            | tail -> ([], tail)
-          in
           let rec spliced ty =
             match map_children spliced ty with
             | TRecord row ->
-                let found, tail = fields row in
-                let kept =
-                  List.fold_left
-                    (fun kept (label, field) ->
-                      if List.exists (fun (known, _) -> String.equal known label) kept
-                      then kept
-                      else kept @ [ (label, field) ])
-                    [] found
+                let row = Row.flat row in
+                let outermost (label, field) inner =
+                  (label, field) :: List.remove_assoc label inner
                 in
-                TRecord
-                  (List.fold_right
-                     (fun (label, field) rest -> TRowExtend (label, field, rest))
-                     kept tail)
+                TRecord (Row.typ { row with fields = List.fold_right outermost row.fields [] })
             | other -> other
           in
           expand (spliced (substitute bindings alias_body))

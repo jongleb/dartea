@@ -155,17 +155,18 @@ let rec infer_pattern (type_env : Type_env.t) (pattern : Canonical.Pattern.t) :
           in
           ({ typ = result; pattern = P_T_ctor (name, List.rev patterns) }, bound)
     end
-  | P_record fields ->
-      let row_var = fresh_variable None in
-      let row, bound =
-        List.fold_right
-          (fun field (row, bound) ->
-            let field_type = fresh_variable None in
-            ( TRowExtend (field, field_type, row),
-              Value_env.bind_one field field_type bound ))
-          fields (row_var, Value_env.empty)
+  | P_record names ->
+      let fields = List.map (fun name -> (name, fresh_variable None)) names in
+      let bound =
+        List.fold_left
+          (fun bound (name, typ) -> Value_env.bind_one name typ bound)
+          Value_env.empty fields
       in
-      ({ typ = TRecord row; pattern = P_T_record fields }, bound)
+      ( {
+          typ = TRecord (Row.typ { fields; tail = fresh_variable None });
+          pattern = P_T_record names;
+        },
+        bound )
 
 let assume_parameters ctx params =
   let param_types = List.map (fun _ -> fresh_variable None) params in

@@ -17,17 +17,6 @@ let rec describe (ty : T.t) =
   | T.TVar _ -> "a type variable"
   | T.TRowExtend _ | T.TRowEmpty -> "a record row"
 
-let fields row =
-  let rec along row =
-    match T.head row with
-    | T.TRowExtend (name, ty, rest) -> (name, ty) :: along rest
-    | T.TRowEmpty -> []
-    | T.TVar _ | T.TInt | T.TFloat | T.TChar | T.TBool | T.TStr | T.TUnit
-    | T.TFun _ | T.TTup _ | T.TCustom _ | T.TRecord _ ->
-        []
-  in
-  List.sort (fun (one, _) (other, _) -> String.compare one other) (along row)
-
 let arrow params body = J.Arrow { params; body = J.ArrowExpr body }
 let value_param = "value"
 let path_param = "path"
@@ -92,7 +81,7 @@ and tuple ty parts =
   | Ok written -> Ok (tuple_of written)
 
 and record ty row =
-  match fields row with
+  match T.Row.by_name (T.Row.flat row) with
   | [] -> Error (describe ty)
   | rows -> Result.map (record_of rows) (gather (List.map snd rows))
 
@@ -161,7 +150,7 @@ and encoder_tuple parts =
     (encoder_gather (List.map encoder parts))
 
 and encoder_record row =
-  let rows = fields row in
+  let rows = T.Row.by_name (T.Row.flat row) in
   Result.map
     (fun encs ->
       if all_identity encs then None

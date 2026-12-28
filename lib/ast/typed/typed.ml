@@ -4,7 +4,6 @@ module Variable : sig
   type 'a state =
     | Unbound of { level : int; constrained : Data.Constraint.t option }
     | Rigid of { level : int; written : string; constrained : Data.Constraint.t option }
-        (** A variable an annotation names: it stands for every type at once. *)
     | Linked of 'a
 
   val fresh : Data.Constraint.t option -> 'a t
@@ -26,7 +25,6 @@ end = struct
   type 'a state =
     | Unbound of { level : int; constrained : Data.Constraint.t option }
     | Rigid of { level : int; written : string; constrained : Data.Constraint.t option }
-        (** A variable an annotation names: it stands for every type at once. *)
     | Linked of 'a
 
   type 'a t = { identity : int; mutable state : 'a state }
@@ -117,6 +115,65 @@ module Type = struct
 
   let fresh_variable constrained = TVar (Variable.fresh constrained)
 
+  let list_name = Data.Name.local "List"
+  let list_of element = TCustom (list_name, [ element ])
+
+  let rec head ty =
+    match ty with
+    | TVar variable -> begin
+        match Variable.state variable with
+        | Variable.Linked target -> head target
+        | Variable.Unbound _ | Variable.Rigid _ -> ty
+      end
+    | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _ | TCustom _
+    | TRecord _ | TRowExtend _ | TRowEmpty ->
+        ty
+
+  module Row = struct
+    type nonrec t = { fields : (string * t) list; tail : t }
+
+    let rec flat ty =
+      match head ty with
+      | TRowExtend (label, field, rest) ->
+          let row = flat rest in
+          { row with fields = (label, field) :: row.fields }
+      | TRecord inner -> flat inner
+      | ( TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _
+        | TCustom _ | TRowEmpty ) as tail ->
+          { fields = []; tail }
+
+    let typ { fields; tail } =
+      List.fold_right (fun (label, field) rest -> TRowExtend (label, field, rest)) fields tail
+
+    let by_name { fields; _ } =
+      List.sort (fun (one, _) (other, _) -> String.compare one other) fields
+
+    let closed ty =
+      let row = flat ty in
+      match row.tail with
+      | TRowEmpty -> Some (by_name row)
+      | TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _
+      | TCustom _ | TRecord _ | TRowExtend _ ->
+          None
+
+    let share left right =
+      let rec take label = function
+        | [] -> None
+        | (found, field) :: rest when String.equal found label -> Some (field, rest)
+        | other :: rest ->
+            Option.map (fun (field, rest) -> (field, other :: rest)) (take label rest)
+      in
+      let place remaining (label, field) =
+        Option.fold
+          ~none:(remaining, Either.Right (label, field))
+          ~some:(fun (other, remaining) -> (remaining, Either.Left (field, other)))
+          (take label remaining)
+      in
+      let only_right, placed = List.fold_left_map place right.fields left.fields in
+      let pairs, only_left = List.partition_map Fun.id placed in
+      (pairs, { left with fields = only_left }, { right with fields = only_right })
+  end
+
   let of_shader shader =
     let of_input (input : Data.Shader.input) =
       let named module_name exported_name = TCustom (Data.Name.global ~module_name ~exported_name, []) in
@@ -133,10 +190,8 @@ module Type = struct
       match Data.Shader.inputs storage shader with
       | [] -> alone
       | inputs ->
-          TRecord
-            (List.fold_right
-               (fun (name, input) row -> TRowExtend (name, of_input input, row))
-               inputs tail)
+          let fields = List.map (fun (name, input) -> (name, of_input input)) inputs in
+          TRecord (Row.typ { fields; tail })
     in
     let extensible storage =
       let rest = fresh_variable None in
@@ -149,19 +204,6 @@ module Type = struct
           extensible Uniform;
           record Varying ~tail:TRowEmpty ~alone:(TRecord TRowEmpty);
         ] )
-  let list_name = Data.Name.local "List"
-  let list_of element = TCustom (list_name, [ element ])
-
-  let rec head ty =
-    match ty with
-    | TVar variable -> begin
-        match Variable.state variable with
-        | Variable.Linked target -> head target
-        | Variable.Unbound _ | Variable.Rigid _ -> ty
-      end
-    | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _ | TCustom _
-    | TRecord _ | TRowExtend _ | TRowEmpty ->
-        ty
 
   let map_children f ty =
     match ty with
@@ -238,24 +280,10 @@ module Type = struct
         match_all bindings parameters arguments
     | TRecord parameter_row, TRecord argument_row ->
         match_types bindings parameter_row argument_row
-    | TRowExtend (label, parameter_field, parameter_rest), (TRowExtend _ as row) ->
-        let rec taken row =
-          match row with
-          | TRowExtend (found, field, rest) when String.equal found label -> Some (field, rest)
-          | TRowExtend (found, field, rest) ->
-              Option.map
-                (fun (wanted, rest) -> (wanted, TRowExtend (found, field, rest)))
-                (taken rest)
-          | TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _ | TTup _
-          | TCustom _ | TRecord _ | TRowEmpty ->
-              None
-        in
-        Option.fold ~none:bindings
-          ~some:(fun (argument_field, argument_rest) ->
-            match_types
-              (match_types bindings parameter_field argument_field)
-              parameter_rest argument_rest)
-          (taken row)
+    | TRowExtend _, TRowExtend _ ->
+        let pairs, left, right = Row.share (Row.flat parameter) (Row.flat argument) in
+        let parameters, arguments = List.split pairs in
+        match_types (match_all bindings parameters arguments) left.tail (Row.typ right)
     | ( ( TInt | TFloat | TChar | TBool | TStr | TUnit | TRowEmpty | TFun _
         | TTup _ | TCustom _ | TRecord _ | TRowExtend _ ),
         _ ) ->

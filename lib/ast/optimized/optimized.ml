@@ -524,9 +524,11 @@ module Expr = struct
             {
               typ =
                 Type.TRecord
-                  (List.fold_right
-                     (fun ({ name; _ } : expr_record_row) row -> Type.TRowExtend (name, Type.TStr, row))
-                     rows Type.TRowEmpty);
+                  (Type.Row.typ
+                     {
+                       fields = List.map (fun ({ name; _ } : expr_record_row) -> (name, Type.TStr)) rows;
+                       tail = Type.TRowEmpty;
+                     });
               expr = Expr_record rows;
             }
           in

@@ -136,14 +136,6 @@ let told_apart left right =
         end
     end
 
-let rec fields_of row =
-  match Type.head row with
-  | TRowExtend (label, typ, rest) ->
-      let fields, tail = fields_of rest in
-      ((label, typ) :: fields, tail)
-  | TRecord inner -> fields_of inner
-  | settled -> ([], settled)
-
 let separate separator parts =
   match parts with
   | [] -> Doc.empty
@@ -221,59 +213,32 @@ let rec written namer ~against ty =
 and plain namer ty = fst (written namer ~against:None ty)
 
 and record namer ~against ty =
-  let ours, tail = fields_of ty in
+  let ours = Row.flat ty in
+  let theirs = Option.fold ~none:ours ~some:Row.flat against in
+  let _, extra, absent = Row.share ours theirs in
+  let labels (row : Row.t) = List.map fst row.fields in
   let extended =
-    match Type.head tail with
+    match ours.tail with
     | TVar variable -> Some (name_of namer variable)
     | TRowEmpty | TInt | TFloat | TChar | TBool | TStr | TUnit | TFun _
     | TTup _ | TCustom _ | TRecord _ | TRowExtend _ ->
         None
   in
-  let theirs =
-    match against with Some other -> fst (fields_of other) | None -> []
-  in
-  let theirs_of label = List.assoc_opt label theirs in
   let problems = ref [] in
   let field (label, typ) =
-    let doc, found =
-      match against with
-      | None -> (plain namer typ, [])
-      | Some _ -> written namer ~against:(theirs_of label) typ
-    in
+    let their_type = List.assoc_opt label theirs.fields in
+    let doc, found = written namer ~against:their_type typ in
     problems := !problems @ found;
-    let colour =
-      match (against, theirs_of label) with
-      | Some _, None -> Doc.yellow (Doc.text (label ^ " : "))
-      | Some _, Some _ | None, _ -> Doc.text (label ^ " : ")
-    in
-    Doc.beside [ colour; doc ]
-  in
-  let absent =
-    match against with
-    | None -> []
-    | Some _ ->
-        List.filter
-          (fun (label, _) -> Option.is_none (List.assoc_opt label ours))
-          theirs
-        |> List.map fst
-  in
-  let extra =
-    match against with
-    | None -> []
-    | Some _ ->
-        List.filter
-          (fun (label, _) -> Option.is_none (theirs_of label))
-          ours
-        |> List.map fst
+    let name = Doc.text (label ^ " : ") in
+    Doc.beside [ Option.fold ~none:(Doc.yellow name) ~some:(Fun.const name) their_type; doc ]
   in
   let about =
-    match (absent, extra) with
+    match (labels absent, labels extra) with
     | [], [] -> []
-    | _ :: _, _ -> [ Hint.Fields_missing absent ]
-    | [], typo :: _ ->
-        [ Hint.Field_typo { typo; possibilities = List.map fst theirs } ]
+    | (_ :: _ as missing), _ -> [ Hint.Fields_missing missing ]
+    | [], typo :: _ -> [ Hint.Field_typo { typo; possibilities = labels theirs } ]
   in
-  let entries = separate ", " (List.map field ours) in
+  let entries = separate ", " (List.map field ours.fields) in
   let opening =
     Option.fold ~none:(Doc.text "{ ")
       ~some:(fun variable -> Doc.text ("{ " ^ variable ^ " | "))
