@@ -91,22 +91,22 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>What changed? dartea already knows</h2>
+			<h2>Write plain code. Only the holes change</h2>
 			<p class="lead">
 				A <strong>hole</strong> is a spot on the page that can change. The compiler finds the holes in your <code>view</code> before
-				the app runs, so after a click only they are checked.
+				the app runs, so after a click only their values are made again.
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1540" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="2350" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
-					height="672"
-					alt="You add Mint to the cart. A virtual DOM checks all 11 pieces of the page. With lazy around the products it makes 6 checks. dartea checks 2 holes, with no lazy or memo to add."
+					height="806"
+					alt="The code of a small shop and its page after you add Mint to the cart. From plain code a virtual DOM makes all 11 pieces of the page again. With lazy added by hand it makes 5. From the same plain code dartea makes 2, the ones in the holes."
 				/>
 			</picture>
 			<p class="lead">
-				With a virtual DOM you get close to that by hand, wrapping parts of the page in <code>lazy</code> or <code>memo</code>. Here it is the default.
+				With a virtual DOM you get close to that by hand, wrapping parts of the page in <code>lazy</code> or <code>memo</code>. Here you write nothing extra.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>
