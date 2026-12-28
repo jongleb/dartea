@@ -91,24 +91,23 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>One click should not redo the page</h2>
+			<h2>Delete your lazy</h2>
 			<p class="lead">
-				Someone adds a tea to the cart. Two things on the page change: the count and the total. The rest is the same as before, so why
-				make it again?
+				You type a name into a text box. With a virtual DOM, every letter makes the whole view again, even the list below that did not
+				change. So you wrap the list in <code>lazy</code> or <code>memo</code>, and keep an eye on it from then on.
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1530" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1034" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
-					height="716"
-					alt="Someone adds Mint to the cart, so only the count and the total change. A virtual DOM makes all 11 pieces of the page again, or 5 if you add lazy by hand. From the plain code dartea makes 2: cart.count and cart.total go straight to their holes."
+					height="700"
+					alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: each letter goes from model.name straight to its hole."
 				/>
 			</picture>
 			<p class="lead">
-				A <strong>hole</strong> is a spot on the page that can change. dartea finds the holes when it compiles your <code>view</code>,
-				and ties each one to its value. After a click it fills those holes and leaves the rest alone. A virtual DOM can skip
-				parts of the page too, but you have to mark them yourself with <code>lazy</code> or <code>memo</code>. Here you write plain code.
+				dartea does not need that. While it compiles your <code>view</code>, it finds the spots that can change. Each one becomes
+				a <strong>hole</strong>, tied to its value. A new letter goes straight into its hole, and the list is not touched.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>

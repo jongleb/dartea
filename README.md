@@ -19,18 +19,18 @@
 - **Your packages come along.** dartea reads `elm.json` and installs what it names.
 - **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## One click should not redo the page
+## Delete your lazy
 
-Someone adds a tea to the cart. Two things on the page change: the count and the total. The rest is the same as before, so why make it again?
+You type a name into a text box. With a virtual DOM, every letter makes the whole view again, even the list below that did not change. So you wrap the list in `lazy` or `memo`, and keep an eye on it from then on.
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="Someone adds Mint to the cart, so only the count and the total change. A virtual DOM makes all 11 pieces of the page again, or 5 if you add lazy by hand. From the plain code dartea makes 2: cart.count and cart.total go straight to their holes." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: each letter goes from model.name straight to its hole." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-A **hole** is a spot on the page that can change. dartea finds the holes when it compiles your `view`, and ties each one to its value. After a click it fills those holes and leaves the rest alone. A virtual DOM can skip parts of the page too, but you have to mark them yourself with `lazy` or `memo`. Here you write plain code. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+dartea does not need that. While it compiles your `view`, it finds the spots that can change. Each one becomes a **hole**, tied to its value. A new letter goes straight into its hole, and the list is not touched. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
