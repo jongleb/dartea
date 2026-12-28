@@ -65,33 +65,33 @@ let test_qualified_exposed_and_aliased_imports _ =
   let main =
     source "Main.elm"
       {|
-module Main exposing (main)
+module Main exposing (answer)
 
 import Color as C
 import Palette exposing (brighter, distance, slot)
 
-main : Int
-main =
+answer : Int
+answer =
     distance (slot 0) (brighter (slot 1)) + C.toCode (slot 2)
 |}
   in
-  assert_runs ~modules:[ color; palette; main ] ~expr:"Main.main" ~expected:"5"
+  assert_runs ~modules:[ color; palette; main ] ~expr:"Main.answer" ~expected:"5"
 
 let test_imported_ctor_string_survives_the_boundary _ =
   let main =
     source "Main.elm"
       {|
-module Main exposing (main)
+module Main exposing (answer)
 
 import Color as C
 import Palette exposing (slot)
 
-main : String
-main =
+answer : String
+answer =
     C.name (slot 1)
 |}
   in
-  assert_runs ~modules:[ color; palette; main ] ~expr:"Main.main"
+  assert_runs ~modules:[ color; palette; main ] ~expr:"Main.answer"
     ~expected:{|"green"|}
 
 let test_pattern_match_on_imported_ctor_with_payload _ =
@@ -111,16 +111,16 @@ unbox box =
   let main =
     source "Main.elm"
       {|
-module Main exposing (main)
+module Main exposing (answer)
 
 import Boxes exposing (Box(..), unbox)
 
-main : Int
-main =
+answer : Int
+answer =
     unbox (Box 41) + 1
 |}
   in
-  assert_runs ~modules:[ boxes; main ] ~expr:"Main.main" ~expected:"42"
+  assert_runs ~modules:[ boxes; main ] ~expr:"Main.answer" ~expected:"42"
 
 let test_runtime_module_is_shared _ =
   let labels =
@@ -136,16 +136,16 @@ label n =
   let main =
     source "Main.elm"
       {|
-module Main exposing (main)
+module Main exposing (answer)
 
 import Labels exposing (label)
 
-main : String
-main =
+answer : String
+answer =
     label 7
 |}
   in
-  assert_runs ~modules:[ labels; main ] ~expr:"Main.main" ~expected:{|"n=7"|}
+  assert_runs ~modules:[ labels; main ] ~expr:"Main.answer" ~expected:{|"n=7"|}
 
 let test_diamond_imports _ =
   let shared =
@@ -181,16 +181,16 @@ thrice = base * 3
   let main =
     source "Main.elm"
       {|
-module Main exposing (main)
+module Main exposing (answer)
 
 import Left exposing (twice)
 import Right exposing (thrice)
 
-main : Int
-main = twice + thrice
+answer : Int
+answer = twice + thrice
 |}
   in
-  assert_runs ~modules:[ shared; left; right; main ] ~expr:"Main.main"
+  assert_runs ~modules:[ shared; left; right; main ] ~expr:"Main.answer"
     ~expected:"50"
 
 let test_imported_arity_crosses_the_boundary _ =
@@ -412,7 +412,7 @@ let test_a_syntax_error_is_reported_not_raised _ =
 let test_unimported_prelude_module_stays_out _ =
   let names =
     compiled_names
-      [ source "Main.elm" "module Main exposing (main)\n\nmain : Int\nmain = 1\n" ]
+      [ source "Main.elm" "module Main exposing (answer)\n\nanswer : Int\nanswer = 1\n" ]
   in
   assert_bool "Dict was emitted without an import" (not (List.mem "Dict" names))
 
@@ -421,7 +421,7 @@ let test_imported_prelude_module_comes_along _ =
     compiled_names
       [
         source "Main.elm"
-          "module Main exposing (main)\n\nimport Dict\n\nmain : Int\nmain = Dict.size Dict.empty\n";
+          "module Main exposing (answer)\n\nimport Dict\n\nanswer : Int\nanswer = Dict.size Dict.empty\n";
       ]
   in
   assert_bool "Dict was left out despite the import" (List.mem "Dict" names)
@@ -433,10 +433,10 @@ let test_dict_needs_an_import _ =
          [
            source "Main.elm"
              {|
-module Main exposing (main)
+module Main exposing (answer)
 
-main : Int
-main = Dict.size Dict.empty
+answer : Int
+answer = Dict.size Dict.empty
 |};
          ])
   in
@@ -539,16 +539,16 @@ let test_dict_runs _ =
       [
         source "Main.elm"
           {|
-module Main exposing (main)
+module Main exposing (answer)
 
 import Dict
 
-main : Int
-main =
+answer : Int
+answer =
     Dict.size (Dict.insert 3 "c" (Dict.fromList [ ( 1, "a" ), ( 2, "b" ) ]))
 |};
       ]
-    ~expr:"Main.main" ~expected:"3"
+    ~expr:"Main.answer" ~expected:"3"
 
 let test_opaque_values_compare_by_content _ =
   let email =

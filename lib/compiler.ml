@@ -71,7 +71,7 @@ type outcome = {
   written : string list;
   errors : Reporting.Error.t list;
   sources : (string * string) list;
-  entry : Entry.t option;
+  entry : Infer.Entry.t option;
 }
 
 (** A definition, by its module and its name there. *)
@@ -93,9 +93,9 @@ let address ~home (name : Data.Name.t) =
 let name_of_declaration (declaration : Optimized.Declaration.t) =
   Data.Located.unwrap declaration.name
 
-let entry_root (entry : Entry.t) =
+let entry_root (entry : Infer.Entry.t) =
   Data.Name.global ~module_name:entry.module_name
-    ~exported_name:entry.declaration
+    ~exported_name:Infer.Entry.declaration
 
 let everything outcome =
   Option.to_list (Option.map entry_root outcome.entry)
@@ -154,7 +154,7 @@ module Make (B : BACKEND) = struct
     interfaces : Interface.t list;
     output : linkable list;
     errors : Reporting.Error.t list;
-    entry : Entry.t option;
+    entry : Infer.Entry.t option;
   }
 
   let is_prelude name =
@@ -783,7 +783,7 @@ module Make (B : BACKEND) = struct
                 let roots =
                   match entry with
                   | Some demand when String.equal demand resolved.name ->
-                      Data.Name.local Entry.declaration :: exports
+                      Data.Name.local Infer.Entry.declaration :: exports
                   | Some _ | None -> exports
                 in
                 let declarations =
@@ -809,8 +809,7 @@ module Make (B : BACKEND) = struct
                 let entry_now =
                   match entry with
                   | Some demand when String.equal demand resolved.name ->
-                      Entry.of_declarations ~module_name:resolved.name
-                        typed.declarations
+                      typed.entry
                   | Some _ | None -> known.entry
                 in
                 {
@@ -911,7 +910,7 @@ module Make (B : BACKEND) = struct
                 Reporting.Error.of_failure
                   (Diagnostic.Failure.about
                      (No_entry
-                        { module_name; declaration = Entry.declaration }));
+                        { module_name; declaration = Infer.Entry.declaration }));
               ]
           | _, _, errors -> List.rev errors
         in

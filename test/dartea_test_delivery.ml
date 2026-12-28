@@ -309,15 +309,16 @@ let test_browser_needs_an_entry _ =
 let test_browser_needs_an_exposed_entry _ =
   let hidden = {|module Main exposing (other)
 
+import Html
+
 
 other : Int
 other =
     1
 
 
-main : String
 main =
-    "hi"
+    Html.text "hi"
 |} in
   match refused ~delivery:page ~output:"index.html"
       (outcome_of ~entry:(Some "Main") hidden) with
@@ -325,16 +326,6 @@ main =
       assert_equal ~printer:Fun.id "page" delivery;
       assert_equal ~printer:Fun.id "Main" module_name;
       assert_equal ~printer:Fun.id "main" declaration
-  | problem -> assert_failure (Diagnostic.Project_error.show problem)
-
-let test_browser_needs_a_view_or_a_program _ =
-  match
-    refused ~delivery:page ~output:"index.html"
-      (outcome_of ~entry:(Some "Main") Sample.starter)
-  with
-  | Bad_entry { expected; found; _ } ->
-      assert_equal ~printer:Fun.id "Html, Svg, and Programs" expected;
-      assert_equal ~printer:Fun.id "String" found
   | problem -> assert_failure (Diagnostic.Project_error.show problem)
 
 let deep_loop_program =
@@ -1116,5 +1107,4 @@ let suite =
     "twin_branches_each_draw_their_own_values" >:: test_twin_branches_each_draw_their_own_values;
     "browser_needs_an_entry" >:: test_browser_needs_an_entry;
     "browser_needs_an_exposed_entry" >:: test_browser_needs_an_exposed_entry;
-    "browser_needs_a_view_or_a_program" >:: test_browser_needs_a_view_or_a_program;
   ]

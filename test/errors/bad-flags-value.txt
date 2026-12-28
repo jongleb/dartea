@@ -1,0 +1,10 @@
+-- BAD FLAGS ---------------------------------------------------------- Main.elm
+
+Your `main` program wants a `Char` value from JavaScript:
+
+4| main = Debug.todo "later"
+   ^^^^
+
+I cannot handle that. The types that CAN be in flags are Ints, Floats, Bools,
+Strings, Maybes, Lists, Arrays, tuples, records, and JSON values. With JSON
+decoders you can let any other type through.

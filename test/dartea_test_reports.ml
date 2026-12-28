@@ -59,6 +59,15 @@ both = ( 1, 2 )
         | Unknown_value _ -> "List Char"
       in
       main (Printf.sprintf "port module Main exposing (save)\n\nport save : %s -> Cmd msg\n" typ)
+  | Bad_main _ -> main "module Main exposing (main)\n\nmain = \"hi\"\n"
+  | Bad_flags { part } ->
+      let typ =
+        match part with
+        | Unspecified -> "flags"
+        | Extended_record -> "{ r | size : Int }"
+        | Unknown_value _ -> "List Char"
+      in
+      main (Printf.sprintf "module Main exposing (main)\n\nmain : Program (%s) () ()\nmain = Debug.todo \"later\"\n" typ)
   | Case_without_branches ->
       Rendered
         {
@@ -225,7 +234,7 @@ let entry_sample =
 
 let sample_of_project (problem : Diagnostic.Project_error.t) =
   match problem with
-  | Entry_not_exposed _ | Bad_entry _ ->
+  | Entry_not_exposed _ ->
       Rendered
         {
           file = "Main.elm";
@@ -234,7 +243,7 @@ let sample_of_project (problem : Diagnostic.Project_error.t) =
         }
   | Unknown_folder _ | No_sources _ | Bad_json _ | Bad_field _ | Bad_value _
   | Missing_source_directory _ | Duplicate_module _ | Unknown_entry _
-  | No_entry _ | Bad_flags _ | Missing_package _ | Missing_lock _
+  | No_entry _ | Missing_package _ | Missing_lock _
   | Missing_manifest _ | Existing_project _ | Not_a_package _
   | Missing_exposed _ | No_npm _ | Offline _ | Unknown_package _ | No_version _
   | Bad_tarball _ | Kernel_package _ | Bad_range _ | Delivery_needs_entry _ ->
@@ -281,6 +290,10 @@ let type_kinds : (string * Reporting.Type_error.t) list =
     ("uncarried-unspecified", Uncarried { name = "save"; part = Unspecified });
     ("uncarried-extended-record", Uncarried { name = "save"; part = Extended_record });
     ("uncarried-value", Uncarried { name = "save"; part = Unknown_value Typed.Type.TChar });
+    ("bad-main", Bad_main { found = Typed.Type.TStr });
+    ("bad-flags-unspecified", Bad_flags { part = Unspecified });
+    ("bad-flags-extended-record", Bad_flags { part = Extended_record });
+    ("bad-flags-value", Bad_flags { part = Unknown_value Typed.Type.TChar });
     ( "type-arity",
       Bad_arity { thing = A_type; name = a_name; expects = 1; given = 2 } );
   ]
@@ -367,15 +380,6 @@ let project_kinds : (string * Diagnostic.Project_error.t) list =
           module_name = "Main";
           declaration = "main";
         } );
-    ( "bad-entry",
-      Bad_entry
-        {
-          delivery = "classic_js_browser";
-          module_name = "Main";
-          declaration = "main";
-          expected = "String";
-          found = "Int";
-        } );
     ("delivery-needs-entry", Delivery_needs_entry { delivery = "page" });
     ("no-manifest", Missing_manifest { file = "dartea.json" });
     ("existing-project", Existing_project { file = "elm.json" });
@@ -434,14 +438,6 @@ let project_kinds : (string * Diagnostic.Project_error.t) list =
           package = "elm/url";
           version = "1.0.0";
           looked = ".dartea/packages/elm/url/1.0.0/src";
-        } );
-    ( "bad-flags",
-      Bad_flags
-        {
-          delivery = "page";
-          module_name = "Main";
-          declaration = "main";
-          found = "Season";
         } );
     ( "duplicate-module",
       Duplicate_module

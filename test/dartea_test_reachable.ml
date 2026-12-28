@@ -10,13 +10,13 @@ let measured folder =
 let expected =
   [
     "bench 55/57 declarations, 13399/13715 bytes";
-    "browser 2/2 declarations, 92/92 bytes";
+    "browser 4/4 declarations, 216/216 bytes";
     "comparison 92/98 declarations, 8852/9937 bytes";
     "counter 15/15 declarations, 2397/2397 bytes";
-    "crossmod 10/10 declarations, 951/951 bytes";
+    "crossmod 12/12 declarations, 1101/1101 bytes";
     "currying 18/18 declarations, 1363/1363 bytes";
     "elm_code 129/129 declarations, 23141/23141 bytes";
-    "fib 4/4 declarations, 719/719 bytes";
+    "fib 6/6 declarations, 843/843 bytes";
     "http 128/133 declarations, 24232/24538 bytes";
     "spa 125/130 declarations, 34442/34748 bytes";
     "todomvc 155/155 declarations, 30101/30101 bytes";

@@ -1,11 +1,13 @@
 module Main exposing (main)
 
+import Html exposing (Html, text)
+
 
 greeting : String
 greeting =
     "compiled by dartea"
 
 
-main : String
+main : Html msg
 main =
-    String.fromInt (2 + 3) ++ " — " ++ greeting
+    text (String.fromInt (2 + 3) ++ " — " ++ greeting)

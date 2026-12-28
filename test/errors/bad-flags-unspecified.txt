@@ -1,0 +1,10 @@
+-- BAD FLAGS ---------------------------------------------------------- Main.elm
+
+Your `main` program wants an unspecified type from JavaScript:
+
+4| main = Debug.todo "later"
+   ^^^^
+
+But type variables like `flags` cannot be given as flags. I need to know exactly
+what type of data I am getting, so that unexpected data cannot sneak in and
+crash the program.

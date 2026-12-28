@@ -7,6 +7,7 @@ type infer_result = {
   declarations : Typed.Declaration.t list;
   typedecls : Canonical.Typedecl.t list;
   declared_types : Type_env.declared list;
+  entry : Entry.t option;
   errors : Reporting.Error.t list;
 }
 
@@ -192,13 +193,20 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
     List.sort (fun (left, _) (right, _) -> Int.compare left right) typed_decls
     |> List.map snd
   in
+  let entry, entry_errors =
+    match Entry.of_declarations ~module_name:module_.name in_source_order with
+    | Some (Ok entry) -> (Some entry, [])
+    | Some (Error problem) -> (None, [ problem ])
+    | None -> (None, [])
+  in
   zonk
     {
       values;
       declarations = in_source_order;
       typedecls = Type_env.typedecls type_env;
       declared_types = Type_env.declared_types type_env module_;
-      errors = port_errors @ List.rev found;
+      entry;
+      errors = port_errors @ List.rev found @ entry_errors;
     }
 
 let interface_of (module_ : Canonical.Module.t) (result : infer_result) :

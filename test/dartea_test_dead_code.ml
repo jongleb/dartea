@@ -57,15 +57,16 @@ let test_reachable_declaration_stays _ =
 
 let starting = {|module Main exposing (other)
 
+import Html
+
 
 other : Int
 other =
     1
 
 
-main : String
 main =
-    "hi"
+    Html.text "hi"
 |}
 
 let test_entry_stays _ =

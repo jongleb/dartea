@@ -54,7 +54,7 @@ module Title = struct
     | Unknown_entry
     | No_entry_point
     | Entry_not_exposed
-    | Bad_entry_point
+    | Bad_main_type
     | Bad_flags
     | Missing_lock_file
     | No_manifest
@@ -138,6 +138,8 @@ let title_of_type (problem : Type_error.t) : Title.t =
       if given < expects then Too_few_args else Too_many_args
   | Bad_port _ -> Bad_port
   | Uncarried _ -> Port_error
+  | Bad_main _ -> Bad_main_type
+  | Bad_flags _ -> Bad_flags
   | Case_without_branches -> Empty_case
 
 let title_of_project (problem : Diagnostic.Project_error.t) : Title.t =
@@ -152,8 +154,6 @@ let title_of_project (problem : Diagnostic.Project_error.t) : Title.t =
   | Unknown_entry _ -> Unknown_entry
   | No_entry _ -> No_entry_point
   | Entry_not_exposed _ -> Entry_not_exposed
-  | Bad_entry _ -> Bad_entry_point
-  | Bad_flags _ -> Bad_flags
   | Missing_lock _ -> Missing_lock_file
   | Missing_manifest _ -> No_manifest
   | Existing_project _ -> Existing_project
@@ -955,6 +955,30 @@ let of_type_problem source region (problem : Type_error.t) =
               "I cannot handle that. The types that CAN flow in and out are Ints, Floats, Bools, Strings, Maybes, Lists, Arrays, tuples, records, and JSON values. With JSON encoders and decoders you can let any other type through." )
       in
       explain (Printf.sprintf "The %s port is trying to transmit %s:" (quote name) what) advice
+  | Bad_main { found } ->
+      Doc.stack
+        [
+          Doc.words "I cannot handle this type of `main` value:";
+          snippet;
+          Doc.words "The type of `main` value I am seeing is:";
+          indent (Doc.text (Message.of_type found));
+          Doc.words
+            "I only know how to handle Html, Svg, and Programs though. Modify `main` to be one of those types of values!";
+        ]
+  | Bad_flags { part } ->
+      let what, advice =
+        match part with
+        | Unspecified ->
+            ( "an unspecified type",
+              "But type variables like `flags` cannot be given as flags. I need to know exactly what type of data I am getting, so that unexpected data cannot sneak in and crash the program." )
+        | Extended_record ->
+            ( "an extended record",
+              "But the exact shape of the record must be known at compile time. No type variables!" )
+        | Unknown_value typ ->
+            ( Printf.sprintf "a %s value" (quote (Message.of_type typ)),
+              "I cannot handle that. The types that CAN be in flags are Ints, Floats, Bools, Strings, Maybes, Lists, Arrays, tuples, records, and JSON values. With JSON decoders you can let any other type through." )
+      in
+      explain (Printf.sprintf "Your `main` program wants %s from JavaScript:" what) advice
   | Case_without_branches ->
       explain "This `case` does not have any branches:"
         "A `case` needs at least one branch, so I know what to do with the value it is given."
@@ -1413,22 +1437,6 @@ let of_project_problem source region (problem : Diagnostic.Project_error.t) =
                "The %s delivery reaches the entry point through the exports of its module. Put %s in the exposing list of %s."
                (quote delivery) (quote declaration) (quote module_name));
         ]
-  | Bad_entry { delivery; declaration; expected; found; _ } ->
-      Doc.stack
-        [
-          Doc.words
-            (Printf.sprintf "I cannot handle this type of %s value:"
-               (quote declaration));
-          snippet ();
-          Doc.words
-            (Printf.sprintf "The type of %s value I am seeing is:"
-               (quote declaration));
-          indent (Doc.text found);
-          Doc.words
-            (Printf.sprintf
-               "The %s delivery only knows how to handle %s though. Modify %s to be one of those types of values, or pick a delivery that can take this one."
-               (quote delivery) expected (quote declaration));
-        ]
   | Missing_manifest { file } ->
       Doc.stack
         [
@@ -1542,18 +1550,6 @@ let of_project_problem source region (problem : Diagnostic.Project_error.t) =
           Doc.words (Printf.sprintf "I looked in %s." (quote looked));
           Doc.words
             "Run `dartea install` to fetch it, or drop it from the dependencies.";
-        ]
-  | Bad_flags { delivery; module_name; declaration; found } ->
-      Doc.stack
-        [
-          Doc.words
-            (Printf.sprintf "The %s delivery cannot hand %s to %s."
-               (quote delivery) (quote found)
-               (quote (module_name ^ "." ^ declaration)));
-          Doc.words
-            "Flags come in from JavaScript, so they have to be values I know how to check: numbers, strings, booleans, unit, lists, arrays, tuples, records, `Maybe`, and `Json.Decode.Value`.";
-          Doc.words
-            "Change the flags to one of those, or take a `Json.Decode.Value` and decode it yourself.";
         ]
   | Delivery_needs_entry { delivery } ->
       Doc.stack

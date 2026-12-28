@@ -139,6 +139,35 @@ let gen_port =
     gen_type
     (Gen.oneof_weighted [ (4, Gen.return `Out); (4, Gen.return `Into); (1, Gen.return `Any); (1, Gen.return `Loud); (1, Gen.return `Missing) ])
 
+let gen_main =
+  let gen_plain =
+    Gen.oneof_list
+      [
+        "1"; "\"a\""; "()"; "[]"; "Nothing"; "\\_ -> 1"; "Html.text"; "Cmd.none"; "{ x = 1 }"; "( 1, 2 )";
+        "Html.text \"\""; "Svg.text \"\""; "Html.map negate (Html.text \"\")"; "( Html.text \"\", 1 )"; "[ Html.text \"\" ]";
+        "Browser.sandbox"; "Browser.sandbox { init = 1, update = \\_ m -> m, view = \\_ -> Html.text \"\" }";
+      ]
+  in
+  let started flags =
+    Printf.sprintf
+      "started\n\n\nused : (%s) -> Int\nused _ =\n    1\n\n\nstarted =\n    Browser.element { init = \\f -> ( used f, Cmd.none ), update = \\_ m -> ( m, Cmd.none ), subscriptions = \\_ -> Sub.none, view = \\_ -> Html.text \"\" }"
+      flags
+  in
+  Gen.map3
+    (fun annotation name body ->
+      Printf.sprintf
+        "module M exposing (..)\n\nimport Browser\nimport Html exposing (Html)\nimport Json.Encode exposing (Value)\nimport Svg\n\n\ntype alias A =\n    { x : Int }\n\n\ntype B a\n    = B a\n\n\ntype alias C a =\n    List a\n\n\n%s%s =\n    %s\n"
+        (Option.fold ~none:"" ~some:(Printf.sprintf "%s : %s\n" name) annotation)
+        name body)
+    (Gen.oneof_weighted
+       [
+         (8, Gen.return None);
+         (1, Gen.map Option.some (Gen.oneof_list [ "Html msg"; "Html Int"; "Program () Int Int"; "Int"; "a" ]));
+         (1, Gen.map (fun flags -> Some (Printf.sprintf "Program (%s) Int msg" flags)) gen_type);
+       ])
+    (Gen.oneof_weighted [ (9, Gen.return "main"); (1, Gen.return "other") ])
+    (Gen.oneof_weighted [ (1, gen_plain); (3, Gen.map started gen_type) ])
+
 let gen_expression =
   let gen_name = Gen.oneof_weighted [ (12, Gen.oneof_list [ "a"; "b"; "c" ]); (1, Gen.oneof_list [ "d"; "e"; "f" ]) ] in
   let gen_pattern =
@@ -351,6 +380,7 @@ let laws ~elm =
     law "imports of the library are refused exactly when Elm refuses them" gen_imports;
     law "type declarations are refused exactly when Elm refuses them" gen_types;
     law "ports are refused exactly when Elm refuses them" gen_port;
+    law "a main is refused exactly when Elm refuses it" gen_main;
     law "expressions are refused exactly when Elm refuses them" gen_values;
     law "names of a let are seen exactly where Elm sees them" gen_scopes;
     law "values that need themselves are refused exactly when Elm refuses them" gen_cycles;

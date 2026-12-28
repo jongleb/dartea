@@ -1,3 +1,4 @@
 import * as $$String from "./String.mjs";
-const main = $$String.fromInt(5) + " — compiled by dartea";
+import * as VirtualDom from "./VirtualDom.mjs";
+const main = VirtualDom.text($$String.fromInt(5) + " — compiled by dartea");
 export { main };

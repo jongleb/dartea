@@ -24,7 +24,7 @@ module type S = sig
     roots:Data.Name.t list -> Compiler.outcome -> Compiler.artifact list * Compiler.chunk list
 
   val files :
-    entry:Entry.t option ->
+    entry:Infer.Entry.t option ->
     output:string ->
     size:size ->
     chunks:Compiler.chunk list ->
@@ -69,23 +69,23 @@ module Browser_program = struct
   let require_entry ~name = function
     | None ->
         Diagnostic.Failure.raise_project (Delivery_needs_entry { delivery = name })
-    | Some (entry : Entry.t) -> entry
+    | Some (entry : Infer.Entry.t) -> entry
 
   let roots ~name (outcome : Compiler.outcome) =
     [ Compiler.entry_root (require_entry ~name outcome.entry) ]
 
-  let exposes (entry : Entry.t) (module_ : Compiler.artifact) =
+  let exposes (entry : Infer.Entry.t) (module_ : Compiler.artifact) =
     String.equal module_.module_name entry.module_name
-    && List.mem entry.declaration module_.exports
+    && List.mem Infer.Entry.declaration module_.exports
 
-  let check_exposure ~name (entry : Entry.t) modules =
+  let check_exposure ~name (entry : Infer.Entry.t) modules =
     if not (List.exists (exposes entry) modules) then
       Diagnostic.Failure.raise_project_at ~region:entry.region
         (Entry_not_exposed
            {
              delivery = name;
              module_name = entry.module_name;
-             declaration = entry.declaration;
+             declaration = Infer.Entry.declaration;
            })
 
   let bundle modules =
@@ -97,43 +97,10 @@ module Browser_program = struct
         })
       modules
 
-  let start ~name (entry : Entry.t) =
-    match Typed.Type.head entry.typ with
-    | Typed.Type.TCustom (found, arguments) when Data.Name.equal found (Data.Library.Type.name Program) ->
-        let taken =
-          Option.value ~default:Typed.Type.TUnit (List.nth_opt arguments 0)
-        in
-        let described (refusal : Primitives.Carried.refusal) =
-          match refusal with
-          | Unspecified -> "a type variable"
-          | Extended_record -> "a record"
-          | Unknown_value (TFun _) -> "a function"
-          | Unknown_value typ -> Reporting.Message.of_type typ
-        in
-        Result.fold
-          ~ok:(fun carried -> Codegen_js.Bundle.Program { flags = Codegen_js.Flags.decoder carried })
-          ~error:(fun refusal ->
-            Diagnostic.Failure.raise_project_at ~region:entry.region
-              (Bad_flags
-                 {
-                   delivery = name;
-                   module_name = entry.module_name;
-                   declaration = entry.declaration;
-                   found = described refusal;
-                 }))
-          (Primitives.Carried.of_type taken)
-    | Typed.Type.TCustom (found, _) when Data.Name.equal found (Data.Library.Type.name Node) ->
-        Codegen_js.Bundle.Still
-    | found ->
-        Diagnostic.Failure.raise_project_at ~region:entry.region
-          (Bad_entry
-             {
-               delivery = name;
-               module_name = entry.module_name;
-               declaration = entry.declaration;
-               expected = "Html, Svg, and Programs";
-               found = Reporting.Message.of_type found;
-             })
+  let start (entry : Infer.Entry.t) =
+    match entry.start with
+    | Still -> Codegen_js.Bundle.Still
+    | Program { flags } -> Codegen_js.Bundle.Program { flags = Codegen_js.Flags.decoder flags }
 
   let chunk_file ~output (chunk : Compiler.chunk) =
     let safe =
@@ -155,7 +122,7 @@ module Browser_program = struct
   let script ~name ~output ~chunks entry modules =
     check_exposure ~name entry modules;
     Codegen_js.Bundle.of_modules ~entry_module:entry.module_name
-      ~declaration:entry.declaration ~start:(start ~name entry)
+      ~declaration:Infer.Entry.declaration ~start:(start entry)
       ~chunks:(chunked ~output chunks) (bundle modules)
 
   let chunk_files ~output ~size ~heading ~chunks modules =

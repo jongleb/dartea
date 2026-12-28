@@ -23,5 +23,7 @@ type t =
     }
   | Bad_port of { name : string; fault : port_fault }
   | Uncarried of { name : string; part : Primitives.Carried.refusal }
+  | Bad_main of { found : Typed.Type.t }
+  | Bad_flags of { part : Primitives.Carried.refusal }
   | Case_without_branches
 [@@deriving show]

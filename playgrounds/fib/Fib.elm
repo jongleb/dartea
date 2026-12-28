@@ -1,5 +1,7 @@
 module Fib exposing (fib, fibUpTo, main)
 
+import Html exposing (Html, text)
+
 
 fib : Int -> Int
 fib n =
@@ -29,6 +31,6 @@ fibUpTo n =
     go 0 ""
 
 
-main : String
+main : Html msg
 main =
-    fibUpTo 15 ++ " | fib 20 = " ++ String.fromInt (fib 20)
+    text (fibUpTo 15 ++ " | fib 20 = " ++ String.fromInt (fib 20))

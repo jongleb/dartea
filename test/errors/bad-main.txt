@@ -1,0 +1,13 @@
+-- BAD MAIN TYPE ------------------------------------------------------ Main.elm
+
+I cannot handle this type of `main` value:
+
+3| main = "hi"
+   ^^^^
+
+The type of `main` value I am seeing is:
+
+    String
+
+I only know how to handle Html, Svg, and Programs though. Modify `main` to be
+one of those types of values!

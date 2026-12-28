@@ -82,10 +82,12 @@ let rendered seen (error : Reporting.Error.t) =
 
 let starter = {|module Main exposing (main)
 
+import Html exposing (Html, text)
 
-main : String
+
+main : Html msg
 main =
-    String.fromInt (2 + 3) ++ " from dartea"
+    text (String.fromInt (2 + 3) ++ " from dartea")
 |}
 
 let program = {|module Main exposing (main)

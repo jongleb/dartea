@@ -13,13 +13,6 @@ type t =
       module_name : string;
       declaration : string;
     }
-  | Bad_entry of {
-      delivery : string;
-      module_name : string;
-      declaration : string;
-      expected : string;
-      found : string;
-    }
   | Delivery_needs_entry of { delivery : string }
   | Missing_lock of { file : string; lock : string }
   | Missing_manifest of { file : string }
@@ -54,12 +47,6 @@ type t =
       version : string;
       looked : string;
     }
-  | Bad_flags of {
-      delivery : string;
-      module_name : string;
-      declaration : string;
-      found : string;
-    }
 [@@deriving show]
 
 let file_of = function
@@ -85,8 +72,6 @@ let file_of = function
   | Duplicate_module { one; _ } -> one
   | Unknown_entry { path } -> path
   | No_entry { module_name; _ }
-  | Entry_not_exposed { module_name; _ }
-  | Bad_entry { module_name; _ }
-  | Bad_flags { module_name; _ } ->
+  | Entry_not_exposed { module_name; _ } ->
       module_name
   | Delivery_needs_entry { delivery } -> delivery

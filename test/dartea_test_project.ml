@@ -38,13 +38,13 @@ answer =
     42
 |}
 
-let main = {|module Main exposing (main)
+let main = {|module Main exposing (total)
 
 import Deep.Thing
 
 
-main : Int
-main =
+total : Int
+total =
     Deep.Thing.answer + 1
 |}
 
@@ -119,7 +119,7 @@ let test_folder_without_src _ =
 
 let test_hidden_folders_are_skipped _ =
   let folder = Sample.folder () in
-  Sample.written ~folder ~path:"Main.elm" "main : Int\nmain =\n    1\n";
+  Sample.written ~folder ~path:"Main.elm" "total : Int\ntotal =\n    1\n";
   Sample.written ~folder ~path:".hidden/Other.elm"
     "other : Int\nother =\n    2\n";
   assert_equal ~printer:Sample.names [ "Main" ] (names (sources_of folder))
@@ -243,7 +243,7 @@ let test_a_package_file_nobody_imports_is_not_read _ =
   vendored ~folder ~package:"gleb/thing/1.0.0" ~path:"Old/Syntax.elm"
     "module Old.Syntax exposing (..)\n\nimport Regex exposing (HowMany(All))\n";
   vendored ~folder ~package:"gleb/thing/1.0.0" ~path:"Main.elm"
-    "module Main exposing (main)\n\nmain = 0\n";
+    "module Main exposing (total)\n\ntotal = 0\n";
   assert_bool "the project did not compile"
     (List.mem "Deep.Thing" (compiled (sources_of folder)))
 
@@ -283,7 +283,7 @@ origin value =
     [ Cell value ( 0, 0 ) ]
 |};
   Sample.written ~folder ~path:"src/Main.elm"
-    {|module Main exposing (main)
+    {|module Main exposing (total)
 
 import Grid exposing (Grid)
 
@@ -293,8 +293,8 @@ cells =
     [ [ { val = 1, pos = ( 2, 3 ) } ], Grid.origin 4 ]
 
 
-main : Int
-main =
+total : Int
+total =
     List.length cells
 |};
   assert_bool "the hidden alias was not expanded"
@@ -330,7 +330,7 @@ quiet =
     { left = Channel.silent, right = Channel.silent }
 |};
   Sample.written ~folder ~path:"src/Main.elm"
-    {|module Main exposing (main)
+    {|module Main exposing (total)
 
 import Sound exposing (Sound)
 
@@ -340,8 +340,8 @@ louder sound =
     { sound | left = { volume = sound.left.volume + 1 } }
 
 
-main : Int
-main =
+total : Int
+total =
     (louder Sound.quiet).left.volume
 |};
   assert_bool "the alias from a module not imported here was not expanded"
@@ -355,7 +355,7 @@ let test_two_modules_can_share_an_alias _ =
   Sample.written ~folder ~path:"src/Codec/Decode.elm"
     "module Codec.Decode exposing (decode)\n\n\ndecode : Int -> Int\ndecode n =\n    n - 1\n";
   Sample.written ~folder ~path:"src/Main.elm"
-    "module Main exposing (main)\n\nimport Codec.Decode as Codec\nimport Codec.Encode as Codec\n\n\nmain : Int\nmain =\n    Codec.decode (Codec.encode 1)\n";
+    "module Main exposing (total)\n\nimport Codec.Decode as Codec\nimport Codec.Encode as Codec\n\n\ntotal : Int\ntotal =\n    Codec.decode (Codec.encode 1)\n";
   assert_bool "one alias over two modules did not resolve"
     (List.mem "Main" (compiled (sources_of folder)))
 
@@ -418,13 +418,13 @@ answer =
   assert_bool "the exposed module did not compile"
     (List.mem "Deep.Thing" (compiled (sources_of folder)));
   Sample.written ~folder ~path:"src/Main.elm"
-    {|module Main exposing (main)
+    {|module Main exposing (total)
 
 import Deep.Secret
 
 
-main : Int
-main =
+total : Int
+total =
     Deep.Secret.value
 |};
   let outcome =
@@ -505,15 +505,17 @@ let test_entry_is_the_main_declaration _ =
   Sample.written ~folder ~path:"src/Main.elm" Sample.starter;
   match entry_of ~entry:"Main" (sources_of folder) with
   | None -> assert_failure "the entry point was not found"
-  | Some (entry : Dartea.Entry.t) ->
+  | Some (entry : Infer.Entry.t) ->
       assert_equal ~printer:Fun.id "Main" entry.module_name;
-      assert_equal ~printer:Fun.id "main" entry.declaration;
-      assert_equal ~printer:Typed.Type.show Typed.Type.TStr entry.typ
+      assert_bool "the entry is not a still page"
+        (match entry.start with Infer.Entry.Still -> true | Program _ -> false)
 
 let test_entry_need_not_be_exposed _ =
   let folder = Sample.folder () in
   Sample.written ~folder ~path:"src/Main.elm"
     {|module Main exposing (answer)
+
+import Html
 
 
 answer : Int
@@ -521,9 +523,8 @@ answer =
     1
 
 
-main : String
 main =
-    "hi"
+    Html.text "hi"
 |};
   assert_bool "the entry point was not found"
     (Option.is_some (entry_of ~entry:"Main" (sources_of folder)))

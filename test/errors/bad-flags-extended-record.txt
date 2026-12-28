@@ -1,0 +1,9 @@
+-- BAD FLAGS ---------------------------------------------------------- Main.elm
+
+Your `main` program wants an extended record from JavaScript:
+
+4| main = Debug.todo "later"
+   ^^^^
+
+But the exact shape of the record must be known at compile time. No type
+variables!
