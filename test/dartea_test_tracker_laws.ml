@@ -301,7 +301,7 @@ const base = "http://127.0.0.1:" + server.address().port;
     }
   in
   let by_dartea ?(requester = "") size = Dartea_test_worker_laws.by_dartea ~size ~ground:(ground requester) in
-  let agree sight = Dartea_test_worker_laws.agree ~gen_worker:(gen_worker sight) in
+  let agree sight name one other = Dartea_test_worker_laws.agree ~name ~gen_worker:(gen_worker sight) one other in
   let borrowed jsdom =
     Printf.sprintf "const { XMLHttpRequest, ProgressEvent } = new (require(%S).JSDOM)(\"\", { url: base }).window;\nglobalThis.XMLHttpRequest = XMLHttpRequest;" jsdom
   in
@@ -318,18 +318,18 @@ XMLHttpRequest.prototype.send = function (body) {
 };|}
   in
   let against_elm elm jsdom =
-    agree Midway ~name:"a tracked request moves, ends and is cancelled as Elm's is"
+    agree Midway "a tracked request moves, ends and is cancelled as Elm's is"
       (Dartea_test_worker_laws.by_elm ~elm ~ground:(ground (moving jsdom)))
       (by_dartea ~requester:(moving jsdom) Readable)
   in
   let either_way jsdom =
-    agree Afterwards ~name:"a tracked request ends the same with and without a page around"
+    agree Afterwards "a tracked request ends the same with and without a page around"
       (by_dartea ~requester:(borrowed jsdom) Minified)
       (by_dartea Readable)
   in
   let jsdom = Sys.getenv_opt "DARTEA_JSDOM" in
   Sample.seeded
-    (agree Midway ~name:"a tracked request ends the same when minified" (by_dartea Readable) (by_dartea Minified)
+    (agree Midway "a tracked request ends the same when minified" (by_dartea Readable) (by_dartea Minified)
     :: List.filter_map Fun.id
          [
            Option.map either_way jsdom;

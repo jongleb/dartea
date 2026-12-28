@@ -286,11 +286,11 @@ const base = "http://127.0.0.1:" + server.address().port + "/";
     }
   in
   let by_dartea size road = Dartea_test_worker_laws.by_dartea ~size ~ground:(ground road) in
-  let agree = Dartea_test_worker_laws.agree ~gen_worker in
+  let agree name one other = Dartea_test_worker_laws.agree ~name ~gen_worker one other in
   Sample.seeded
-    (agree ~name:"bytes and files travel the same with progress in a page" (by_dartea Readable Fetch) (by_dartea Minified Page_with_progress)
-    :: agree ~name:"bytes and files travel the same with progress outside a page" (by_dartea Readable Fetch) (by_dartea Minified Fetch_with_progress)
+    (agree "bytes and files travel the same with progress in a page" (by_dartea Readable Fetch) (by_dartea Minified Page_with_progress)
+    :: agree "bytes and files travel the same with progress outside a page" (by_dartea Readable Fetch) (by_dartea Minified Fetch_with_progress)
     :: Option.fold ~none:[]
          ~some:(fun elm ->
-           [ agree ~name:"bytes and files travel as Elm's do" (Dartea_test_worker_laws.by_elm ~elm ~ground:(ground Page_with_progress)) (by_dartea Readable Fetch) ])
+           [ agree "bytes and files travel as Elm's do" (Dartea_test_worker_laws.by_elm ~elm ~ground:(ground Page_with_progress)) (by_dartea Readable Fetch) ])
          (Sys.getenv_opt "DARTEA_ELM"))

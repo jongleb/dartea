@@ -212,19 +212,10 @@ globalThis.window = {
   },
 };|}
   in
-  let ground =
+  Dartea_test_worker_laws.laws ~subject:"frames and the page answer" ~gen_worker
     {
-      Dartea_test_worker_laws.packages = [ ("elm/browser", "1.0.2"); ("elm/time", "1.0.0") ];
+      packages = [ ("elm/browser", "1.0.2"); ("elm/time", "1.0.0") ];
       indirect = [ ("elm/html", "1.0.0"); ("elm/url", "1.0.0"); ("elm/virtual-dom", "1.0.3") ];
       opening = Dartea_test_process_laws.clock ^ page;
       pause = 1;
     }
-  in
-  let by_dartea size = Dartea_test_worker_laws.by_dartea ~size ~ground in
-  let agree = Dartea_test_worker_laws.agree ~gen_worker in
-  Sample.seeded
-    (agree ~name:"frames and the page answer the same when minified" (by_dartea Readable) (by_dartea Minified)
-    :: Option.fold ~none:[]
-         ~some:(fun elm ->
-           [ agree ~name:"frames and the page answer as Elm's do" (Dartea_test_worker_laws.by_elm ~elm ~ground) (by_dartea Readable) ])
-         (Sys.getenv_opt "DARTEA_ELM"))

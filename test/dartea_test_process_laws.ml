@@ -239,22 +239,5 @@ const clock = (() => {
 })();|}
 
 let suite =
-  let ground =
-    {
-      Dartea_test_worker_laws.packages = [ ("elm/random", "1.0.0"); ("elm/time", "1.0.0") ];
-      indirect = [];
-      opening = clock;
-      pause = 1;
-    }
-  in
-  let by_dartea size = Dartea_test_worker_laws.by_dartea ~size ~ground in
-  Sample.seeded
-    (Dartea_test_worker_laws.agree ~gen_worker ~name:"processes sleep, spawn and die the same when minified" (by_dartea Readable) (by_dartea Minified)
-    :: Option.fold ~none:[]
-         ~some:(fun elm ->
-           [
-             Dartea_test_worker_laws.agree ~gen_worker ~name:"processes sleep, spawn and die as Elm's do"
-               (Dartea_test_worker_laws.by_elm ~elm ~ground)
-               (by_dartea Readable);
-           ])
-         (Sys.getenv_opt "DARTEA_ELM"))
+  Dartea_test_worker_laws.laws ~subject:"processes sleep, spawn and die" ~gen_worker
+    { packages = [ ("elm/random", "1.0.0"); ("elm/time", "1.0.0") ]; indirect = []; opening = clock; pause = 1 }

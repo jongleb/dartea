@@ -259,11 +259,12 @@ let agree ~name ~gen_worker one other =
                Test.fail_reportf "%s\n%s\nwanted: %s\ngot:    %s" program script wanted told);
       true)
 
-let suite =
-  let ground = { packages = []; indirect = []; opening = ""; pause = 100 } in
+let laws ~subject ~gen_worker ground =
+  let by_dartea size = by_dartea ~size ~ground in
   Sample.seeded
-    (agree ~name:"a worker answers the same when minified" ~gen_worker (by_dartea ~size:Readable ~ground)
-       (by_dartea ~size:Minified ~ground)
+    (agree ~name:(subject ^ " the same when minified") ~gen_worker (by_dartea Readable) (by_dartea Minified)
     :: Option.fold ~none:[]
-         ~some:(fun elm -> [ agree ~name:"a worker tells its ports what Elm's does" ~gen_worker (by_elm ~elm ~ground) (by_dartea ~size:Readable ~ground) ])
+         ~some:(fun elm -> [ agree ~name:(subject ^ " as Elm's do") ~gen_worker (by_elm ~elm ~ground) (by_dartea Readable) ])
          (Sys.getenv_opt "DARTEA_ELM"))
+
+let suite = laws ~subject:"workers answer" ~gen_worker { packages = []; indirect = []; opening = ""; pause = 100 }
