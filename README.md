@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-on-dark.svg">
-    <img alt="dartea" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-on-light.svg" width="300">
+    <img alt="dartea" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-on-light.svg" width="260">
   </picture>
 </p>
 

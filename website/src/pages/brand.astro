@@ -46,7 +46,7 @@ const files = [
 	<body>
 		<main>
 			<h1>dartea brand</h1>
-			<p class="lead">The d is a mug seen from the side: the stem is the body, the bowl is the handle. The other letters are Bricolage Grotesque Bold. One flat colour, no effects. Click a file to open it.</p>
+			<p class="lead">The d is a mug seen from the side: the stem is the body, the bowl is the handle. The other letters are Figtree Bold. One flat colour, no effects. Click a file to open it.</p>
 			<div class="grid">
 				{files.map(([name, label, ground]) => (
 					<a class="item" href={`${base}brand/${name}`}>
@@ -56,7 +56,7 @@ const files = [
 				))}
 			</div>
 			<div class="colours">
-				{[['#0b6b50', 'Green'], ['#22c597', 'Green on dark'], ['#0e131c', 'Ink']].map(([hex, label]) => (
+				{[['#0b6b50', 'Green'], ['#0e131c', 'Ink']].map(([hex, label]) => (
 					<div class="colour"><div style={`background:${hex}`}></div><p>{label}<br />{hex}</p></div>
 				))}
 			</div>
