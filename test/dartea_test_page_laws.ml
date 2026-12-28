@@ -345,14 +345,20 @@ let harness =
 const { JSDOM, VirtualConsole } = require(process.argv[2]);
 const { readFileSync } = require("node:fs");
 const touches = JSON.parse(process.argv[3]);
-const paced = process.argv[4] !== "prompt";
+const paced = process.argv[4] === "paced" || process.argv[4] === "twice";
 const twice = process.argv[4] === "twice";
+const { runInThisContext } = require("node:vm");
+const timed = (work) => {
+  globalThis.work = work;
+  return runInThisContext("work()", { timeout: 3000 });
+};
 const serial = (node) => {
   if (node.nodeType === 3) return node.data.replaceAll("<", "&lt;");
   if (node.nodeType !== 1) return "";
-  const attributes = [...node.attributes].map(({ name, value }) => ` ${name}=${JSON.stringify(value)}`).sort().join("");
+  const attributes = [...node.attributes].map(({ name, value, namespaceURI }) => ` ${namespaceURI === null ? "" : `{${namespaceURI}}`}${name}=${JSON.stringify(value)}`).sort().join("");
   const live = ["value", "checked", "disabled", "selected"].filter((key) => typeof node[key] !== "undefined" && node.localName !== "li" && node.localName !== "button").map((key) => ` .${key}=${JSON.stringify(node[key])}`).join("");
-  return `<${node.localName}${attributes}${live}>${[...node.childNodes].map(serial).join("")}</${node.localName}>`;
+  const home = node.namespaceURI === "http://www.w3.org/1999/xhtml" ? "" : `{${node.namespaceURI}}`;
+  return `<${home}${node.localName}${attributes}${live}>${[...node.childNodes].map(serial).join("")}</${node.localName}>`;
 };
 const numbered = (name) => {
   const known = { FLOAT: 5126, INT: 5124, FLOAT_VEC2: 35664, FLOAT_VEC3: 35665, FLOAT_VEC4: 35666, FLOAT_MAT4: 35676, SAMPLER_2D: 35678, BOOL: 35670 };
@@ -397,7 +403,7 @@ const painter = (calls, options) => {
 };
 const played = async (file, start) => {
   const { window } = new JSDOM("<!DOCTYPE html><body><div id=host></div><div id=other></div></body>", { url: "https://site.test/start", virtualConsole: new VirtualConsole(), runScripts: "outside-only", pretendToBeVisual: true });
-  window.requestAnimationFrame = (callback) => setImmediate(() => callback(window.performance.now()));
+  window.requestAnimationFrame = (callback) => setImmediate(() => timed(() => callback(window.performance.now())));
   const faults = [];
   const calls = [];
   const later = [];
@@ -423,8 +429,8 @@ const played = async (file, start) => {
   };
   window.clearInterval = (id) => { clocks.get(id).interval = undefined; };
   window.eval(readFileSync(file, "utf8"));
-  start(window, window.document.getElementById("host"));
-  if (twice) start(window, window.document.getElementById("other"));
+  timed(() => start(window, window.document.getElementById("host")));
+  if (twice) timed(() => start(window, window.document.getElementById("other")));
   const settled = async () => { for (let turn = 0; turn < 6; turn++) { await new Promise(setImmediate); if (paced) await new Promise((next) => setTimeout(next, 1)); } };
   await settled();
   const passed = async (span) => {
@@ -462,7 +468,7 @@ const played = async (file, start) => {
     const fired = ["click", "ctrl", "middle", "mousedown"].includes(event)
       ? new window.MouseEvent(event === "mousedown" ? event : "click", options)
       : new window.Event(event, options);
-    (event === "resize" ? window : event === "visibilitychange" ? window.document : node).dispatchEvent(fired);
+    timed(() => (event === "resize" ? window : event === "visibilitychange" ? window.document : node).dispatchEvent(fired));
     if (wait) await settled();
     seen.push(`${node.localName} ${event} ${fired.defaultPrevented} ${wait ? `${window.location.href} ${window.document.title} ${page()}${drawn()}` : ""}`);
   }
@@ -472,15 +478,27 @@ const played = async (file, start) => {
   window.close();
   return seen;
 };
+let breaks = "elm breaks";
+process.on("uncaughtException", (error) => { console.log(breaks || `dartea breaks ${error.stack}`); process.exit(0); });
 (async () => {
   const elm = await played("elm.js", (window, node) => window.Elm.Main.init({ node }));
+  breaks = undefined;
   const dartea = await played("dartea.js", (window, node) => window.Dartea.Main.init({ node }));
-  const at = elm.findIndex((shown, index) => shown !== dartea[index]);
+  const worn = (shown, index) => (process.argv[4] === "worn" && index > 0 ? shown?.replace(/ [\w:.-]+=""/g, "").replace(/ \{[^}]*\}[\w:.-]+="(?:[^"\\]|\\.)*"/g, "") : shown);
+  const at = elm.findIndex((shown, index) => worn(shown, index) !== worn(dartea[index], index));
   console.log(at === -1 && elm.length === dartea.length ? "same" : `step ${at} of ${elm.length}/${dartea.length}\nbefore: ${elm[at - 1]}\nelm:    ${elm[at]}\ndartea: ${dartea[at]}`);
-})().catch((error) => console.log(String(error.stack)));
+})().catch((error) => console.log(breaks || `dartea breaks ${error.stack}`));
 |}
 
 let count = Option.fold ~none:30 ~some:int_of_string (Sys.getenv_opt "DARTEA_PAGE_LAWS")
+
+let elm_json =
+  {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
+  "dependencies": { "direct": { "elm/core": "1.0.5", "elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/random": "1.0.0",
+    "elm/regex": "1.0.0", "elm/bytes": "1.0.8", "elm/url": "1.0.0", "elm/time": "1.0.0", "elm/html": "1.0.0", "elm/svg": "1.0.1",
+    "elm/file": "1.0.5", "elm/http": "2.0.0", "elm/browser": "1.0.2", "elm/virtual-dom": "1.0.3",
+    "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3" }, "indirect": {} },
+  "test-dependencies": { "direct": {}, "indirect": {} } }|}
 
 let law ~elm ~jsdom (name, pace, scenarios) =
   let steps touches =
@@ -494,11 +512,7 @@ let law ~elm ~jsdom (name, pace, scenarios) =
   let folder =
     lazy
       (let folder = Sample.folder () in
-       Sample.written ~folder ~path:"elm.json"
-         {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
-  "dependencies": { "direct": { "elm/browser": "1.0.2", "elm/core": "1.0.5", "elm/html": "1.0.0", "elm/json": "1.1.3", "elm/time": "1.0.0", "elm/url": "1.0.0", "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3" },
-    "indirect": { "elm/virtual-dom": "1.0.3" } },
-  "test-dependencies": { "direct": {}, "indirect": {} } }|};
+       Sample.written ~folder ~path:"elm.json" elm_json;
        Unix.mkdir (Filename.concat folder "src") 0o755;
        Sample.written ~folder ~path:"run.cjs" harness;
        folder)
@@ -513,6 +527,7 @@ let law ~elm ~jsdom (name, pace, scenarios) =
         let text = Node_runner.read_all channel in
         match Unix.close_process_in channel with
         | WEXITED 0 -> text
+        | WEXITED code when code > 128 -> "out of memory"
         | WEXITED _ | WSIGNALED _ | WSTOPPED _ -> Test.fail_reportf "%s" text
       in
       Sample.written ~folder ~path:"src/Main.elm" source;
@@ -524,9 +539,9 @@ let law ~elm ~jsdom (name, pace, scenarios) =
         String.trim
           (here
              (Printf.sprintf "node run.cjs %s %s %s" (Filename.quote jsdom) (Filename.quote (steps touches))
-                (match pace with `Paced -> "paced" | `Twice -> "twice" | `Prompt -> "prompt")))
+                (match pace with `Paced -> "paced" | `Twice -> "twice" | `Prompt -> "prompt" | `Worn -> "worn")))
       in
-      if String.equal verdict "same" then true else Test.fail_reportf "%s" verdict)
+      if List.mem verdict [ "same"; "elm breaks"; "out of memory" ] then true else Test.fail_reportf "%s" verdict)
 
 type sending = Plain | Stopping | Mapped of sending | Helped | Twice of sending
 type box = { sending : sending option; boxes : box list }

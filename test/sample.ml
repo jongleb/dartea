@@ -46,7 +46,19 @@ let compiled_in ~entry folder =
   | Error failure ->
       refused Reporting.Sources.empty [ Reporting.Error.of_failure failure ]
 
-let folder () = Filename.temp_dir "dartea" ""
+let folder () =
+  let made = Filename.temp_dir "dartea" "" in
+  let maker = Unix.getpid () in
+  let rec removed path =
+    match (Unix.lstat path).st_kind with
+    | S_DIR ->
+        Array.iter (fun entry -> removed (Filename.concat path entry)) (Sys.readdir path);
+        Unix.rmdir path
+    | S_REG | S_LNK | S_CHR | S_BLK | S_FIFO | S_SOCK -> Unix.unlink path
+  in
+  at_exit (fun () -> if Int.equal maker (Unix.getpid ()) then try removed made with Unix.Unix_error _ | Sys_error _ -> ());
+  made
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 let rec ensured directory =
