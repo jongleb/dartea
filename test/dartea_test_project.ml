@@ -547,12 +547,13 @@ let exit_code = function
   | Unix.WEXITED code -> code
   | Unix.WSIGNALED code | Unix.WSTOPPED code -> -code
 
-let ran ~inside argument =
+let ran ?(output = "/dev/null") ~inside argument =
   let command =
-    Printf.sprintf "cd %s && NO_COLOR=1 %s make %s --output=/dev/null 2>&1"
+    Printf.sprintf "cd %s && NO_COLOR=1 %s make %s --output=%s 2>&1"
       (Filename.quote inside)
       (Filename.quote (Filename.concat (Sys.getcwd ()) driver))
       (Filename.quote argument)
+      (Filename.quote output)
   in
   let channel = Unix.open_process_in command in
   let printed = Node_runner.read_all channel in
@@ -578,8 +579,42 @@ let test_driver_refuses_an_unknown_entry_file _ =
   assert_equal ~printer:string_of_int 1 code;
   assert_bool printed (Node_runner.contains ~needle:"UNKNOWN ENTRY" printed)
 
+let gen_name = QCheck2.Gen.(string_size ~gen:(char_range 'a' 'z') (int_range 1 8))
+
+let gen_build =
+  let open QCheck2.Gen in
+  let* folders = list_size (int_range 0 2) gen_name and+ last = gen_name in
+  let+ target, extension =
+    oneof
+      [
+        pair (oneof_list [ "src"; "./src"; "." ]) (return "");
+        pair (return "src/Main.elm") (oneof_list [ ""; ".js"; ".html" ]);
+      ]
+  in
+  (target, String.concat Filename.dir_sep (folders @ [ last ^ extension ]))
+
+let output_lands_where_the_command_runs =
+  QCheck2.Test.make ~count:20
+    ~name:"the output lands where the command runs, whatever the target"
+    ~print:QCheck2.Print.(pair Fun.id Fun.id)
+    gen_build
+    (fun (target, output) ->
+      let folder = Sample.folder () in
+      Sample.written ~folder ~path:"src/Main.elm" Sample.program;
+      let code, printed = ran ~output ~inside:folder target in
+      let there path = Sys.file_exists (Filename.concat folder path) in
+      let written =
+        match Filename.extension output with
+        | "" -> Filename.concat output "Main.mjs"
+        | _ -> output
+      in
+      (Int.equal code 0 && there written
+      && Array.length (Sys.readdir (Filename.concat folder "src")) = 1)
+      || QCheck2.Test.fail_report printed)
+
 let suite =
   [
+    QCheck_ounit.to_ounit2_test output_lands_where_the_command_runs;
     "source_folder" >:: test_source_folder;
     "folder_without_src" >:: test_folder_without_src;
     "hidden_folders_are_skipped" >:: test_hidden_folders_are_skipped;

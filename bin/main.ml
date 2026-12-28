@@ -16,9 +16,6 @@ let refuse ~seen errors =
 let refuse_failure failure =
   refuse ~seen:Reporting.Sources.empty [ Reporting.Error.of_failure failure ]
 
-let save ~path (file : Dartea.Delivery.file) =
-  Files.save path (Fpath.v file.path) file.content
-
 let warn ~seen (outcome : Dartea.Compiler.outcome) =
   List.iter
     (fun (module_ : Dartea.Compiler.linkable) ->
@@ -27,22 +24,26 @@ let warn ~seen (outcome : Dartea.Compiler.outcome) =
 
 let dev_null = "/dev/null"
 
-let deliver ~path ~seen ~output ~size (outcome : Dartea.Compiler.outcome) =
+let deliver ~seen ~output ~size (outcome : Dartea.Compiler.outcome) =
   if String.equal output dev_null then ()
   else
     let delivery = Dartea.Delivery.for_output output in
+    let save (file : Dartea.Delivery.file) =
+      Files.save (Fpath.v Filename.current_dir_name) (Fpath.v file.path)
+        file.content
+    in
     match Dartea.Delivery.produce ~delivery ~output ~size outcome with
-    | files -> List.iter (save ~path) files
+    | files -> List.iter save files
     | exception Reporting.Error.Found error -> refuse ~seen [ error ]
     | exception Diagnostic.Failure.Found failure ->
         refuse ~seen [ Reporting.Error.of_failure failure ]
 
-let compile ~path ~output ~size ~entry sources =
+let compile ~output ~size ~entry sources =
   let outcome = Dartea.Compiler.compile_modules ~entry sources in
   let seen = Reporting.Sources.of_list outcome.sources in
   warn ~seen outcome;
   match outcome.errors with
-  | [] -> deliver ~path ~seen ~output ~size outcome
+  | [] -> deliver ~seen ~output ~size outcome
   | errors -> refuse ~seen errors
 
 let entry_in sources path =
@@ -66,10 +67,9 @@ let folder_and_entry target =
 
 let make target output size =
   let folder, entry_file = folder_and_entry target in
-  let path = Fpath.v folder in
-  let sources = load path in
+  let sources = load (Fpath.v folder) in
   let entry = Option.map (entry_in (Project.Sources.files sources)) entry_file in
-  compile ~path ~output ~size ~entry sources
+  compile ~output ~size ~entry sources
 
 let count_of picked =
   let count = List.length picked in
@@ -116,7 +116,7 @@ let init folder =
 let publish folder mode =
   let path = Fpath.v folder in
   let sources = load path in
-  compile ~path ~output:dev_null ~size:Readable ~entry:None sources;
+  compile ~output:dev_null ~size:Readable ~entry:None sources;
   let modules =
     List.filter_map Project.Elm_file.written (Project.Sources.files sources)
   in
