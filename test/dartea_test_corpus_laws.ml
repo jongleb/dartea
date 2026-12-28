@@ -89,7 +89,6 @@ let by_elm ~elm =
     lazy
       (let folder = Sample.folder () in
        Sample.written ~folder ~path:"elm.json" Dartea_test_page_laws.elm_json;
-       Unix.mkdir (Filename.concat folder "src") 0o755;
        Sample.written ~folder ~path:"told.cjs"
          {|const report = JSON.parse(require("node:fs").readFileSync("report", "utf8") || '{"errors":[]}');
 if (report.errors === undefined) throw new Error(JSON.stringify(report));

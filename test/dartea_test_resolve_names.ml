@@ -310,7 +310,7 @@ x thing = 1
                     parameters = [];
                     body =
                       Canonical.Typedef.Kind.Tkind_concrete
-                        (Data.Located.dummy (Primitives.builtin_name Int));
+                        (Data.Located.dummy (Data.Library.Type.name Int));
                   });
             };
       }

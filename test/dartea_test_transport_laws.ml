@@ -4,7 +4,7 @@ module T = Typed.Type
 (** A value as JavaScript writes it, with the ways to spoil it that its type must notice. *)
 type sample = { typ : T.t; written : string; spoilt : string list }
 
-let known name arguments = T.TCustom (Primitives.Known_type.name_of name, arguments)
+let known name arguments = T.TCustom (Data.Library.Type.name name, arguments)
 
 let array items = "[" ^ String.concat "," items ^ "]"
 
@@ -50,8 +50,8 @@ let gen_sample =
            Gen.oneof
              [
                gen_scalar;
-               Gen.map2 (repeated Primitives.Known_type.List) inner gen_length;
-               Gen.map2 (repeated Primitives.Known_type.Array) inner gen_length;
+               Gen.map2 (repeated Data.Library.Type.List) inner gen_length;
+               Gen.map2 (repeated Data.Library.Type.Array) inner gen_length;
                Gen.map
                  (fun part ->
                    {
@@ -113,10 +113,7 @@ let array_law =
     (Gen.list_size (Gen.return 40) (Gen.int_range 0 2300))
     (fun sizes ->
       let compiled =
-        Node_runner.output_of
-          (Dartea.Compiler.compile_modules ~entry:None
-             (Project.Sources.of_list
-                [ Node_runner.source "Main.elm" "module Main exposing (..)\n\nimport Array\n\n\nbuilt size =\n    Array.fromList (List.range 1 size)\n" ]))
+        Node_runner.compiled "module Main exposing (..)\n\nimport Array\n\n\nbuilt size =\n    Array.fromList (List.range 1 size)\n"
       in
       let decode = Codegen_js.To_string.expr_to_string (Codegen_js.Flags.decoder (Array Int)) in
       let expr =
@@ -129,34 +126,38 @@ let array_law =
       | "[]" -> true
       | told -> Test.fail_reportf "%s" told)
 
+type spelling = Plain | Hidden [@@deriving show { with_path = false }, enumerate]
+
 let direction_law =
   let gen =
-    Gen.triple Gen.bool Gen.bool (Gen.oneof_list [ "Int"; "List String"; "Maybe Int"; "( Int, Bool )"; "{ x : Int }" ])
+    Gen.triple
+      (Gen.oneof_list Data.Kernel.all_of_direction)
+      (Gen.oneof_list all_of_spelling)
+      (Gen.oneof_list [ "Int"; "List String"; "Maybe Int"; "( Int, Bool )"; "{ x : Int }" ])
   in
   Test.make ~name:"a port goes the way its type says, under whatever alias it is written" ~count:20
-    ~print:(fun (incoming, hidden, carried) -> Printf.sprintf "incoming %b, hidden %b, %s" incoming hidden carried)
+    ~print:(fun (direction, spelling, carried) ->
+      String.concat " " [ Data.Kernel.show_direction direction; show_spelling spelling; carried ])
     gen
-    (fun (incoming, hidden, carried) ->
-      let handler = Printf.sprintf "%s -> msg" carried in
+    (fun (direction, spelling, carried) ->
       let typ =
-        match (incoming, hidden) with
-        | true, true -> "Handler msg -> Sub msg"
-        | true, false -> Printf.sprintf "(%s) -> Sub msg" handler
-        | false, true -> "Sent -> Cmd msg"
-        | false, false -> Printf.sprintf "%s -> Cmd msg" carried
+        match (direction, spelling) with
+        | Data.Kernel.Incoming, Hidden -> "Handler msg -> Sub msg"
+        | Incoming, Plain -> Printf.sprintf "(%s -> msg) -> Sub msg" carried
+        | Outgoing, Hidden -> "Sent -> Cmd msg"
+        | Outgoing, Plain -> Printf.sprintf "%s -> Cmd msg" carried
       in
-      let compiled =
-        Node_runner.output_of
-          (Dartea.Compiler.compile_modules ~entry:None
-             (Project.Sources.of_list
-                [
-                  Node_runner.source "Main.elm"
-                    (Printf.sprintf
-                       "port module Main exposing (..)\n\n\ntype alias Handler msg =\n    %s\n\n\ntype alias Sent =\n    %s\n\n\nport crossing : %s\n"
-                       handler carried typ);
-                ]))
+      let written =
+        Node_runner.compiled
+          (Printf.sprintf
+             "port module Main exposing (..)\n\n\ntype alias Handler msg =\n    %s -> msg\n\n\ntype alias Sent =\n    %s\n\n\nport crossing : %s\n"
+             carried carried typ)
+        |> Node_runner.source_of ~module_name:"Main"
       in
-      let calls kernel = Node_runner.contains ~needle:("$$Port$" ^ kernel ^ "(\"crossing\"") (Node_runner.source_of ~module_name:"Main" compiled) in
-      Bool.equal incoming (calls "incoming") && Bool.equal (not incoming) (calls "outgoing"))
+      List.for_all
+        (fun taken ->
+          let call = Codegen_js.Platform_kernel.runtime_name (Data.Kernel.port_name taken) ^ "(\"crossing\"" in
+          Bool.equal (Data.Kernel.equal_direction taken direction) (Node_runner.contains ~needle:call written))
+        Data.Kernel.all_of_direction)
 
-let suite = QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| 0 |]) [ law; array_law; direction_law ]
+let suite = Sample.seeded [ law; array_law; direction_law ]

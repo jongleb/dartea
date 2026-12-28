@@ -100,8 +100,8 @@ let table =
     (Browser, Kernel_module.Time, "now", 0);
     (Browser, Kernel_module.Time, "offset", 0);
     (Browser, Kernel_module.Time, "getZoneName", 2);
-    (Browser, Kernel_module.Port, Data.Kernel.Port.string_of_direction Outgoing, 2);
-    (Browser, Kernel_module.Port, Data.Kernel.Port.string_of_direction Incoming, 2);
+    (Browser, Kernel_module.Port, Data.Name.base (Data.Kernel.port_name Outgoing), 2);
+    (Browser, Kernel_module.Port, Data.Name.base (Data.Kernel.port_name Incoming), 2);
     (Json, Kernel_module.Json, "isString", 1);
     (Json, Kernel_module.Json, "isBool", 1);
     (Json, Kernel_module.Json, "isNumber", 1);

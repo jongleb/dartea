@@ -24,7 +24,7 @@ module Atom = struct
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit
-    | Expr_kernel (Kernel_value (Language _) | Kernel_unary _ | Kernel_binary _)
+    | Expr_kernel (Kernel_value (Language _ | Port _) | Kernel_unary _ | Kernel_binary _)
     | Expr_lambda _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
         None
 

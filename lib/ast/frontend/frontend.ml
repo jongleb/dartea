@@ -219,6 +219,15 @@ module Expr = struct
              })
     | None -> at region (Expr_ident lexeme)
 
+  let make_arranged ~region operator =
+    let name = Data.Operator.Arranged.to_string operator in
+    at region
+      begin
+        match Data.Operator.Arranged.meaning operator with
+        | Global { module_name = qualifier; _ } -> Expr_qualified { qualifier; name }
+        | Local _ -> Expr_ident name
+      end
+
   let make_operator_value ~region name =
     let parameter side = Data.Located.at region side in
     let operand side = at region (Expr_ident side) in

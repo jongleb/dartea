@@ -50,8 +50,9 @@ let lower_method env (method_ : Data.Method.t) ~operand left right =
   | Compare ->
       let name = Env.temp env in
       let sign = J.Identifier name in
-      let result = Data.Method.ordering_result in
-      let nullary ctor = Names.constructor_to_object env.Env.names ctor [] in
+      let nullary constructor =
+        Names.constructor_to_object env.Env.names (Data.Library.Constructor.name constructor) []
+      in
       ( bindings
         @ [
             J.ConstDecl
@@ -63,13 +64,13 @@ let lower_method env (method_ : Data.Method.t) ~operand left right =
         J.Conditional
           {
             test = J.binary J.LessThan sign (J.int 0);
-            consequent = nullary result.less;
+            consequent = nullary Less;
             alternate =
               J.Conditional
                 {
                   test = J.binary J.StrictEqual sign (J.int 0);
-                  consequent = nullary result.equal;
-                  alternate = nullary result.greater;
+                  consequent = nullary Equal;
+                  alternate = nullary Greater;
                 };
           } )
 

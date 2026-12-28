@@ -30,6 +30,28 @@ module Package = struct
     List.find_opt (fun operator -> String.equal (to_string operator) written) all
 end
 
+(** An operator that a function of the library means. *)
+module Arranged = struct
+  type t =
+    | Apply_right [@rename "|>"]
+    | Apply_left [@rename "<|"]
+    | Compose_right [@rename ">>"]
+    | Compose_left [@rename "<<"]
+    | Cons [@rename "::"]
+  [@@deriving show, enumerate, to_string]
+
+  let meaning operator =
+    Library.Function.name
+      begin
+        match operator with
+        | Apply_right -> Apply_right
+        | Apply_left -> Apply_left
+        | Compose_right -> Compose_right
+        | Compose_left -> Compose_left
+        | Cons -> Cons
+      end
+end
+
 let of_lexeme written =
   List.find_opt (fun operator -> String.equal (lexeme operator) written) all
 

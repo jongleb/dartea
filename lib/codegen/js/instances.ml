@@ -65,7 +65,7 @@ let rec key (ty : O.Type.t) : string option =
   match ty with
   | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr | O.Type.TBool
   | O.Type.TUnit ->
-      Option.map Primitives.name_of_builtin (Primitives.builtin_of_scalar ty)
+      Option.map (fun known -> Data.Name.base (Data.Library.Type.name known)) (Primitives.scalar ty)
   | O.Type.TTup components -> applied_to "Tuple" components
   | O.Type.TCustom (name, arguments) ->
       applied_to (Names.type_ident name) arguments
@@ -384,8 +384,8 @@ and variant_equality instances ctors () =
   in
   let guards =
     [
-      returning_unless (J.is_object (J.Identifier "a")) identical;
-      returning_unless (J.is_object (J.Identifier "b")) (J.bool false);
+      returning_unless (J.is_of_kind Object (J.Identifier "a")) identical;
+      returning_unless (J.is_of_kind Object (J.Identifier "b")) (J.bool false);
     ]
   in
   let tag subject = J.member (J.Identifier subject) Runtime.tag in

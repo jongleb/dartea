@@ -66,11 +66,6 @@ module Esm_folder : S = struct
 end
 
 module Browser_program = struct
-  let program =
-    Data.Name.global ~module_name:"Platform" ~exported_name:"Program"
-
-  let node = Data.Name.global ~module_name:"VirtualDom" ~exported_name:"Node"
-
   let require_entry ~name = function
     | None ->
         Diagnostic.Failure.raise_project (Delivery_needs_entry { delivery = name })
@@ -104,7 +99,7 @@ module Browser_program = struct
 
   let start ~name (entry : Entry.t) =
     match Typed.Type.head entry.typ with
-    | Typed.Type.TCustom (found, arguments) when Data.Name.equal found program ->
+    | Typed.Type.TCustom (found, arguments) when Data.Name.equal found (Data.Library.Type.name Program) ->
         let taken =
           Option.value ~default:Typed.Type.TUnit (List.nth_opt arguments 0)
         in
@@ -127,7 +122,7 @@ module Browser_program = struct
                    found = described refusal;
                  }))
           (Primitives.Carried.of_type taken)
-    | Typed.Type.TCustom (found, _) when Data.Name.equal found node ->
+    | Typed.Type.TCustom (found, _) when Data.Name.equal found (Data.Library.Type.name Node) ->
         Codegen_js.Bundle.Still
     | found ->
         Diagnostic.Failure.raise_project_at ~region:entry.region

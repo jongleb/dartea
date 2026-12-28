@@ -115,7 +115,7 @@ module Type = struct
 
   let fresh_variable constrained = TVar (Variable.fresh constrained)
 
-  let list_name = Data.Name.global ~module_name:"List" ~exported_name:"List"
+  let list_name = Data.Library.Type.name List
   let list_of element = TCustom (list_name, [ element ])
 
   let rec head ty =
@@ -176,15 +176,15 @@ module Type = struct
 
   let of_shader shader =
     let of_input (input : Data.Shader.input) =
-      let named module_name exported_name = TCustom (Data.Name.global ~module_name ~exported_name, []) in
+      let known name = TCustom (Data.Library.Type.name name, []) in
       match input with
       | Int -> TInt
       | Float -> TFloat
-      | Vec2 -> named "Math.Vector2" "Vec2"
-      | Vec3 -> named "Math.Vector3" "Vec3"
-      | Vec4 -> named "Math.Vector4" "Vec4"
-      | Mat4 -> named "Math.Matrix4" "Mat4"
-      | Texture -> named "WebGL.Texture" "Texture"
+      | Vec2 -> known Vec2
+      | Vec3 -> known Vec3
+      | Vec4 -> known Vec4
+      | Mat4 -> known Mat4
+      | Texture -> known Texture
     in
     let record storage ~tail ~alone =
       match Data.Shader.inputs storage shader with
@@ -198,7 +198,7 @@ module Type = struct
       record storage ~tail:rest ~alone:rest
     in
     TCustom
-      ( Data.Name.global ~module_name:"WebGL" ~exported_name:"Shader",
+      ( Data.Library.Type.name Shader,
         [
           extensible Attribute;
           extensible Uniform;

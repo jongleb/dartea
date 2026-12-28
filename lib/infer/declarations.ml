@@ -158,24 +158,24 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
   let type_env = Type_env.build ~imports module_ in
   let visible = imported_values type_env imports in
   let announced = announce type_env visible module_.top_declarations in
-  let misused_ports, declarations =
+  let port_errors, declarations =
     let ports = Canonical.Exports.Names.of_list (List.map Data.Located.unwrap module_.ports) in
     let port_type (declaration : Canonical.Declaration.t) =
       if Canonical.Exports.Names.mem declaration.body_part.name.thing ports then
         Value_env.find (declared_name declaration) announced
       else None
     in
-    let wired position (declaration : Canonical.Declaration.t) =
+    let wire (declaration : Canonical.Declaration.t) =
       let { Data.Located.thing = name; region } = declaration.body_part.name in
-      match port_type declaration with
-      | None -> Either.Right (position, declaration)
-      | Some (Scheme (_, typ)) ->
+      Option.fold (port_type declaration) ~none:(Ok declaration) ~some:(fun (Scheme (_, typ)) ->
           Port.check ~name typ
-          |> Result.fold
-               ~ok:(fun port -> Either.Right (position, Port.wire port declaration))
-               ~error:(fun problem -> Either.Left (Reporting.Error.type_ ~region problem))
+          |> Result.map (fun port -> Port.wire port declaration)
+          |> Result.map_error (Reporting.Error.type_ ~region))
     in
-    List.mapi wired module_.top_declarations |> List.partition_map Fun.id
+    List.mapi (fun position declaration -> (position, wire declaration)) module_.top_declarations
+    |> List.partition_map (function
+         | position, Ok declaration -> Either.Right (position, declaration)
+         | _, Error problem -> Either.Left problem)
   in
   let values, typed_decls, found =
     declarations
@@ -198,7 +198,7 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
       declarations = in_source_order;
       typedecls = Type_env.typedecls type_env;
       declared_types = Type_env.declared_types type_env module_;
-      errors = misused_ports @ List.rev found;
+      errors = port_errors @ List.rev found;
     }
 
 let interface_of (module_ : Canonical.Module.t) (result : infer_result) :

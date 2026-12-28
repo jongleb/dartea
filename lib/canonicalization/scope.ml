@@ -11,11 +11,7 @@ let nothing_bound = { names = Binders.empty; repeated = Binders.empty }
 let bound_by_name ~region name =
   { names = Binders.singleton name region; repeated = Binders.empty }
 
-let both_hold left right =
-  Binders.merge
-    (fun _ one other ->
-      match (one, other) with Some _, Some region -> Some region | _ -> None)
-    left right
+let both_hold left right = Binders.filter (fun name _ -> Binders.mem name left) right
 
 let either_holds left right = Binders.union (fun _ one _ -> Some one) left right
 
@@ -27,6 +23,9 @@ let alongside left right =
         (both_hold left.names right.names)
         (either_holds left.repeated right.repeated);
   }
+
+let locals binders =
+  Binders.fold (fun name _ known -> Names.add (Data.Name.local name) known) binders.names Names.empty
 
 let union_map f items =
   List.fold_left (fun known item -> alongside known (f item)) nothing_bound items
@@ -103,9 +102,6 @@ module Block = struct
     | Together bindings -> union_map named (Non_empty_list.to_list bindings)
     | Destructured { pattern; _ } -> bound_by_pattern pattern
 
-  let names link =
-    Binders.bindings (bound link).names |> List.map (fun (name, _) -> Data.Name.local name) |> Names.of_list
-
   let values { step; _ } =
     match step with
     | Named binding -> [ binding.bind_body.body ]
@@ -149,6 +145,9 @@ module Traversal (V : VISITOR) = struct
         let+ item = f item and+ rest = rest in
         item :: rest)
       items (V.return [])
+
+  let optional item ~f =
+    Option.fold item ~none:(V.return None) ~some:(fun item -> V.map (f item) ~f:Option.some)
 
   let rec pattern scope (p : Canonical.Pattern.t) : Canonical.Pattern.t V.t =
     let open Canonical.Pattern in
@@ -261,19 +260,20 @@ module Traversal (V : VISITOR) = struct
         V.return (same leaf)
 
   and block_expression scope (block : Block.t) =
-    V.bind_scope scope (union_map Block.bound block.links) (fun inner ->
+    let bound = union_map Block.bound block.links in
+    V.bind_scope scope bound (fun inner ->
         let link pending (link : Block.link) =
-          let later = Names.diff pending (Block.names link) in
+          let later = Names.diff pending (locals (Block.bound link)) in
+          let pending = Option.fold (Block.functions link) ~none:pending ~some:(Fun.const later) in
           let binding (binding : Canonical.Expr.expr_let_binding) =
             let { Canonical.Expr.bind_type; bind_body = { name; body = written } } = binding in
-            let pending = if Option.is_some (Block.functions link) then later else pending in
             let annotation (annotation : Canonical.Expr.expr_let_binding_type) =
               let+ content = type_expression scope annotation.content in
               { annotation with content }
             in
             let+ body = V.definition ~pending ~written (expression inner written)
-            and+ bind_type = each (Option.to_list bind_type) ~f:annotation in
-            { Canonical.Expr.bind_type = List.nth_opt bind_type 0; bind_body = { name; body } }
+            and+ bind_type = optional bind_type ~f:annotation in
+            { Canonical.Expr.bind_type; bind_body = { name; body } }
           in
           let step =
             match link.step with
@@ -292,8 +292,7 @@ module Traversal (V : VISITOR) = struct
             let+ step = step in
             { link with step } )
         in
-        let named = List.fold_left (fun known link -> Names.union known (Block.names link)) Names.empty block.links in
-        let _, links = List.fold_left_map link named block.links in
+        let _, links = List.fold_left_map link (locals bound) block.links in
         let+ links = each links ~f:Fun.id and+ result = expression inner block.result in
         Block.expression { block with links; result })
 
@@ -301,11 +300,9 @@ module Traversal (V : VISITOR) = struct
       Canonical.Declaration.t V.t =
     V.bind_scope scope (bound_by_parameters d.body_part.params) (fun inner ->
         let+ type_part_data =
-          match d.type_part_data with
-          | None -> V.return None
-          | Some (tp : Canonical.Declaration.type_part) ->
-              let+ type_alias = type_expression scope tp.type_alias in
-              Some { tp with type_alias }
+          optional d.type_part_data ~f:(fun (annotation : Canonical.Declaration.type_part) ->
+              let+ type_alias = type_expression scope annotation.type_alias in
+              { annotation with type_alias })
         and+ expr = expression inner d.body_part.expr in
         {
           Canonical.Declaration.type_part_data;
@@ -321,11 +318,7 @@ module Mentions = struct
   let map mention ~f:_ = mention
   let both = Names.union
 
-  let bind_scope scope binders inner =
-    inner
-      (Binders.fold
-         (fun name _ known -> Names.add (Data.Name.local name) known)
-         binders.names scope)
+  let bind_scope scope binders inner = inner (Names.union scope (locals binders))
 
   let mention scope (name : Data.Name.t Data.Located.t) =
     if Names.mem name.thing scope then Names.empty
@@ -356,47 +349,46 @@ module Arrangement = struct
   let type_reference () ~parameters:_ (name : Data.Name.t Data.Located.t) = name.thing
   let definition ~pending:_ ~written:_ value = value
 
-  let in_dependency_order (block : Block.t) =
-    let numbered = List.mapi (fun index link -> (index, link)) block.links in
-    let owners =
-      List.fold_left
-        (fun owners (index, link) ->
-          Names.fold (fun name owners -> Data.Name.Map.add name index owners) (Block.names link) owners)
-        Data.Name.Map.empty numbered
-    in
-    let depends_on (_, link) =
-      List.fold_left
-        (fun mentioned value -> Names.union mentioned (Mentioned.expression Names.empty value))
-        Names.empty (Block.values link)
-      |> Names.elements
-      |> List.filter_map (fun name -> Data.Name.Map.find_opt name owners)
-    in
-    let looks_ahead (index, link) = List.exists (fun owner -> owner > index) (depends_on (index, link)) in
-    let grouped component =
-      match component with
-      | Data.Components.Acyclic (_, link) | Data.Components.Cyclic [ (_, link) ] -> Some link
-      | Data.Components.Cyclic links ->
-          let functions = List.map (fun (_, link) -> Block.functions link) links in
-          if List.for_all Option.is_some functions then
-            List.concat_map (Option.value ~default:[]) functions
-            |> Non_empty_list.of_list
-            |> Option.map (fun group ->
-                   let first = (Non_empty_list.hd group : Canonical.Expr.expr_let_binding) in
-                   { Block.region = first.bind_body.name.region; step = Together group })
-          else None
-    in
-    let ordered =
-      let id index = Data.Name.local (Data.Name.generated ("link" ^ string_of_int index)) in
-      Data.Components.of_graph numbered
-        ~name:(fun (index, _) -> id index)
-        ~depends_on:(fun link -> Names.of_list (List.map id (depends_on link)))
-      |> List.map grouped
-    in
-    if List.exists looks_ahead numbered && List.for_all Option.is_some ordered then
-      { block with links = List.filter_map Fun.id ordered }
-    else block
-
   let arrange written =
+    let in_dependency_order (block : Block.t) =
+      let numbered = List.mapi (fun index link -> (index, link)) block.links in
+      let owners =
+        List.fold_left
+          (fun owners (index, link) ->
+            Names.fold (fun name owners -> Data.Name.Map.add name index owners) (locals (Block.bound link)) owners)
+          Data.Name.Map.empty numbered
+      in
+      let depends_on (_, link) =
+        List.fold_left
+          (fun mentioned value -> Names.union mentioned (Mentioned.expression Names.empty value))
+          Names.empty (Block.values link)
+        |> Names.elements
+        |> List.filter_map (fun name -> Data.Name.Map.find_opt name owners)
+      in
+      let looks_ahead (index, link) = List.exists (fun owner -> owner > index) (depends_on (index, link)) in
+      let every items =
+        List.fold_right
+          (fun item rest -> Option.bind item (fun item -> Option.map (List.cons item) rest))
+          items (Some [])
+      in
+      let link_of component =
+        match component with
+        | Data.Components.Acyclic (_, link) | Data.Components.Cyclic [ (_, link) ] -> Some link
+        | Data.Components.Cyclic links ->
+            Option.bind (every (List.map (fun (_, link) -> Block.functions link) links)) (fun functions ->
+                Non_empty_list.of_list (List.concat functions))
+            |> Option.map (fun (group : Canonical.Expr.expr_let_binding Non_empty_list.t) ->
+                   { Block.region = (Non_empty_list.hd group).bind_body.name.region; step = Together group })
+      in
+      let id index = Data.Name.local (Data.Name.generated ("link" ^ string_of_int index)) in
+      if List.exists looks_ahead numbered then
+        Data.Components.of_graph numbered
+          ~name:(fun (index, _) -> id index)
+          ~depends_on:(fun link -> Names.of_list (List.map id (depends_on link)))
+        |> List.map link_of |> every
+        |> Option.fold ~none:block ~some:(fun links -> { block with links })
+      else block
+    in
     Option.fold (Block.of_expression written) ~none:written ~some:(fun block ->
         Block.expression (in_dependency_order block))
 end

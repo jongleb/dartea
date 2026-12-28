@@ -1,5 +1,7 @@
-type position = { offset : int; line : int; column : int }
-type t = { file : string; start : position; stop : position }
+open Ppx_compare_lib.Builtin
+
+type position = { offset : int; line : int; column : int } [@@deriving equal]
+type t = { file : string; start : position; stop : position } [@@deriving equal]
 
 let position_of_lexing (position : Lexing.position) =
   {
@@ -25,11 +27,6 @@ let merge one other =
   in
   let stop = if one.stop.offset >= other.stop.offset then one.stop else other.stop in
   { one with start; stop }
-
-let equal one other =
-  String.equal one.file other.file
-  && Int.equal one.start.offset other.start.offset
-  && Int.equal one.stop.offset other.stop.offset
 
 let spans_one_line region = region.start.line = region.stop.line
 

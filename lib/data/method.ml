@@ -1,23 +1,8 @@
-type t =
-  | Compare [@rename "compare"]
-  | Minimum [@rename "min"]
-  | Maximum [@rename "max"]
-[@@deriving show, enumerate, to_string]
+type t = Compare | Minimum | Maximum
 
-let written_as exported_name =
-  Name.global ~module_name:"Basics" ~exported_name
-
-let origin method_ = written_as (to_string method_)
-
-let by_origin =
-  Hashtbl.of_seq (Seq.map (fun method_ -> (origin method_, method_)) (List.to_seq all))
-let referred_to_by name = Hashtbl.find_opt by_origin name
-
-type ordering_result = { less : Name.t; equal : Name.t; greater : Name.t }
-
-let ordering_result =
-  {
-    less = written_as "LT";
-    equal = written_as "EQ";
-    greater = written_as "GT";
-  }
+let referred_to_by name =
+  match Library.Function.of_name name with
+  | Some Compare -> Some Compare
+  | Some Minimum -> Some Minimum
+  | Some Maximum -> Some Maximum
+  | Some (Apply_right | Apply_left | Compose_right | Compose_left | Cons | Negate | To_string | Log | Split) | None -> None

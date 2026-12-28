@@ -31,73 +31,24 @@ let values : (string * scheme) list =
     (fun operator -> (Data.Operator.lexeme operator, scheme_of operator))
     Data.Operator.all
 
-type builtin_type = Int | Float | Char | Bool | String | Unit [@rename "()"] | List
-[@@deriving enumerate, to_string, equal]
-
-let builtin_types = all_of_builtin_type
-let name_of_builtin = string_of_builtin_type
-let builtin_of_scalar = function
+let scalar : t -> Data.Library.Type.t option = function
   | TInt -> Some Int
   | TFloat -> Some Float
   | TChar -> Some Char
   | TBool -> Some Bool
   | TStr -> Some String
   | TUnit -> Some Unit
-  | TVar _ | TFun _ | TTup _ | TCustom _ | TRecord _ | TRowExtend _ | TRowEmpty
-    ->
-      None
+  | TVar _ | TFun _ | TTup _ | TCustom _ | TRecord _ | TRowExtend _ | TRowEmpty -> None
 
-let builtin_name builtin =
-  let written = name_of_builtin builtin in
-  match builtin with
-  | Int | Float | Bool -> Data.Name.global ~module_name:"Basics" ~exported_name:written
-  | Char | String -> Data.Name.global ~module_name:written ~exported_name:written
-  | List -> list_name
-  | Unit -> Data.Name.local written
-
-let builtin_of_name =
-  let named = Data.Name.Map.of_list (List.map (fun builtin -> (builtin_name builtin, builtin)) builtin_types) in
-  fun name -> Data.Name.Map.find_opt name named
-
-module Known_type = struct
-  type t = Maybe | List | Array | Value [@@deriving enumerate, to_string, equal]
-
-  let name_of known =
-    match known with
-    | Maybe -> Data.Name.global ~module_name:"Maybe" ~exported_name:"Maybe"
-    | List -> builtin_name List
-    | Array -> Data.Name.global ~module_name:"Array" ~exported_name:"Array"
-    | Value -> Data.Name.global ~module_name:"Json.Encode" ~exported_name:"Value"
-
-  let of_name name = List.find_opt (fun known -> Data.Name.equal (name_of known) name) all
-
-  let fits known name = Option.equal equal (of_name name) (Some known)
-end
-
-(** A type whose values cross to JavaScript and back. *)
 module Carried = struct
-  type t =
-    | Int
-    | Float
-    | Bool
-    | String
-    | Unit
-    | Json
-    | Maybe of t
-    | List of t
-    | Array of t
-    | Tuple of t list
-    | Record of (string * t) list
-
   type refusal = Unspecified | Extended_record | Unknown_value of Typed.Type.t [@@deriving show]
 
-  let rec of_type typ =
-    let ( let* ) = Result.bind and ( let+ ) held wrap = Result.map wrap held in
+  let rec of_type typ : (Data.Carried.t, refusal) result =
+    let open Result.Syntax in
     let every parse items =
       List.fold_right
         (fun item rest ->
-          let* item = parse item in
-          let+ rest = rest in
+          let+ item = parse item and+ rest = rest in
           item :: rest)
         items (Ok [])
     in
@@ -109,7 +60,7 @@ module Carried = struct
     | TUnit -> Ok Unit
     | TTup parts ->
         let+ parts = every of_type parts in
-        Tuple parts
+        Data.Carried.Tuple parts
     | TRecord row ->
         let* fields = Option.to_result ~none:Extended_record (Row.closed row) in
         let field (label, typ) =
@@ -117,64 +68,59 @@ module Carried = struct
           (label, carried)
         in
         let+ fields = every field fields in
-        Record fields
+        Data.Carried.Record fields
     | TCustom (name, arguments) -> begin
-        match (Known_type.of_name name, arguments) with
+        match (Data.Library.Type.of_name name, arguments) with
         | Some Value, [] -> Ok Json
         | Some Maybe, [ held ] ->
             let+ held = of_type held in
-            Maybe held
+            Data.Carried.Maybe held
         | Some List, [ item ] ->
             let+ item = of_type item in
-            List item
+            Data.Carried.List item
         | Some Array, [ item ] ->
             let+ item = of_type item in
-            Array item
-        | (Some (Maybe | List | Array | Value) | None), _ -> Error (Unknown_value typ)
+            Data.Carried.Array item
+        | (Some _ | None), _ -> Error (Unknown_value typ)
       end
     | TVar _ -> Error Unspecified
     | TChar | TFun _ | TRowExtend _ | TRowEmpty -> Error (Unknown_value typ)
 end
 
-let negate = Data.Name.local "negate"
-
 let bool_constructor value =
-  Data.Name.global ~module_name:"Basics" ~exported_name:(if value then "True" else "False")
+  Data.Library.Constructor.name (if value then True else False)
 
 let bool_of_constructor name =
-  List.find_opt (fun value -> Data.Name.equal (bool_constructor value) name) [ true; false ]
+  Option.bind (Data.Library.Constructor.of_name name) (function
+    | True -> Some true
+    | False -> Some false
+    | Less | Equal | Greater | Just -> None)
 
 let concrete_type name arguments =
-  match (builtin_of_name name, arguments) with
+  match (Data.Library.Type.of_name name, arguments) with
   | Some Int, [] -> TInt
   | Some Float, [] -> TFloat
   | Some Char, [] -> TChar
   | Some Bool, [] -> TBool
   | Some String, [] -> TStr
   | Some Unit, [] -> TUnit
-  | Some (Int | Float | Char | Bool | String | Unit | List), _ | None, _ ->
-      TCustom (name, arguments)
+  | (Some _ | None), _ -> TCustom (name, arguments)
 
 let type_parameters =
-  let parameters builtin =
-    match builtin with List -> 1 | Int | Float | Char | Bool | String | Unit -> 0
-  in
-  List.map (fun builtin -> (builtin_name builtin, parameters builtin)) builtin_types
+  List.map
+    (fun (builtin, parameters) -> (Data.Library.Type.name builtin, parameters))
+    [ (Int, 0); (Float, 0); (Bool, 0); (Char, 0); (String, 0); (Unit, 0); (List, 1) ]
 
 let types : Canonical.Typedecl.t list =
-  Canonical.
-    [
-      {
-        Typedecl.name = builtin_name Bool;
-        params = [];
-        region = Data.Region.nowhere;
-        ctors =
-          List.map
-            (fun value ->
-              { Typedecl.id = bool_constructor value; data = []; region = Data.Region.nowhere })
-            [ true; false ];
-      };
-    ]
+  let constructor value = { Canonical.Typedecl.id = bool_constructor value; data = []; region = Data.Region.nowhere } in
+  [
+    {
+      name = Data.Library.Type.name Bool;
+      params = [];
+      region = Data.Region.nowhere;
+      ctors = List.map constructor [ true; false ];
+    };
+  ]
 
 (** What a module exposes besides the declarations written in it. *)
 type natives = {
@@ -183,25 +129,32 @@ type natives = {
 }
 
 let natives_of module_name =
-  let meaning (operator, exported_name) = (operator, Data.Name.global ~module_name ~exported_name) in
-  let type_ builtin =
-    let declared (typedecl : Canonical.Typedecl.t) = Data.Name.equal typedecl.name (builtin_name builtin) in
-    ( name_of_builtin builtin,
-      List.find_opt declared types
-      |> Option.fold ~none:[] ~some:Canonical.Typedecl.arities
-      |> List.map (fun (constructor, _) -> Data.Name.base constructor) )
+  let lives_here name =
+    match (name : Data.Name.t) with
+    | Global home -> String.equal home.module_name module_name
+    | Local _ -> false
   in
-  match module_name with
-  | "Basics" ->
-      {
-        types = List.map type_ [ Int; Float; Bool ];
-        operators =
-          List.map meaning [ ("|>", "apR"); ("<|", "apL"); (">>", "composeR"); ("<<", "composeL") ]
-          @ List.map (fun (operator, _) -> (operator, Data.Name.local operator)) values;
-      }
-  | "Char" -> { types = [ type_ Char ]; operators = [] }
-  | "String" -> { types = [ type_ String ]; operators = [] }
-  | "List" -> { types = []; operators = [ meaning ("::", "cons") ] }
-  | _ -> { types = []; operators = [] }
+  let constructors_of name =
+    List.find_opt (fun (declared : Canonical.Typedecl.t) -> Data.Name.equal declared.name name) types
+    |> Option.fold ~none:[] ~some:Canonical.Typedecl.arities
+    |> List.map (fun (constructor, _) -> Data.Name.base constructor)
+  in
+  let types =
+    List.map Data.Library.Type.name [ Int; Float; Bool; Char; String ]
+    |> List.filter lives_here
+    |> List.map (fun name -> (Data.Name.base name, constructors_of name))
+  in
+  let arranged =
+    List.map
+      (fun operator -> (Data.Operator.Arranged.to_string operator, Data.Operator.Arranged.meaning operator))
+      Data.Operator.Arranged.all
+    |> List.filter (fun (_, meaning) -> lives_here meaning)
+  in
+  let built_in =
+    if lives_here (Data.Library.Type.name Int) then
+      List.map (fun (operator, _) -> (operator, Data.Name.local operator)) values
+    else []
+  in
+  { types; operators = arranged @ built_in }
 
 let constructors = List.concat_map Canonical.Typedecl.arities types |> List.map fst

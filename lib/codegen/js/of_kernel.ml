@@ -96,3 +96,4 @@ let value (kernel : Data.Kernel.t) : J.expr =
       arrow [ "a"; "b" ]
         (binary_operation binary (J.Identifier "a") (J.Identifier "b"))
   | Platform platform -> Platform_kernel.reference platform.name
+  | Port port -> Platform_kernel.reference (Data.Kernel.port_name port.direction)

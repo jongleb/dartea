@@ -162,17 +162,17 @@ package_operator:
 
 %inline
 arranged_operator:
-    | PIPE_GT { ("Basics", "|>") }
-    | APPLY_L { ("Basics", "<|") }
-    | COMPOSE_L { ("Basics", "<<") }
-    | COMPOSE_R { ("Basics", ">>") }
-    | CONS { ("List", "::") }
+    | PIPE_GT { Data.Operator.Arranged.Apply_right }
+    | APPLY_L { Data.Operator.Arranged.Apply_left }
+    | COMPOSE_L { Data.Operator.Arranged.Compose_left }
+    | COMPOSE_R { Data.Operator.Arranged.Compose_right }
+    | CONS { Data.Operator.Arranged.Cons }
 
 %inline
 operator:
     | name=package_operator { name }
     | name=binop { name }
-    | name=arranged_operator { snd name }
+    | name=arranged_operator { Data.Operator.Arranged.to_string name }
 
 upper_possible_dotted:
     | what=UCNAME { what }
@@ -337,10 +337,10 @@ expr_lowered_binop:
     | fn=expr APPLY_L arg=expr { at $loc (Expr_apply { fn; arg }) }
     | outer=expr op=COMPOSE_L inner=expr
         { make_expr_apply ~args:[outer; inner]
-            (make_qualified ~region:(Region.of_lexing $loc(op)) "Basics.<<") }
+            (make_arranged ~region:(Region.of_lexing $loc(op)) Compose_left) }
     | inner=expr op=COMPOSE_R outer=expr
         { make_expr_apply ~args:[inner; outer]
-            (make_qualified ~region:(Region.of_lexing $loc(op)) "Basics.>>") }
+            (make_arranged ~region:(Region.of_lexing $loc(op)) Compose_right) }
 
 expr_let_name_bind:
     | name=loc(LCNAME) params=list(pattern_atom) EQUAL INDENT written=expr DEDENT
@@ -416,8 +416,7 @@ expr_applicable:
     | LPAREN e=expr RPAREN { e }
     | LPAREN name=binop RPAREN { make_operator_value ~region:(Region.of_lexing $loc) name }
     | LPAREN op=package_operator RPAREN { at $loc (Expr_ident op) }
-    | LPAREN op=arranged_operator RPAREN
-        { let home, name = op in make_qualified ~region:(Region.of_lexing $loc) (home ^ "." ^ name) }
+    | LPAREN op=arranged_operator RPAREN { make_arranged ~region:(Region.of_lexing $loc) op }
     | LPAREN first=expr COMMA rest=separated_nonempty_list(COMMA, expr) RPAREN
         { at $loc (Expr_tuple (within_tuple_size $loc (first :: rest))) }
     | e=LCNAME { at $loc (Expr_ident e) }

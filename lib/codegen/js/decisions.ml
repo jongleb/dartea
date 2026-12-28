@@ -25,7 +25,7 @@ let test_expr env occ_e (test : DT.test) : J.expr =
   match test with
   | DT.Test_ctor name -> js_eq occ_e (ctor_literal name)
   | DT.Test_tag name ->
-      if Names.omits_tag env.Env.names name then J.is_object occ_e
+      if Names.omits_tag env.Env.names name then J.is_of_kind Object occ_e
       else js_eq (J.member occ_e Runtime.tag) (J.String (Data.Name.base name))
   | DT.Test_int n -> js_eq occ_e (J.Int n)
   | DT.Test_str s -> js_eq occ_e (J.String s)

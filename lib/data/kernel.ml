@@ -1,152 +1,101 @@
-type nullary = Basics_pi | Basics_e [@@deriving show, enumerate]
+type nullary =
+  | Basics_pi [@rename "Basics.pi"]
+  | Basics_e [@rename "Basics.e"]
+[@@deriving show, enumerate, to_string]
 
 type unary =
-  | String_length
-  | String_from_number
-  | String_is_int
-  | String_to_int_unsafe
-  | String_is_float
-  | String_to_float_unsafe
-  | String_to_list
-  | String_from_list
-  | String_to_upper
-  | String_to_lower
-  | String_trim
-  | String_trim_left
-  | String_trim_right
-  | Basics_to_float
-  | Basics_round
-  | Basics_floor
-  | Basics_ceiling
-  | Basics_truncate
-  | Basics_is_nan
-  | Basics_is_infinite
-  | Basics_sqrt
-  | Basics_log
-  | Basics_cos
-  | Basics_sin
-  | Basics_tan
-  | Basics_acos
-  | Basics_asin
-  | Basics_atan
-  | Basics_not
-  | Char_to_code
-  | Char_from_code
-  | Char_to_upper
-  | Char_to_locale_upper
-  | Char_to_locale_lower
-  | Char_to_lower
-  | List_reverse
-  | List_length
-  | Bitwise_complement
-  | Debug_to_string
-  | Debug_todo
-[@@deriving show, enumerate]
+  | String_length [@rename "String.length"]
+  | String_from_number [@rename "String.fromNumber"]
+  | String_is_int [@rename "String.isInt"]
+  | String_to_int_unsafe [@rename "String.toIntUnsafe"]
+  | String_is_float [@rename "String.isFloat"]
+  | String_to_float_unsafe [@rename "String.toFloatUnsafe"]
+  | String_to_list [@rename "String.toList"]
+  | String_from_list [@rename "String.fromList"]
+  | String_to_upper [@rename "String.toUpper"]
+  | String_to_lower [@rename "String.toLower"]
+  | String_trim [@rename "String.trim"]
+  | String_trim_left [@rename "String.trimLeft"]
+  | String_trim_right [@rename "String.trimRight"]
+  | Basics_to_float [@rename "Basics.toFloat"]
+  | Basics_round [@rename "Basics.round"]
+  | Basics_floor [@rename "Basics.floor"]
+  | Basics_ceiling [@rename "Basics.ceiling"]
+  | Basics_truncate [@rename "Basics.truncate"]
+  | Basics_is_nan [@rename "Basics.isNaN"]
+  | Basics_is_infinite [@rename "Basics.isInfinite"]
+  | Basics_sqrt [@rename "Basics.sqrt"]
+  | Basics_log [@rename "Basics.log"]
+  | Basics_cos [@rename "Basics.cos"]
+  | Basics_sin [@rename "Basics.sin"]
+  | Basics_tan [@rename "Basics.tan"]
+  | Basics_acos [@rename "Basics.acos"]
+  | Basics_asin [@rename "Basics.asin"]
+  | Basics_atan [@rename "Basics.atan"]
+  | Basics_not [@rename "Basics.not"]
+  | Char_to_code [@rename "Char.toCode"]
+  | Char_from_code [@rename "Char.fromCode"]
+  | Char_to_upper [@rename "Char.toUpper"]
+  | Char_to_locale_upper [@rename "Char.toLocaleUpper"]
+  | Char_to_locale_lower [@rename "Char.toLocaleLower"]
+  | Char_to_lower [@rename "Char.toLower"]
+  | List_reverse [@rename "List.reverse"]
+  | List_length [@rename "List.length"]
+  | Bitwise_complement [@rename "Bitwise.complement"]
+  | Debug_to_string [@rename "Debug.toString"]
+  | Debug_todo [@rename "Debug.todo"]
+[@@deriving show, enumerate, to_string]
 
 type binary =
-  | String_append
-  | String_split
-  | String_take_left
-  | String_drop_left
-  | Utils_compare
-  | Basics_mod_by
-  | Basics_remainder_by
-  | Basics_atan2
-  | Basics_xor
-  | List_map
-  | List_indexed_map
-  | List_filter
-  | Bitwise_and
-  | Bitwise_or
-  | Bitwise_xor
-  | Bitwise_shift_left_by
-  | Bitwise_shift_right_by
-  | Bitwise_shift_right_zf_by
-  | Debug_log
-[@@deriving show, enumerate]
+  | String_append [@rename "String.append"]
+  | String_split [@rename "String.split"]
+  | String_take_left [@rename "String.takeLeft"]
+  | String_drop_left [@rename "String.dropLeft"]
+  | Utils_compare [@rename "Utils.compare"]
+  | Basics_mod_by [@rename "Basics.modBy"]
+  | Basics_remainder_by [@rename "Basics.remainderBy"]
+  | Basics_atan2 [@rename "Basics.atan2"]
+  | Basics_xor [@rename "Basics.xor"]
+  | List_map [@rename "List.map"]
+  | List_indexed_map [@rename "List.indexedMap"]
+  | List_filter [@rename "List.filter"]
+  | Bitwise_and [@rename "Bitwise.and"]
+  | Bitwise_or [@rename "Bitwise.or"]
+  | Bitwise_xor [@rename "Bitwise.xor"]
+  | Bitwise_shift_left_by [@rename "Bitwise.shiftLeftBy"]
+  | Bitwise_shift_right_by [@rename "Bitwise.shiftRightBy"]
+  | Bitwise_shift_right_zf_by [@rename "Bitwise.shiftRightZfBy"]
+  | Debug_log [@rename "Debug.log"]
+[@@deriving show, enumerate, to_string]
 
 type language = Nullary of nullary | Unary of unary | Binary of binary
 [@@deriving show, enumerate]
 
 type platform = { name : Name.t; arity : int } [@@deriving show]
-type t = Language of language | Platform of platform [@@deriving show]
+
+type direction = Incoming [@rename "Port.incoming"] | Outgoing [@rename "Port.outgoing"]
+[@@deriving show, enumerate, equal, to_string]
+
+type port = { direction : direction; carried : Carried.t } [@@deriving show]
+type t = Language of language | Platform of platform | Port of port [@@deriving show]
 
 let language_arity = function Nullary _ -> 0 | Unary _ -> 1 | Binary _ -> 2
 
 let arity = function
   | Language language -> language_arity language
   | Platform platform -> platform.arity
+  | Port _ -> 2
 
-let written_as module_name exported_name =
-  Name.global ~module_name ~exported_name
+let origin language =
+  Name.of_lexeme
+    begin
+      match language with
+      | Nullary nullary -> string_of_nullary nullary
+      | Unary unary -> string_of_unary unary
+      | Binary binary -> string_of_binary binary
+    end
 
-let basics = written_as "Basics"
-let string = written_as "String"
-let char = written_as "Char"
-let bitwise = written_as "Bitwise"
-
-let origin = function
-  | Nullary Basics_pi -> basics "pi"
-  | Nullary Basics_e -> basics "e"
-  | Unary String_length -> string "length"
-  | Unary String_from_number -> string "fromNumber"
-  | Unary String_is_int -> string "isInt"
-  | Unary String_to_int_unsafe -> string "toIntUnsafe"
-  | Unary String_is_float -> string "isFloat"
-  | Unary String_to_float_unsafe -> string "toFloatUnsafe"
-  | Unary String_to_list -> string "toList"
-  | Unary String_from_list -> string "fromList"
-  | Unary String_to_upper -> string "toUpper"
-  | Unary String_to_lower -> string "toLower"
-  | Unary String_trim -> string "trim"
-  | Unary String_trim_left -> string "trimLeft"
-  | Unary String_trim_right -> string "trimRight"
-  | Unary Basics_to_float -> basics "toFloat"
-  | Unary Basics_round -> basics "round"
-  | Unary Basics_floor -> basics "floor"
-  | Unary Basics_ceiling -> basics "ceiling"
-  | Unary Basics_truncate -> basics "truncate"
-  | Unary Basics_is_nan -> basics "isNaN"
-  | Unary Basics_is_infinite -> basics "isInfinite"
-  | Unary Basics_sqrt -> basics "sqrt"
-  | Unary Basics_log -> basics "log"
-  | Unary Basics_cos -> basics "cos"
-  | Unary Basics_sin -> basics "sin"
-  | Unary Basics_tan -> basics "tan"
-  | Unary Basics_acos -> basics "acos"
-  | Unary Basics_asin -> basics "asin"
-  | Unary Basics_atan -> basics "atan"
-  | Unary Basics_not -> basics "not"
-  | Unary Char_to_code -> char "toCode"
-  | Unary Char_from_code -> char "fromCode"
-  | Unary Char_to_upper -> char "toUpper"
-  | Unary Char_to_locale_upper -> char "toLocaleUpper"
-  | Unary Char_to_locale_lower -> char "toLocaleLower"
-  | Unary Char_to_lower -> char "toLower"
-  | Unary List_reverse -> written_as "List" "reverse"
-  | Unary List_length -> written_as "List" "length"
-  | Unary Bitwise_complement -> bitwise "complement"
-  | Unary Debug_to_string -> written_as "Debug" "toString"
-  | Unary Debug_todo -> written_as "Debug" "todo"
-  | Binary String_append -> string "append"
-  | Binary String_split -> string "split"
-  | Binary String_take_left -> string "takeLeft"
-  | Binary String_drop_left -> string "dropLeft"
-  | Binary Utils_compare -> written_as "Utils" "compare"
-  | Binary Basics_mod_by -> basics "modBy"
-  | Binary Basics_remainder_by -> basics "remainderBy"
-  | Binary Basics_atan2 -> basics "atan2"
-  | Binary Basics_xor -> basics "xor"
-  | Binary List_map -> written_as "List" "map"
-  | Binary List_indexed_map -> written_as "List" "indexedMap"
-  | Binary List_filter -> written_as "List" "filter"
-  | Binary Bitwise_and -> bitwise "and"
-  | Binary Bitwise_or -> bitwise "or"
-  | Binary Bitwise_xor -> bitwise "xor"
-  | Binary Bitwise_shift_left_by -> bitwise "shiftLeftBy"
-  | Binary Bitwise_shift_right_by -> bitwise "shiftRightBy"
-  | Binary Bitwise_shift_right_zf_by -> bitwise "shiftRightZfBy"
-  | Binary Debug_log -> written_as "Debug" "log"
+let port_name direction = Name.of_lexeme (string_of_direction direction)
 
 let by_origin =
   Hashtbl.of_seq
@@ -160,14 +109,6 @@ type reference =
   | Known of t
 
 let namespace = "Elm.Kernel."
-
-module Port = struct
-  type direction = Incoming [@rename "incoming"] | Outgoing [@rename "outgoing"]
-  [@@deriving to_string]
-
-  let module_name = "Port"
-  let kernel direction = Platform { name = written_as module_name (string_of_direction direction); arity = 2 }
-end
 
 let referred_to_by (name : Name.t) : reference =
   match name with

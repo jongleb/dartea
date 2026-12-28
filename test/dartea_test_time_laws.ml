@@ -65,15 +65,13 @@ let civil { seconds; offset; eras } =
 let written items = "[" ^ String.concat "," items ^ "]"
 
 let law =
+  let compiled = lazy (Node_runner.compiled source) in
   Test.make ~name:"a moment falls on the day and hour that the calendar of the system gives" ~count:3
     ~print:(fun moments ->
       String.concat "\n" (List.map (fun { seconds; offset; _ } -> Printf.sprintf "%d at %d" seconds offset) moments))
     (Gen.list_size (Gen.return 400) gen_moment)
     (fun moments ->
-      let compiled =
-        Node_runner.output_of
-          (Dartea.Compiler.compile_modules ~entry:None (Project.Sources.of_list [ Node_runner.source "Main.elm" source ]))
-      in
+      let compiled = Lazy.force compiled in
       let asked { seconds; offset; eras } =
         let list = List.fold_right (fun (start, moved) rest -> Printf.sprintf "{hd:[%d,%d],tl:%s}" start moved rest) eras "0" in
         Printf.sprintf "[%d,%d,%s]" (seconds * 1000) offset list
@@ -87,4 +85,4 @@ let law =
       let told = Node_runner.evaluate ~compiled ~expr in
       String.equal told wanted || Test.fail_reportf "told   %s\nwanted %s" told wanted)
 
-let suite = QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| 0 |]) [ law ]
+let suite = Sample.seeded [ law ]

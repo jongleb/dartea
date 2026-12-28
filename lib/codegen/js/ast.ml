@@ -33,6 +33,16 @@ type binop =
   | Or
 [@@deriving show]
 
+(** What [typeof] answers. *)
+module Kind = struct
+  type t =
+    | Boolean [@rename "boolean"]
+    | Number [@rename "number"]
+    | String [@rename "string"]
+    | Object [@rename "object"]
+  [@@deriving to_string]
+end
+
 type unop = Not | Negative | Typeof | BitNot [@@deriving show]
 
 type expr =
@@ -253,8 +263,8 @@ let assign name value =
 let returning_when test result =
   If { test; consequent = [ Return (Some result) ]; alternate = None }
 
-let is_object subject =
-  binary StrictEqual (Unary { op = Typeof; arg = subject }) (string "object")
+let is_of_kind kind subject =
+  binary StrictEqual (Unary { op = Typeof; arg = subject }) (string (Kind.to_string kind))
 
 let arrow_of_body params stmts =
   let body =

@@ -14,6 +14,10 @@ let output_of (outcome : Dartea.Compiler.outcome) =
   | [] -> Dartea.Compiler.link ~roots:(Dartea.Compiler.everything outcome) outcome
   | error :: _ -> raise (Reporting.Error.Found error)
 
+let compiled text =
+  output_of
+    (Dartea.Compiler.compile_modules ~entry:None (Project.Sources.of_list [ source "Main.elm" text ]))
+
 let source_of ~module_name (compiled : Dartea.Compiler.artifact list) =
   List.filter_map
     (fun (c : Dartea.Compiler.artifact) ->

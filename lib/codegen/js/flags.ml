@@ -13,15 +13,14 @@ let check_with ~helper arguments =
 
 let primitive ~fits ~wanted =
   check_with ~helper:Runtime.flag_prim [ arrow [ given_param ] fits; J.string wanted ]
-let typeof_is kind = J.binary J.StrictEqual (J.Unary { op = J.Typeof; arg = given }) (J.string kind)
 
-let rec decoder (carried : Primitives.Carried.t) =
+let rec decoder (carried : Data.Carried.t) =
   match carried with
   | Int ->
       primitive ~fits:(J.call (J.member (J.Identifier "Number") "isInteger") [ given ]) ~wanted:"an INT"
-  | Float -> primitive ~fits:(typeof_is "number") ~wanted:"a FLOAT"
-  | Bool -> primitive ~fits:(typeof_is "boolean") ~wanted:"a BOOL"
-  | String -> primitive ~fits:(typeof_is "string") ~wanted:"a STRING"
+  | Float -> primitive ~fits:(J.is_of_kind Number given) ~wanted:"a FLOAT"
+  | Bool -> primitive ~fits:(J.is_of_kind Boolean given) ~wanted:"a BOOL"
+  | String -> primitive ~fits:(J.is_of_kind String given) ~wanted:"a STRING"
   | Unit -> arrow [] (J.Literal J.Null)
   | Json -> arrow [ value_param ] value
   | Maybe held -> check_with ~helper:Runtime.flag_maybe [ decoder held ]
@@ -37,7 +36,7 @@ type encoding = J.expr option
 let encoded (enc : encoding) (payload : J.expr) =
   match enc with None -> payload | Some fn -> J.call fn [ payload ]
 
-let rec encoder (carried : Primitives.Carried.t) : encoding =
+let rec encoder (carried : Data.Carried.t) : encoding =
   let convert body = Some (arrow [ value_param ] body) in
   let unless_kept encodings body = if List.for_all Option.is_none encodings then None else convert body in
   let each helper item =
@@ -51,8 +50,8 @@ let rec encoder (carried : Primitives.Carried.t) : encoding =
       convert
         (J.Conditional
            {
-             test = J.binary J.StrictEqual (J.Unary { op = J.Typeof; arg = value }) (J.string "object");
-             consequent = encoded (encoder held) (J.member value "_0");
+             test = J.is_of_kind Object value;
+             consequent = encoded (encoder held) (J.member value (Runtime.payload 0));
              alternate = J.Literal J.Null;
            })
   | List item -> each Runtime.port_list item

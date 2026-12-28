@@ -183,7 +183,7 @@ module Make (B : BACKEND) = struct
            | Data.Name.Global _ | Data.Name.Local _ -> None)
     |> List.sort_uniq String.compare
 
-  let inline_modules = [ "Html"; "Html.Attributes"; "Html.Events"; "Html.Keyed" ]
+  let inline_modules = List.map Prelude.name [ Html; Html_attributes; Html_events; Html_keyed ]
 
   let imports_of (compiled : linkable list) =
     List.filter_map
@@ -372,11 +372,12 @@ module Make (B : BACKEND) = struct
       |> Data.Name.Map.of_list
     in
     fun (home : linkable) name ->
-      Data.Name.Map.find_opt
-        (match name with
+      let qualified =
+        match name with
         | Data.Name.Local base -> Data.Name.global ~module_name:home.module_name ~exported_name:base
-        | Data.Name.Global _ -> name)
-        known
+        | Data.Name.Global _ -> name
+      in
+      Data.Name.Map.find_opt qualified known
 
   let link_module ~shapes ~alive module_ =
     let survives name = Reached.mem (module_.module_name, name) alive in
@@ -544,7 +545,7 @@ module Make (B : BACKEND) = struct
       if Reached.equal grown_main main then (main, sets) else settle grown_main
     in
     let main, sets = settle main in
-    let split = Data.Name.global ~module_name:"VirtualDom" ~exported_name:"split" in
+    let split = Data.Library.Function.name Split in
     match (sets, B.platform_kernel split) with
     | [], _ | _, None -> (link ~roots outcome, [])
     | _ :: _, Some arity ->

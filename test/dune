@@ -38,4 +38,6 @@
   digestif
   zipc
   base64
-  codegen_js))
+  codegen_js)
+ (preprocess
+  (pps ppx_jane ppx_deriving.show)))

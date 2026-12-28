@@ -126,13 +126,15 @@ let gen_types =
 let gen_port =
   Gen.map3
     (fun heading typ shape ->
-      Printf.sprintf "%s M exposing (..)\n\nimport Json.Encode exposing (Value)\n\n\ntype alias A =\n    { x : Int }\n\n\ntype B a\n    = B a\n\n\ntype alias C a =\n    List a\n\n\n%s\n" heading
-        (match shape with
+      let body =
+        match shape with
         | `Out -> Printf.sprintf "port out : %s -> Cmd msg" typ
         | `Into -> Printf.sprintf "port into : (%s -> msg) -> Sub msg" typ
         | `Any -> Printf.sprintf "port any : %s" typ
         | `Loud -> Printf.sprintf "port loud : %s -> Cmd Int" typ
-        | `Missing -> "kept =\n    1"))
+        | `Missing -> "kept =\n    1"
+      in
+      Printf.sprintf "%s M exposing (..)\n\nimport Json.Encode exposing (Value)\n\n\ntype alias A =\n    { x : Int }\n\n\ntype B a\n    = B a\n\n\ntype alias C a =\n    List a\n\n\n%s\n" heading body)
     (Gen.oneof_weighted [ (9, Gen.return "port module"); (1, Gen.return "module") ])
     gen_type
     (Gen.oneof_weighted [ (4, Gen.return `Out); (4, Gen.return `Into); (1, Gen.return `Any); (1, Gen.return `Loud); (1, Gen.return `Missing) ])

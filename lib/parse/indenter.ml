@@ -15,8 +15,10 @@ type context =
   | Type_decl
   | Type_annotation
   | Delimited
+[@@deriving equal]
 
-type block = Unopened | Opened  (** An [Opened] block owes a [DEDENT]. *)
+(** An [Opened] block owes a [DEDENT]. *)
+type block = Unopened | Opened [@@deriving equal]
 
 type scope = {
   column : int;  (** The leftmost column that still belongs to the scope. *)
@@ -54,7 +56,7 @@ let current state =
 
 let context state = (current state).context
 let column state = (current state).column
-let debt scopes = List.length (List.filter (fun scope -> scope.block = Opened) scopes)
+let debt scopes = List.length (List.filter (fun scope -> equal_block scope.block Opened) scopes)
 
 let via change state =
   let scopes = change state.scopes in
@@ -77,7 +79,7 @@ let retag ~context state =
   { state with scopes = head (fun scope -> { scope with context }) state.scopes }
 
 let open_block state = via (head (fun scope -> { scope with block = Opened })) state
-let innermost wanted scopes = List.drop_while (fun scope -> scope.context <> wanted) scopes
+let innermost wanted scopes = List.drop_while (fun scope -> not (equal_context scope.context wanted)) scopes
 
 let close_until wanted token state =
   let* state = via (innermost wanted) state in
@@ -103,7 +105,7 @@ let layout_line state ~indent ~refuse =
 
 let column_of state (position : Lexing.position) = position.pos_cnum - state.line_start
 let token_column state lexbuf = column_of state lexbuf.Lexing.lex_start_p
-let inside_brackets state = List.exists (fun scope -> scope.context = Delimited) state.scopes
+let inside_brackets state = List.exists (fun scope -> equal_context scope.context Delimited) state.scopes
 
 let begin_line state line_start =
   { state with line_start; after_line_break = true; after_space = true }
@@ -116,8 +118,7 @@ let ends_an_expression = function
 
 let field_of_its_own state =
   state.after_space
-  ||
-  Option.fold ~none:true ~some:(fun token -> not (ends_an_expression token)) state.prev_token
+  || Option.fold ~none:true ~some:(fun token -> not (ends_an_expression token)) state.prev_token
 
 let misplace lexbuf =
   Lexer.reject lexbuf (Reporting.Syntax_error.Unexpected_input { found = Lexing.lexeme lexbuf })
@@ -151,9 +152,9 @@ let remark state lexbuf start =
   | Anything, _ when column_of state start > 0 || inside_brackets state -> refuse ()
   | Anything, context ->
       let* state = layout_line state ~indent:0 ~refuse in
-      ([], { state with next = (if context = Header then Anything else Declaration) })
+      ([], { state with next = (if equal_context context Header then Anything else Declaration) })
 
-let expected state lexbuf token =
+let meet_declaration state lexbuf token =
   match (state.next, token) with
   | Anything, _ | Declaration, (LCNAME _ | TYPE | PORT) -> { state with next = Anything }
   | Declaration, _ -> misplace lexbuf
@@ -180,7 +181,7 @@ let handle state lexbuf token =
   | EQUAL, (Binding | Type_alias | Type_decl) | COLON, Port -> token +> open_block state
   | COLON, Binding -> COLON +> open_block (retag ~context:Type_annotation state)
   | (EQUAL | COLON), _ -> ([ token ], state)
-  | ARROW, Case_arm when (current state).block = Unopened -> ARROW +> open_block state
+  | ARROW, Case_arm when equal_block (current state).block Unopened -> ARROW +> open_block state
   | CASE, _ -> ([ CASE ], mark ~column:(column state) ~context:Case_head state)
   | OF, _ ->
       let* state = close_through Case_head OF state in
@@ -226,7 +227,7 @@ let rec next_token state lexbuf =
         | Lexer.Line_start line_start -> ([], begin_line state line_start)
         | Lexer.Token written ->
             let token = in_place state lexbuf written in
-            let settled = { (expected state lexbuf token) with after_space = false; after_line_break = false } in
+            let settled = { (meet_declaration state lexbuf token) with after_space = false; after_line_break = false } in
             let* state =
               match current settled with
               | { context = Let | Case; block = Unopened; _ } -> begin_block settled lexbuf

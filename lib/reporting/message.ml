@@ -118,7 +118,7 @@ let told_apart left right =
       | TStr, TFloat -> [ Hint.String_to_float ]
       | _, TBool -> [ Hint.Anything_to_bool ]
       | TCustom (name, [ inside ]), other
-        when Primitives.Known_type.fits Primitives.Known_type.Maybe name
+        when Data.Name.equal name (Data.Library.Type.name Maybe)
              && could_fit (Type.head inside) other ->
           [ Hint.Anything_from_maybe ]
       | TFun _, TFun _ ->
@@ -181,12 +181,9 @@ let rec written namer ~against ty =
     let doc =
       match head with
       | TVar variable -> Doc.text (name_of namer variable)
-      | TInt -> Doc.text "Int"
-      | TFloat -> Doc.text "Float"
-      | TChar -> Doc.text "Char"
-      | TBool -> Doc.text "Bool"
-      | TUnit -> Doc.text "()"
-      | TStr -> Doc.text "String"
+      | (TInt | TFloat | TChar | TBool | TUnit | TStr) as scalar ->
+          Option.fold (Primitives.scalar scalar) ~none:Doc.empty ~some:(fun known ->
+              Doc.text (Data.Name.base (Data.Library.Type.name known)))
       | TFun (parameter, result) ->
           Doc.beside [ nest 0 parameter; Doc.text " -> "; child 1 result ]
       | TTup items ->

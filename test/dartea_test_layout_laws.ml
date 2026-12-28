@@ -221,6 +221,11 @@ let op_gen =
   Gen.oneof_list
     [ "+"; "-"; "*"; "//"; "^"; "=="; "&&"; "|>"; "<|"; "<<"; ">>"; "++"; "::" ]
 
+let fields_gen value_gen =
+  Gen.map
+    (List.sort_uniq (fun (one, _) (other, _) -> String.compare one other))
+    (Gen.list_size (Gen.int_range 1 3) (Gen.pair name_gen value_gen))
+
 let rec simple_gen depth =
   let leaf =
     Gen.oneof
@@ -248,8 +253,7 @@ let rec simple_gen depth =
               smaller smaller);
         (1, Gen.map3 (fun name bound body -> Let (name, bound, body)) name_gen
               smaller smaller);
-        (1, Gen.map (fun fields -> Record (List.sort_uniq (fun (one, _) (other, _) -> String.compare one other) fields))
-              (Gen.list_size (Gen.int_range 1 3) (Gen.pair name_gen smaller)));
+        (1, Gen.map (fun fields -> Record fields) (fields_gen smaller));
         (1, Gen.map (fun items -> Items items)
               (Gen.list_size (Gen.int_range 1 3) smaller));
       ]
@@ -295,11 +299,9 @@ let data_gen =
 
 let alias_gen =
   Gen.map2
-    (fun name fields ->
-      Alias { name; fields = List.sort_uniq (fun (one, _) (other, _) -> String.compare one other) fields })
+    (fun name fields -> Alias { name; fields })
     type_name_gen
-    (Gen.list_size (Gen.int_range 1 3)
-       (Gen.pair name_gen (Gen.oneof_list [ "Int"; "String"; "Bool" ])))
+    (fields_gen (Gen.oneof_list [ "Int"; "String"; "Bool" ]))
 
 let declaration_gen =
   Gen.oneof_weighted [ (5, value_gen); (2, data_gen); (2, alias_gen) ]

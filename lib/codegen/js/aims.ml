@@ -4,7 +4,7 @@ type held = Bare | Inside_just
 
 type t = { at : int; param : Data.Name.t; picker : Optimized.Expr.t; key : key; held : held }
 
-let just = Data.Name.global ~module_name:(Prelude.name Prelude.Maybe) ~exported_name:"Just"
+let just = Data.Library.Constructor.name Just
 
 let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Declaration.t) =
   let equal_key one other =

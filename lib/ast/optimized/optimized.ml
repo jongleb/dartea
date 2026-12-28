@@ -466,7 +466,7 @@ module Expr = struct
                      right = of_typed right;
                    })
           | Typed.Expr.Expr_kernel
-              (Language (Nullary _ | Unary _ | Binary _) | Platform _), _
+              (Language (Nullary _ | Unary _ | Binary _) | Platform _ | Port _), _
           | ( (Typed.Expr.Expr_constr _ | Typed.Expr.Expr_binop _ | Typed.Expr.Expr_let _ | Typed.Expr.Expr_let_group _
               | Typed.Expr.Expr_if_then_else _ | Typed.Expr.Expr_record _
               | Typed.Expr.Expr_record_update _ | Typed.Expr.Expr_apply _

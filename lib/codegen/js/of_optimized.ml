@@ -318,28 +318,22 @@ and emit_scrutinee env (expr : O.Expr.t) : J.stmt list * J.expr * J.stmt list =
     (s, J.Identifier t, [ J.ConstDecl { name = t; init = e } ])
   else (s, e, [])
 
-and emit_port env kernel ~carried port_name (payload : O.Expr.t) =
+and emit_port env (port : Data.Kernel.port) port_name (payload : O.Expr.t) =
   let sn, en = emit_value env port_name in
   let sp, ep = emit_value env payload in
-  let crosses typ =
-    match Primitives.Carried.of_type typ with
-    | Ok carried -> carried
-    | Error refusal -> invalid_arg (Primitives.Carried.show_refusal refusal)
-  in
   let crossing =
-    match O.Type.head carried with
-    | TFun (received, _) ->
+    match port.direction with
+    | Outgoing -> Flags.encoded (Flags.encoder port.carried) ep
+    | Incoming ->
         let where =
           match port_name.O.Expr.expr with
           | O.Expr.Expr_string name -> Runtime.port_where name
           | _ -> Runtime.port_label
         in
-        let decode = Flags.decoder (crosses received) in
         Flags.arrow [ Runtime.raw ]
-          (J.call ep [ J.call decode [ J.Identifier Runtime.raw; J.string where ] ])
-    | sent -> Flags.encoded (Flags.encoder (crosses sent)) ep
+          (J.call ep [ J.call (Flags.decoder port.carried) [ J.Identifier Runtime.raw; J.string where ] ])
   in
-  (sn @ sp, J.call (Of_kernel.value kernel) [ en; crossing ])
+  (sn @ sp, J.call (Of_kernel.value (Port port)) [ en; crossing ])
 
 and emit_operator env callee (args : O.Expr.t list) =
   match args with
@@ -364,15 +358,9 @@ and emit_apply env fn arg =
     match emit_operator env callee args with
     | Some found -> found
     | None -> begin
-        match (callee.expr, O.Type.head callee.typ, args) with
-        | ( O.Expr.Expr_kernel (Kernel_value (Platform { name = Global { module_name; _ }; _ } as kernel)),
-            TFun (_, applied),
-            [ port_name; payload ] )
-          when String.equal module_name Data.Kernel.Port.module_name -> begin
-            match O.Type.head applied with
-            | TFun (carried, _) -> emit_port env kernel ~carried port_name payload
-            | _ -> emit_call env callee args
-          end
+        match (callee.expr, args) with
+        | O.Expr.Expr_kernel (Kernel_value (Port port)), [ port_name; payload ] ->
+            emit_port env port port_name payload
         | _ -> emit_call env callee args
       end
 
@@ -663,7 +651,7 @@ let constructor_decls names (constructors : (Data.Name.t * int) list) :
     J.stmt list =
   constructors
   |> List.filter (fun (name, _) ->
-         is_defined_here name && not (Names.is_bool_constructor name))
+         is_defined_here name)
   |> List.map (fun (name, arity) ->
          if arity = 0 then
            J.ConstDecl

@@ -1,23 +1,9 @@
 module J = Ast
 module O = Optimized
 
-(** How a type that the runtime stores in its own way is written. *)
-type native = Internals | Function | Entries of Runtime.debug
-
 let helper debug = Names.runtime_reference (Runtime.debug debug)
 
 let rec of_type (instances : Instances.t) ~parameters (typ : O.Type.t) =
-  let native_of name =
-    match Data.Name.to_string name with
-    | "Dict.Dict" -> Some (Entries Runtime.Dict)
-    | "Set.Set" -> Some (Entries Runtime.Set)
-    | "Array.Array" -> Some (Entries Runtime.Array)
-    | "Platform.Program" -> Some Function
-    | "Platform.Cmd.Cmd" | "Platform.Sub.Sub" | "Platform.Task" | "Json.Encode.Value"
-    | "Json.Decode.Decoder" | "VirtualDom.Node" | "VirtualDom.Attribute" ->
-        Some Internals
-    | _ -> None
-  in
   let inside = of_type instances ~parameters in
   let made debug arguments = J.call (helper debug) arguments in
   let array items = J.Array (List.map inside items) in
@@ -35,13 +21,16 @@ let rec of_type (instances : Instances.t) ~parameters (typ : O.Type.t) =
   | TVar variable ->
       O.Type.By_variable.find_opt variable parameters
       |> Option.value ~default:(Names.runtime_reference Runtime.debug_to_string)
-  | TCustom (name, [ item ]) when Instances.is_list_type name -> made List [ inside item ]
   | TCustom (name, arguments) -> begin
-      match native_of name with
-      | Some Internals -> helper Internals
-      | Some Function -> helper Function
-      | Some (Entries debug) -> made debug (List.map inside arguments)
-      | None ->
+      let entries debug = made debug (List.map inside arguments) in
+      match Data.Library.Type.of_name name with
+      | Some List -> entries List
+      | Some Dict -> entries Dict
+      | Some Set -> entries Set
+      | Some Array -> entries Array
+      | Some Program -> helper Function
+      | Some (Cmd | Sub | Task | Value | Decoder | Node | Attribute) -> helper Internals
+      | Some (Int | Float | Bool | Char | String | Unit | Maybe | Shader | Texture | Vec2 | Vec3 | Vec4 | Mat4) | None ->
           Option.fold (instances.shapes name)
             ~none:(Names.runtime_reference Runtime.debug_to_string)
             ~some:(fun shape ->
@@ -67,28 +56,19 @@ and of_shape instances (shape : O.Typedecl.t) =
   in
   Instances.instance instances name define
 
-(** A function of [Debug] that needs the type of what it writes. *)
-type call = To_string | Log
-
 let callee instances (callee : O.Expr.t) arguments =
-  let call_of name =
-    match Data.Name.to_string name with "Debug.toString" -> Some To_string | "Debug.log" -> Some Log | _ -> None
-  in
-  let subject call =
-    let written =
-      match (call, arguments) with
-      | To_string, (subject : O.Expr.t) :: _ | Log, _ :: subject :: _ -> Some subject.typ
-      | (To_string | Log), _ -> None
+  let printer_of subject expected =
+    let typ =
+      match (subject : O.Expr.t option) with
+      | Some { typ = TVar _; _ } | None -> expected
+      | Some { typ; _ } -> typ
     in
-    let expected =
-      match (call, callee.typ) with
-      | To_string, TFun (subject, _) | Log, TFun (_, TFun (subject, _)) -> Some subject
-      | (To_string | Log), _ -> None
-    in
-    match written with Some (TVar _) | None -> expected | Some _ -> written
+    of_type instances ~parameters:O.Type.By_variable.empty typ
   in
-  let ( let* ) = Option.bind in
-  let* call = Option.bind (O.Expr.ident_of callee) call_of in
-  let* typ = subject call in
-  let printer = of_type instances ~parameters:O.Type.By_variable.empty typ in
-  Some (match call with To_string -> printer | Log -> J.call (helper Logger) [ printer ])
+  match
+    (Option.bind (O.Expr.ident_of callee) Data.Library.Function.of_name, O.Type.parameters callee.typ)
+  with
+  | Some To_string, subject :: _ -> Some (printer_of (List.nth_opt arguments 0) subject)
+  | Some Log, _ :: subject :: _ ->
+      Some (J.call (helper Logger) [ printer_of (List.nth_opt arguments 1) subject ])
+  | _ -> None

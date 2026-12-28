@@ -39,6 +39,7 @@ end
 type namespace = Terms | Types
 type dependency = {
   module_name : string;
+  source : Canonical.Module.t;
   exports : Exports.t;
   natives : Data.Name.t By_name.t;  (** What the names mean that no declaration of the module defines. *)
   homes : string By_name.t;
@@ -55,7 +56,7 @@ type env = {
   type_scope : scope;
   qualifiers : qualified By_name.t;
   platform_kernel : Data.Name.t -> int option;
-  type_parameters : int Data.Name.Map.t;
+  type_parameters : Data.Name.t -> int option;
 }
 
 let exports_include (exports : Exports.t) namespace name =
@@ -128,11 +129,14 @@ let duplicate_declarations (m : Canonical.Module.t) : error list =
              td.ctors)
   in
   let in_source_order =
-    List.stable_sort (fun (one : string Data.Located.t) (other : string Data.Located.t) ->
+    List.stable_sort
+      (fun (one : string Data.Located.t) (other : string Data.Located.t) ->
         Int.compare one.region.start.offset other.region.start.offset)
+      (values @ constructors)
   in
-  let duplicates = duplicates ~problem:(fun name -> Problem.Duplicate_declaration { name }) in
-  duplicates (in_source_order (values @ constructors)) @ duplicates m.type_names
+  List.concat_map
+    (duplicates ~problem:(fun name -> Problem.Duplicate_declaration { name }))
+    [ in_source_order; m.type_names ]
 
 type mention = Variable of string Data.Located.t | Named of Data.Name.t
 
@@ -213,9 +217,7 @@ let brought_in_by dependency (item : Canonical.Exposed.item) :
       {
         module_name;
         name;
-        near =
-          Reporting.Suggest.nearest ~target:name (exposed_names dependency.exports)
-          |> List.filteri (fun index _ -> index < 4);
+        near = nearest ~target:name (exposed_names dependency.exports);
       }
   in
   match item with
@@ -287,6 +289,7 @@ let environment_of ~(dependencies : Canonical.Module.t list)
         By_name.add source.name
           {
             module_name = source.name;
+            source;
             exports = with_natives (Exports.of_module source) natives;
             natives = By_name.of_list natives.operators;
             homes = homes_of source;
@@ -344,23 +347,22 @@ let environment_of ~(dependencies : Canonical.Module.t list)
         end
   in
   let type_parameters =
-    let declared ~name_of (source : Canonical.Module.t) known =
-      let known =
-        Canonical.Module.String_map.fold
-          (fun name (declared : Canonical.Typedecl.t) known ->
-            Data.Name.Map.add (name_of name) (List.length declared.params) known)
-          source.type_declarations known
+    let built_in = Data.Name.Map.of_list Primitives.type_parameters in
+    let declared name (source : Canonical.Module.t) =
+      match Canonical.Module.String_map.find_opt name source.type_aliases with
+      | Some alias -> Some (List.length alias.params)
+      | None ->
+          Canonical.Module.String_map.find_opt name source.type_declarations
+          |> Option.map (fun (declared : Canonical.Typedecl.t) -> List.length declared.params)
+    in
+    fun (name : Data.Name.t) ->
+      let written =
+        match name with
+        | Local text -> declared text m
+        | Global { module_name; exported_name } ->
+            Option.bind (By_name.find_opt module_name known) (fun { source; _ } -> declared exported_name source)
       in
-      Canonical.Module.String_map.fold
-        (fun name (alias : Canonical.Typealias.t) known ->
-          Data.Name.Map.add (name_of name) (List.length alias.params) known)
-        source.type_aliases known
-    in
-    let elsewhere (source : Canonical.Module.t) =
-      declared source ~name_of:(fun exported_name ->
-          Data.Name.global ~module_name:source.name ~exported_name)
-    in
-    List.fold_right elsewhere dependencies (Data.Name.Map.of_list Primitives.type_parameters) |> declared ~name_of:Data.Name.local m
+      if Option.is_some written then written else Data.Name.Map.find_opt name built_in
   in
   let built_in names =
     List.filter_map
@@ -459,16 +461,16 @@ let visible_names env namespace =
   in
   locals @ brought @ qualified_names
 
-let starts_with_an_upper_case text =
-  String.length text > 0 && Char.equal (Char.uppercase_ascii text.[0]) text.[0]
-
-let unknown env namespace ?(prefix = Reporting.Name_error.No_prefix) name =
-  let near = nearest ~target:(Data.Name.base name) (visible_names env namespace) in
-  match (namespace, Data.Name.base name) with
-  | Types, _ -> Problem.Unknown_type { name; prefix; near }
-  | Terms, written when starts_with_an_upper_case written ->
-      Problem.Unknown_constructor { name; prefix; near }
-  | Terms, _ -> Problem.Unbound_value { name; prefix; near }
+let unknown namespace ~prefix ~among name =
+  let written = Data.Name.base name in
+  let near = nearest ~target:written among in
+  let starts_with_an_upper_case =
+    String.length written > 0 && Char.equal (Char.uppercase_ascii written.[0]) written.[0]
+  in
+  match namespace with
+  | Types -> Problem.Unknown_type { name; prefix; near }
+  | Terms when starts_with_an_upper_case -> Problem.Unknown_constructor { name; prefix; near }
+  | Terms -> Problem.Unbound_value { name; prefix; near }
 
 let refers_to env namespace (name : Data.Name.t) :
     (Data.Name.t, Problem.t) result =
@@ -479,7 +481,7 @@ let refers_to env namespace (name : Data.Name.t) :
         (Names.mem text scope.visible, By_name.find_opt text scope.sources)
       with
       | true, _ -> Ok name
-      | false, None -> Error (unknown env namespace name)
+      | false, None -> Error (unknown namespace ~prefix:No_prefix ~among:(visible_names env namespace) name)
       | false, Some { nearest; earlier = [] } ->
           Ok (Data.Name.global ~module_name:nearest.via ~exported_name:text)
       | false, Some { nearest; earlier } ->
@@ -493,7 +495,7 @@ let refers_to env namespace (name : Data.Name.t) :
     end
   | Global { module_name = qualifier; exported_name } -> begin
       match By_name.find_opt qualifier env.qualifiers with
-      | None -> Error (unknown env namespace ~prefix:(Unknown_prefix qualifier) name)
+      | None -> Error (unknown namespace ~prefix:(Unknown_prefix qualifier) ~among:(visible_names env namespace) name)
       | Some { latest; earlier } -> begin
           let candidates = latest :: earlier in
           match
@@ -507,24 +509,10 @@ let refers_to env namespace (name : Data.Name.t) :
                 (Option.value (By_name.find_opt exported_name natives)
                    ~default:(Data.Name.global ~module_name ~exported_name))
           | [] ->
-              let near =
-                Reporting.Suggest.nearest ~target:exported_name
-                  (List.concat_map
-                     (fun (dependency : dependency) ->
-                       Names.elements dependency.exports.terms
-                       @ Names.elements (Exports.type_names dependency.exports))
-                     candidates)
-                |> List.filteri (fun index _ -> index < 4)
+              let among =
+                List.concat_map (fun (dependency : dependency) -> exposed_names dependency.exports) candidates
               in
-              let prefix = Reporting.Name_error.Known_prefix latest.module_name in
-              Error
-                begin
-                  match namespace with
-                  | Types -> Problem.Unknown_type { name; prefix; near }
-                  | Terms when starts_with_an_upper_case exported_name ->
-                      Problem.Unknown_constructor { name; prefix; near }
-                  | Terms -> Problem.Unbound_value { name; prefix; near }
-                end
+              Error (unknown namespace ~prefix:(Known_prefix latest.module_name) ~among name)
           | providers ->
               Error
                 (Ambiguous
@@ -592,7 +580,10 @@ module Resolution = struct
             same (Canonical.Expr.Expr_ident resolve))
 
   let definition ~pending ~(written : Canonical.Expr.t) resolved =
-    let ahead = Scope.Names.inter pending (Scope.Mentioned.expression Scope.Names.empty written) in
+    let ahead =
+      if Scope.Names.is_empty pending then pending
+      else Scope.Names.inter pending (Scope.Mentioned.expression Scope.Names.empty written)
+    in
     if Scope.Names.is_empty ahead then resolved
     else
       Problem.Recursive_value { names = List.map Data.Name.base (Scope.Names.elements ahead) }
@@ -604,7 +595,7 @@ module Resolution = struct
     Reported.bind (resolve env Types name) ~f:(fun resolved ->
         let given = List.length parameters in
         let answer = Reported.return resolved in
-        match Data.Name.Map.find_opt resolved env.type_parameters with
+        match env.type_parameters resolved with
         | Some expects when not (Int.equal expects given) ->
             Reporting.Type_error.Bad_arity { thing = A_type; name = resolved; expects; given }
             |> Reporting.Error.type_ ~region:name.region
