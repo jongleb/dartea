@@ -219,7 +219,7 @@ let gen_values =
 (** [Opens] is a piece whose column the next [Aligned] piece is written near. *)
 type piece = Flows of string | Opens of string | Aligned of string
 
-type gap = Space | Line of int
+type gap = Space | Line of int | Remark of string
 
 let gen_layout =
   let flow text = List.map (fun word -> Flows word) (String.split_on_char ' ' text) in
@@ -239,8 +239,9 @@ let gen_layout =
   let gen_declaration (first, pieces) =
     let gen_gap piece =
       let gen_line = Gen.map (fun by -> Line by) (Gen.oneof_weighted [ (1, Gen.return 0); (8, Gen.int_range 1 12) ]) in
+      let gen_remark = Gen.oneof_list [ " {-| r -} "; "\n{-| r -} "; "\n{-| r\n -}\n"; " {- r -} "; " -- r\n   " ] in
       match piece with
-      | Flows _ | Opens _ -> Gen.oneof_weighted [ (30, Gen.return Space); (1, gen_line) ]
+      | Flows _ | Opens _ -> Gen.oneof_weighted [ (90, Gen.return Space); (3, gen_line); (1, Gen.map (fun text -> Remark text) gen_remark) ]
       | Aligned _ -> Gen.map (fun by -> Line by) (Gen.oneof_weighted [ (12, Gen.return 0); (1, Gen.int_range (-3) 3) ])
     in
     let place (written, column, opened) (piece, gap) =
@@ -248,6 +249,9 @@ let gen_layout =
       let start, before =
         match (piece, gap) with
         | (Flows _ | Opens _ | Aligned _), Space -> (column + 1, " ")
+        | (Flows _ | Opens _ | Aligned _), Remark text ->
+            let from = Option.fold ~none:(-column) ~some:succ (String.rindex_opt text '\n') in
+            (String.length text - from, text)
         | (Flows _ | Opens _), Line by -> (by, "\n" ^ String.make by ' ')
         | Aligned _, Line by -> (max 0 (opened + by), "\n" ^ String.make (max 0 (opened + by)) ' ')
       in
@@ -261,7 +265,12 @@ let gen_layout =
         written)
       (Gen.flatten_list (List.map gen_gap pieces))
   in
-  Gen.map lines (Gen.flatten_list (List.map gen_declaration declarations))
+  let gen_apart =
+    Gen.oneof_weighted
+      [ (20, Gen.return []); (2, Gen.return [ "{-| r -}" ]); (1, Gen.oneof_list [ [ "{-| r -}"; "{-| r -}" ]; [ " {-| r -}" ]; [ "{- r -}" ] ]) ]
+  in
+  let gen_documented declaration = Gen.map2 (fun apart written -> lines (apart @ [ written ])) gen_apart (gen_declaration declaration) in
+  Gen.map2 (fun written rest -> lines (written @ rest)) (Gen.flatten_list (List.map gen_documented declarations)) gen_apart
 
 let laws ~elm =
   let count = Option.fold ~none:2 ~some:int_of_string (Sys.getenv_opt "DARTEA_FORM_LAWS") in

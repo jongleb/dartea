@@ -1,7 +1,11 @@
 {
   open Parser
 
-  type raw = Token of token | Line_start of int | Skip
+  type raw =
+    | Token of token
+    | Line_start of int
+    | Skip
+    | Remark of { start : Lexing.position; after : raw }  (** A documentation comment. *)
 
   let get = Lexing.lexeme
 
@@ -122,6 +126,8 @@ rule token = parse
   | ' '             { Skip }
   | '\t'            { reject lexbuf Reporting.Syntax_error.Tab }
   | "--" [^ '\n']* { Skip }
+  | "{-|"          { let start = token_start lexbuf in
+                     Remark { start; after = block_comment start 1 None lexbuf } }
   | "{-"           { block_comment (token_start lexbuf) 1 None lexbuf }
   | "type"          { Token TYPE }
   | "alias"         { Token ALIAS }
