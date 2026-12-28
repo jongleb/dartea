@@ -5,6 +5,7 @@ const files = [
 	['dartea-on-dark.svg', 'Name, for dark backgrounds', 'dark'],
 	['dartea-mono.svg', 'Name, takes the text colour', 'light'],
 	['dartea-mark.svg', 'Mark', 'light'],
+	['dartea-mark-on-dark.svg', 'Mark, for dark backgrounds', 'dark'],
 	['dartea-mark-mono.svg', 'Mark, takes the text colour', 'light'],
 	['dartea-icon.svg', 'App icon', 'light'],
 	['dartea-icon-512.png', 'App icon, 512 × 512', 'light'],
@@ -29,7 +30,7 @@ const files = [
 			.lead { color: #8a97ab; margin: 0 0 32px; max-width: 46rem; line-height: 1.5; }
 			.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
 			a.item { display: block; color: inherit; text-decoration: none; border: 1px solid #232c3b; border-radius: 18px; overflow: hidden; background: #0e141e; transition: border-color 150ms; }
-			a.item:hover { border-color: #22c597; }
+			a.item:hover { border-color: #e8963a; }
 			.shot { height: 170px; display: grid; place-items: center; padding: 24px; }
 			.shot.light { background: #fff; }
 			.shot.mono { background: #1b2230; color: #e8eef7; }
@@ -46,7 +47,7 @@ const files = [
 	<body>
 		<main>
 			<h1>dartea brand</h1>
-			<p class="lead">The d is a mug seen from the side: the stem is the body, the bowl is the handle. The other letters are Figtree Bold. One flat colour, no effects. Click a file to open it.</p>
+			<p class="lead">The d is a mug of tea. The string runs out of the tea and over the rim, and the paper label carries a tea leaf. Every letter is drawn from the same circle. Click a file to open it.</p>
 			<div class="grid">
 				{files.map(([name, label, ground]) => (
 					<a class="item" href={`${base}brand/${name}`}>
@@ -56,7 +57,7 @@ const files = [
 				))}
 			</div>
 			<div class="colours">
-				{[['#0b6b50', 'Green'], ['#0e131c', 'Ink']].map(([hex, label]) => (
+				{[['#12332a', 'Mug green'], ['#f6ecd9', 'Paper'], ['#d97f22', 'Tea'], ['#3f7d4e', 'Leaf']].map(([hex, label]) => (
 					<div class="colour"><div style={`background:${hex}`}></div><p>{label}<br />{hex}</p></div>
 				))}
 			</div>

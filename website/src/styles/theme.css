@@ -1,7 +1,7 @@
 :root {
-	--sl-color-accent-low: #06352b;
-	--sl-color-accent: #22c597;
-	--sl-color-accent-high: #b4f5df;
+	--sl-color-accent-low: #3a2408;
+	--sl-color-accent: #e8963a;
+	--sl-color-accent-high: #f9dcb8;
 	--sl-color-white: #ffffff;
 	--sl-color-gray-1: #e8eef7;
 	--sl-color-gray-2: #c3cddb;
@@ -10,18 +10,18 @@
 	--sl-color-gray-5: #323b4b;
 	--sl-color-gray-6: #1b2230;
 	--sl-color-black: #0e131c;
-	--dt-action: #22c597;
-	--dt-on-action: #06211a;
+	--dt-action: #e8963a;
+	--dt-on-action: #1f1204;
 	--sl-font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--sl-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 :root[data-theme='light'] {
-	--sl-color-accent-low: #d3f7ea;
-	--dt-action: #087a5b;
+	--sl-color-accent-low: #dcebdf;
+	--dt-action: #12332a;
 	--dt-on-action: #ffffff;
-	--sl-color-accent: #087a5b;
-	--sl-color-accent-high: #04402f;
+	--sl-color-accent: #2b6a48;
+	--sl-color-accent-high: #12332a;
 	--sl-color-white: #0e131c;
 	--sl-color-gray-1: #1b2230;
 	--sl-color-gray-2: #323b4b;
@@ -93,6 +93,6 @@
 }
 
 .site-title img {
-	height: 1.6rem;
+	height: 2.3rem;
 	width: auto;
 }

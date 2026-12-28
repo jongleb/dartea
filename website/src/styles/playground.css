@@ -1,6 +1,6 @@
 :root {
 	--code-keyword: #7cb8ff;
-	--code-type: #4de8bb;
+	--code-type: #8fd0a0;
 	--code-string: #f0c987;
 	--code-number: #ff9f80;
 	--code-definition: #ffffff;
@@ -9,13 +9,13 @@
 	--code-selection: rgb(31 139 255 / 0.3);
 	--report-red: #ff8a80;
 	--report-yellow: #f0c987;
-	--report-green: #4de8bb;
+	--report-green: #8fd0a0;
 	--report-cyan: #6fd3f2;
 }
 
 :root[data-theme='light'] {
 	--code-keyword: #0f56b3;
-	--code-type: #06705a;
+	--code-type: #2b6a48;
 	--code-string: #8a5300;
 	--code-number: #b03a14;
 	--code-definition: #0e131c;
@@ -24,7 +24,7 @@
 	--code-selection: rgb(31 139 255 / 0.2);
 	--report-red: #bd2a1c;
 	--report-yellow: #8a5300;
-	--report-green: #06705a;
+	--report-green: #2b6a48;
 	--report-cyan: #0b6683;
 }
 

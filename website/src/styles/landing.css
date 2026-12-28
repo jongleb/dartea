@@ -121,7 +121,7 @@ body:has(.landing) footer {
 	font-weight: 700;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
-	color: var(--code-type);
+	color: var(--dt-action);
 }
 
 .landing #specimen-app > div {
@@ -177,7 +177,7 @@ body:has(.landing) footer {
 }
 
 .landing #specimen-writes li:first-child {
-	color: var(--code-type);
+	color: var(--dt-action);
 }
 
 .landing .pair {
