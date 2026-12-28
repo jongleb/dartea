@@ -10,6 +10,7 @@ module Kernel_module = struct
       | MJS [@rename "MJS"]
       | Parser [@rename "Parser"]
       | Port [@rename "Port"]
+      | Process [@rename "Process"]
       | Random [@rename "Random"]
       | Regex [@rename "Regex"]
       | Task [@rename "Task"]
@@ -25,7 +26,7 @@ module Kernel_module = struct
   include Data.Spelling.Make (Written)
 
   let home : t -> Runtime.File.t = function
-    | Browser | File | Http | Port | Random | Task | Time | Url | VirtualDom -> Browser
+    | Browser | File | Http | Port | Process | Random | Task | Time | Url | VirtualDom -> Browser
     | Bytes -> Bytes
     | JsArray -> Array
     | Json -> Json
@@ -75,6 +76,9 @@ type unary =
   | Http_request [@rename "Http.request"]
   | Http_cancel [@rename "Http.cancel"]
   | Http_to_task [@rename "Http.toTask"]
+  | Process_spawn [@rename "Process.spawn"]
+  | Process_sleep [@rename "Process.sleep"]
+  | Process_kill [@rename "Process.kill"]
   | Task_succeed [@rename "Task.succeed"]
   | Task_fail [@rename "Task.fail"]
   | Browser_with_window [@rename "Browser.withWindow"]
@@ -151,7 +155,6 @@ type binary =
   | Browser_go [@rename "Browser.go"]
   | Http_pair [@rename "Http.pair"]
   | Http_track [@rename "Http.track"]
-  | Random_generate [@rename "Random.generate"]
   | Task_and_then [@rename "Task.andThen"]
   | Task_on_error [@rename "Task.onError"]
   | Task_perform [@rename "Task.perform"]
@@ -233,6 +236,7 @@ type binary =
 [@@deriving enumerate, to_string]
 
 type ternary =
+  | Random_generate [@rename "Random.generate"]
   | Dom_node [@rename "VirtualDom.node"]
   | Dom_keyed_node [@rename "VirtualDom.keyedNode"]
   | Dom_attribute_ns [@rename "VirtualDom.attributeNS"]

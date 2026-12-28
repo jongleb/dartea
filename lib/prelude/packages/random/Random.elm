@@ -23,7 +23,6 @@ import Bitwise
 import List
 import Maybe exposing (Maybe(..))
 import Platform.Cmd exposing (Cmd)
-import Task
 import Tuple
 
 
@@ -386,4 +385,4 @@ independentSeed =
 
 generate : (a -> msg) -> Generator a -> Cmd msg
 generate tagger (Generator generator) =
-  Task.perform tagger (Elm.Kernel.Random.generate initialSeed generator)
+  Elm.Kernel.Random.generate initialSeed generator tagger

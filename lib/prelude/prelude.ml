@@ -21,6 +21,7 @@ module Written = struct
     | Platform [@rename "Platform"]
     | Platform_cmd [@rename "Platform.Cmd"]
     | Platform_sub [@rename "Platform.Sub"]
+    | Process [@rename "Process"]
     | Result [@rename "Result"]
     | String [@rename "String"]
     | Bytes [@rename "Bytes"]
@@ -125,7 +126,7 @@ let derived module_ =
   | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy ->
       derived_from Package.Svg "Copyright (c) 2014-present, Evan Czaplicki"
   | Array | Basics | Bitwise | Char | Debug | Dict | Elm_jsarray | List | Maybe
-  | Result | Set | Tuple ->
+  | Process | Result | Set | Tuple ->
       derived_from Package.Core "Copyright 2014-present Evan Czaplicki"
   | VirtualDom | Html | Html_events | Html_keyed | Html_lazy | Html_split
   | Json_decode | Json_encode | Platform | Platform_cmd | Platform_sub
@@ -179,6 +180,7 @@ let source = function
   | Svg_keyed -> Prelude_source.svg_keyed
   | Svg_lazy -> Prelude_source.svg_lazy
   | Task -> Prelude_source.task
+  | Process -> Prelude_source.process
   | Time -> Prelude_source.time
   | Tuple -> Prelude_source.tuple
   | Url -> Prelude_source.url
@@ -205,7 +207,7 @@ let imported_by_default = function
       true
   | Browser | Browser_dom | Browser_events | Browser_navigation | Dict | Html
   | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http | Json_decode
-  | Json_encode | Task | Time | Url | Url_builder | Url_parser
+  | Json_encode | Process | Task | Time | Url | Url_builder | Url_parser
   | Url_parser_internal | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       false
@@ -231,7 +233,7 @@ let exposed_by_default = function
         [ Data.Located.dummy (Canonical.Exposed.Type { name = base Sub; ctors_exposed = false }) ]
   | Browser | Browser_dom | Browser_events | Browser_navigation | Char | Debug
   | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
-  | Json_decode | Json_encode | List | String | Task | Time | Tuple | Url
+  | Json_decode | Json_encode | List | Process | String | Task | Time | Tuple | Url
   | Url_builder | Url_parser | Url_parser_internal | Url_parser_query | VirtualDom
   | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
@@ -243,7 +245,7 @@ let alias_by_default module_ =
   | Platform_sub -> Some (base Sub)
   | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
   | Debug | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
-  | Json_decode | Json_encode | List | Maybe | Platform | Result | String | Task
+  | Json_decode | Json_encode | List | Maybe | Platform | Process | Result | String | Task
   | Time | Tuple | Url | Url_builder | Url_parser | Url_parser_internal
   | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
@@ -269,7 +271,7 @@ let implicit_imports module_ =
   | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
   | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | Maybe | Platform | Platform_cmd
-  | Platform_sub | Result | String | Bytes | Bytes_encode | Bytes_decode | File
+  | Platform_sub | Process | Result | String | Bytes | Bytes_encode | Bytes_decode | File
   | File_download | File_select | Debug | Array | Elm_jsarray | Regex | Random
   | Parser | Parser_advanced | Set | Bitwise | Svg | Svg_attributes | Svg_events
   | Svg_keyed | Svg_lazy | Task | Time | Tuple | Url | Url_builder | Url_parser

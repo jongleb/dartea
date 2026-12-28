@@ -29,6 +29,7 @@
   packages/core/Platform.Sub.elm
   packages/core/Result.elm
   packages/core/String.elm
+  packages/core/Process.elm
   packages/core/Task.elm
   packages/time/Time.elm
   packages/core/Tuple.elm
@@ -108,6 +109,8 @@
     (cat packages/core/Result.elm)
     (echo "|elm}\n\nlet string = {elm|")
     (cat packages/core/String.elm)
+    (echo "|elm}\n\nlet process = {elm|")
+    (cat packages/core/Process.elm)
     (echo "|elm}\n\nlet task = {elm|")
     (cat packages/core/Task.elm)
     (echo "|elm}\n\nlet time = {elm|")

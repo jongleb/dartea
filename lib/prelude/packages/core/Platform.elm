@@ -1,4 +1,4 @@
-module Platform exposing (Program, Task, worker)
+module Platform exposing (ProcessId, Program, Task, worker)
 
 import Platform.Cmd exposing (Cmd)
 import Platform.Sub exposing (Sub)
@@ -23,3 +23,7 @@ worker =
 
 type Task err ok
     = Task
+
+
+type ProcessId
+    = ProcessId

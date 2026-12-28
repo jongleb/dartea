@@ -3,7 +3,6 @@ import * as Dartea_browser from "./Dartea_browser.mjs";
 import * as Basics from "./Basics.mjs";
 import * as Bitwise from "./Bitwise.mjs";
 import * as List from "./List.mjs";
-import * as Task from "./Task.mjs";
 const Seed = (_0, _1) => ({ _0: _0, _1: _1 });
 const Generator = _0 => ({ _0: _0 });
 const next = $p0 => {
@@ -234,6 +233,6 @@ const independentSeed = Generator(seed0$7 => {
 });
 const generate = (tagger, $p1$7) => {
   const generator$2 = $p1$7._0;
-  return Task.perform(tagger, Dartea_browser.$$Random$generate(initialSeed, generator$2));
+  return Dartea_browser.$$Random$generate(initialSeed, generator$2, tagger);
 };
 export { andThen, constant, $$float, generate, independentSeed, initialSeed, $$int, lazy, list, map, map2, map3, map4, map5, maxInt, minInt, pair, step, uniform, weighted };
