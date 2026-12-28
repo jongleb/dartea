@@ -97,17 +97,18 @@ const tasks = [
 				change. So you wrap the list in <code>lazy</code> or <code>memo</code>, and keep an eye on it from then on.
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1034" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1142" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
 					height="700"
-					alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: model.name has its own hole in the page, and each letter goes straight in."
+					alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: dartea leaves a hole in the page where model.name goes, and each letter drops into it."
 				/>
 			</picture>
 			<p class="lead">
-				dartea does not need that. While it compiles your <code>view</code>, it finds the spots that can change. Each one becomes
-				a <strong>hole</strong>, tied to its value. A new letter goes straight into its hole, and the list is not touched.
+				dartea does not need that. While it compiles your <code>view</code>, it leaves a <strong>hole</strong> in the page for each
+				value that can change. It knows which value goes into which hole, so a new letter drops straight in and the list is not
+				touched.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>

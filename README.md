@@ -26,11 +26,11 @@ You type a name into a text box. With a virtual DOM, every letter makes the whol
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: model.name has its own hole in the page, and each letter goes straight in." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: dartea leaves a hole in the page where model.name goes, and each letter drops into it." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-dartea does not need that. While it compiles your `view`, it finds the spots that can change. Each one becomes a **hole**, tied to its value. A new letter goes straight into its hole, and the list is not touched. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+dartea does not need that. While it compiles your `view`, it leaves a **hole** in the page for each value that can change. It knows which value goes into which hole, so a new letter drops straight in and the list is not touched. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
