@@ -137,22 +137,21 @@ main =
     let speeds, peek =
       match sight with
       | Midway ->
-          ( [ "\"held\""; "\"held\""; "\"late\""; "\"soon\"" ],
+          ( [ "held"; "held"; "late"; "soon" ],
             words "a.ports.peek%s.send(0);\nb.ports.peek%s.send(0);\n" name name )
-      | Afterwards -> ([ "\"held\""; "\"held\""; "\"soon\"" ], "")
+      | Afterwards -> ([ "held"; "held"; "soon" ], "")
     in
     let gen_act =
       Gen.oneof_weighted
         [
           ( 5,
             Gen.map3
-              (fun app (tracker, kept) (code, length, text) ->
-                words "%s.ports.go%s.send({ path: open(\"%s\", %s, %d, %s, \"%s\"), tracker: %s });" app name app kept code length text
-                  tracker)
+              (fun app (tracker, speed) (code, length, text) ->
+                words "go(%s, \"%s\", %s, { speed: \"%s\", code: %d, sized: %s, text: \"%s\" });" app app tracker speed code length text)
               gen_app
               (Gen.pair (Gen.oneof_list [ "\"one\""; "\"one\""; "\"two\""; "null" ]) (Gen.oneof_list speeds))
               (Gen.triple (Gen.oneof_list [ 200; 200; 201; 404; 0 ]) (Gen.oneof_list [ "true"; "false" ]) gen_wide) );
-          (2, Gen.map2 (fun app -> words "%s.ports.stop%s.send(\"%s\");" app name) gen_app (Gen.oneof_list [ "one"; "two" ]));
+          (2, Gen.map2 (fun app -> words "stop(%s, \"%s\", \"%s\");" app app) gen_app (Gen.oneof_list [ "one"; "two" ]));
           (3, Gen.map (words "await release(%d);") (Gen.int_range 0 9));
         ]
     in
@@ -161,36 +160,55 @@ main =
         words
           {|const kept = [];
 let opened = 0;
-const open = (app, speed, code, sized, text) => {
-  const path = "/" + speed + "/%s/" + app + (opened += 1);
-  answers.set(path, { speed, code, sized, text });
-  if (speed !== "soon") kept.push(path);
-  return path;
+const last = new Map();
+const cancelled = new Set();
+let awaited;
+const go = (app, name, tracker, answer) => {
+  const path = "/" + answer.speed + "/%s/" + name + (opened += 1);
+  answers.set(path, answer);
+  last.set(name + tracker, path);
+  if (answer.speed === "held") kept.push(path);
+  else awaited = path;
+  app.ports.go%s.send({ path, tracker });
+};
+const stop = (app, name, tracker) => {
+  cancelled.add(last.get(name + tracker));
+  app.ports.stop%s.send(tracker);
 };
 const release = async (at) => {
   if (kept.length === 0) return;
   const [path] = kept.splice(at %% kept.length, 1);
-  for (let turn = 0; turn < 8 && !waiting.has(path); turn += 1) await tick();
-  waiting.get(path)?.();
+  if (cancelled.has(path)) return;
+  for (let turn = 0; turn < 20 && !waiting.has(path); turn += 1) await tick();
+  waiting.get(path)();
+  awaited = path;
+};
+const answered = async () => {
+  const told = () => awaited === undefined || heard.some((text) => text.includes(awaited + ","));
+  for (let turn = 0; turn < 20 && !told(); turn += 1) await tick();
+  awaited = undefined;
+  await settled();
 };
 const a = Program.init({ flags: base });
 const b = Program.init({ flags: base });
 a.ports.said%s.subscribe((text) => heard.push("a:" + text));
 b.ports.said%s.subscribe((text) => heard.push("b:" + text));
 %swhile (kept.length > 0) {
-  await settled();
+  await answered();
   await release(0);
 }
+await answered();
 |}
-          name name name
-          (String.concat "" (List.map (fun act -> words "await settled();\n%s%s\n" peek act) acts)))
+          name name name name name
+          (String.concat "" (List.map (fun act -> words "await answered();\n%s%s\n" peek act) acts)))
       (Gen.list_size (Gen.int_range 3 9) gen_act)
   in
   Gen.map2 (fun program script -> { Dartea_test_worker_laws.program; script }) gen_program gen_script
 
-let opening ~requester =
-  Printf.sprintf
-    {|const answers = new Map();
+let suite =
+  let opening ~requester =
+    Printf.sprintf
+      {|const answers = new Map();
 const waiting = new Map();
 const server = require("node:http").createServer(async (request, response) => {
   for await (const chunk of request);
@@ -208,9 +226,8 @@ await new Promise((settle) => server.listen(0, "127.0.0.1", settle));
 const base = "http://127.0.0.1:" + server.address().port;
 %s
 |}
-    requester
-
-let suite =
+      requester
+  in
   let ground requester =
     {
       Dartea_test_worker_laws.packages = [ ("elm/http", "2.0.0") ];
