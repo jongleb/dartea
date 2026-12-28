@@ -1,0 +1,9 @@
+-- UNEXPECTED PORTS --------------------------------------------------- Main.elm
+
+You are declaring the port `save` in a normal module:
+
+3| port save : Int -> Cmd msg
+        ^^^^
+
+Switch this to say `port module` instead, marking that this module contains port
+declarations.

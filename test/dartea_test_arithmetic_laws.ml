@@ -49,7 +49,9 @@ let gen_question =
         gen_number gen_number;
     ]
 
-let rec elm number =
+let rec elm ~depth number =
+  let inside = elm ~depth:(depth + 1) in
+  let elm = elm ~depth in
   match number with
   | Literal value -> string_of_int value
   | Negate one -> Printf.sprintf "(-(%s))" (elm one)
@@ -58,7 +60,7 @@ let rec elm number =
   | Product (one, other) -> Printf.sprintf "(%s * %s)" (elm one) (elm other)
   | Quotient (one, other) -> Printf.sprintf "(%s / %s)" (elm one) (elm other)
   | Power (one, times) -> Printf.sprintf "(%s ^ (%d))" (elm one) times
-  | Square one -> Printf.sprintf "(let held = %s in held * held)" (elm one)
+  | Square one -> Printf.sprintf "(let held%d = %s in held%d * held%d)" depth (inside one) depth depth
 
 let rec meaning number =
   match number with
@@ -94,10 +96,10 @@ let program questions =
     (List.mapi
        (fun index question ->
          match question with
-         | Value number -> Printf.sprintf "v%d : Float\nv%d = %s\n" index index (elm number)
+         | Value number -> Printf.sprintf "v%d : Float\nv%d = %s\n" index index (elm ~depth:0 number)
          | Comparison (comparison, one, other) ->
-             Printf.sprintf "v%d : Bool\nv%d = %s %s %s\n" index index (elm one)
-               (elm_comparison comparison) (elm other))
+             Printf.sprintf "v%d : Bool\nv%d = %s %s %s\n" index index (elm ~depth:0 one)
+               (elm_comparison comparison) (elm ~depth:0 other))
        questions)
 
 let expected question =

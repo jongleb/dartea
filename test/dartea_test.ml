@@ -53,6 +53,9 @@ let suite =
          "test_webgl_laws" >::: Dartea_test_webgl_laws.suite;
          "test_effect_laws" >::: Dartea_test_effect_laws.suite;
          "test_catalogue_laws" >::: Dartea_test_catalogue_laws.suite;
+         "test_corpus_laws" >::: Dartea_test_corpus_laws.suite;
+         "test_transport_laws" >::: Dartea_test_transport_laws.suite;
+         "test_form_laws" >::: Dartea_test_form_laws.suite;
          "test_rewrite_laws" >::: Dartea_test_rewrite_laws.suite;
          "test_signature_laws" >::: Dartea_test_signature_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;

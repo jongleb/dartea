@@ -1,0 +1,10 @@
+-- ALIAS PROBLEM ------------------------------------------------------ Main.elm
+
+This type alias is recursive, forming an infinite type!
+
+1| type alias Tree = { children : List Tree }
+              ^^^^
+
+When I expand a recursive type alias, it just keeps getting bigger and bigger.
+Try this instead: turn it into a custom type, whose variants can mention the
+type itself.

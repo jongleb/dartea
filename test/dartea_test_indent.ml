@@ -226,7 +226,7 @@ f =
     in
     keep (unbox v)
 |};
-    ok
+    rejects
       "let_bindings_left_of_let_keyword"
       {|
 f: Int
@@ -404,8 +404,8 @@ i = if a then if b then 1 else 2 else 3
       {|
 f: Int
 f = if cond
-then 1
-else 2
+ then 1
+ else 2
 |};
     ok
       "if_multiline_indented_blocks"

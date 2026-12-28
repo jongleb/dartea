@@ -1,0 +1,8 @@
+-- NAME CLASH --------------------------------------------------------- Main.elm
+
+This record has multiple `a` fields:
+
+1| x = { a = 1, a = 2 }
+                ^
+
+How can I know which one you want? Rename one of them!

@@ -1,0 +1,8 @@
+-- NAME CLASH --------------------------------------------------------- Main.elm
+
+The `Pair` type has multiple `a` type variables:
+
+1| type Pair a a = Pair a
+               ^
+
+Rename one of them so that I can tell them apart.

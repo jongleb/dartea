@@ -222,8 +222,8 @@ let gen_route_question =
         (fun (at, segment) ->
           match segment with
           | Fixed _ -> None
-          | A_number -> Some (Printf.sprintf "v%d" at, Printf.sprintf "String.fromInt v%d" at)
-          | A_word -> Some (Printf.sprintf "v%d" at, Printf.sprintf "v%d" at))
+          | A_number -> Some (Printf.sprintf "taken%d" at, Printf.sprintf "String.fromInt taken%d" at)
+          | A_word -> Some (Printf.sprintf "taken%d" at, Printf.sprintf "taken%d" at))
         (List.mapi (fun at segment -> (at, segment)) route)
     in
     Printf.sprintf

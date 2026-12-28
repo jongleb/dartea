@@ -64,7 +64,7 @@ let sides (problem : Reporting.Error.problem) =
       Some
         ( written found,
           written (Reporting.Expectation.expected_pattern_type expected) )
-  | Type (Infinite_type _ | Bad_arity _ | Case_without_branches)
+  | Type (Infinite_type _ | Bad_arity _ | Bad_port _ | Uncarried _ | Case_without_branches)
   | Name _ | Syntax _ | Project _ ->
       None
 

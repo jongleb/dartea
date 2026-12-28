@@ -953,7 +953,7 @@ let test_access _ =
    assert_equal expect_data (Utils.dummified result) *)
 
 let test_module_export_all _ =
-  let expect_data = [ Impl.ModuleName ~?"Lol"; Impl.Export Exposing.Open ] in
+  let expect_data = [ Impl.ModuleName { name = ~?"Lol"; kind = Normal }; Impl.Export Exposing.Open ] in
   let input = "module Lol exposing (..)\n" in
   (* FIXME: \n terminated (think about it) *)
   let result = input |> Main.parse ~file:"Main.elm" in
@@ -3277,7 +3277,7 @@ let giant_merged_test3 _ =
   let input =
     {|
     
-  ultimate_mega_test = 
+ultimate_mega_test = 
   let initial = 3 + 7 in
   let setup = 10 in
     case initial of
@@ -3635,7 +3635,7 @@ let test_pipe _ =
         };
     ]
   in
-  let input = {| result = 5 |> plus 1 |> abcd |} in
+  let input = {|result = 5 |> plus 1 |> abcd |} in
   let result = input |> Main.parse ~file:"Main.elm" in
   assert_equal expect_data (Utils.dummified result)
 

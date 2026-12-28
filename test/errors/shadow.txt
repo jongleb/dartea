@@ -1,0 +1,11 @@
+-- SHADOWING ---------------------------------------------------------- Main.elm
+
+The name `x` is already defined, but it is defined AGAIN over here:
+
+3| f x = x
+     ^
+
+Think of a more helpful name for one of them and you should be all set!
+
+Hint: Two things with one name are easy to confuse, so I do not allow it. Read
+<https://elm-lang.org/0.19.1/shadowing> for more details on this choice.

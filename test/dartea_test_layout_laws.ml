@@ -97,13 +97,16 @@ let rec block expr ~indent ~style =
 and block_let bindings body ~indent ~style =
   let binding_line (name, bound) = name ^ " = " ^ inline bound in
   let body_lines = block body ~indent ~style in
-  let tail = continue_first (pad indent ^ "in ") body_lines in
+  let then_body prefix =
+    match body with
+    | Block_let _ -> prefix :: body_lines
+    | _ -> continue_first (prefix ^ " ") body_lines
+  in
+  let tail = then_body (pad indent ^ "in") in
   match bindings with
   | [ binding ] when (not style.let_bindings_on_new_line) && not style.let_in_on_new_line
     ->
-      continue_first
-        (pad indent ^ "let " ^ binding_line binding ^ " in ")
-        body_lines
+      then_body (pad indent ^ "let " ^ binding_line binding ^ " in")
   | [ binding ] when not style.let_bindings_on_new_line ->
       (pad indent ^ "let " ^ binding_line binding) :: tail
   | bindings ->
@@ -245,7 +248,7 @@ let rec simple_gen depth =
               smaller smaller);
         (1, Gen.map3 (fun name bound body -> Let (name, bound, body)) name_gen
               smaller smaller);
-        (1, Gen.map (fun fields -> Record fields)
+        (1, Gen.map (fun fields -> Record (List.sort_uniq (fun (one, _) (other, _) -> String.compare one other) fields))
               (Gen.list_size (Gen.int_range 1 3) (Gen.pair name_gen smaller)));
         (1, Gen.map (fun items -> Items items)
               (Gen.list_size (Gen.int_range 1 3) smaller));
@@ -292,7 +295,8 @@ let data_gen =
 
 let alias_gen =
   Gen.map2
-    (fun name fields -> Alias { name; fields })
+    (fun name fields ->
+      Alias { name; fields = List.sort_uniq (fun (one, _) (other, _) -> String.compare one other) fields })
     type_name_gen
     (Gen.list_size (Gen.int_range 1 3)
        (Gen.pair name_gen (Gen.oneof_list [ "Int"; "String"; "Bool" ])))
@@ -496,31 +500,25 @@ let law_emission_is_debt_change =
       in
       go Parse.Indenter.initial 0)
 
-let all_contexts =
-  Parse.Indenter.
-    [
-      Top_level; Expression; Let; Let_binding; Let_inline; If; Case; Case_head;
-      Case_arm; Type_alias; Type_decl; Type_annotation; Delimited;
-    ]
-
-let law_react_reads_only_the_offside =
-  Test.make ~count:2000 ~name:"react depends only on the offside comparison"
-    ~print:(fun (_, left, right) ->
-      Printf.sprintf "%s vs %s"
-        (String.concat "," (List.map string_of_int [ fst left; snd left ]))
-        (String.concat "," (List.map string_of_int [ fst right; snd right ])))
-    (Gen.triple
-       (Gen.oneof_list all_contexts)
-       (Gen.pair (Gen.int_range 1 20) (Gen.int_range 0 20))
-       (Gen.pair (Gen.int_range 1 20) (Gen.int_range 0 20)))
-    (fun (context, (left_indent, left_column), (right_indent, right_column)) ->
-      let same_offside =
-        compare left_indent left_column = compare right_indent right_column
+let law_a_line_keeps_what_it_is_inside =
+  Test.make ~count:2000 ~name:"a line closes the scopes that start to its right and no others"
+    ~print:(fun (source, _) -> source)
+    (Gen.pair source_gen (Gen.int_range 0 20))
+    (fun (source, indent) ->
+      let lexbuf = Lexing.from_string source in
+      let rec go state =
+        let _, settled = Parse.Indenter.layout state ~indent in
+        let kept = List.length settled.scopes in
+        let closed = List.filteri (fun index _ -> index < List.length state.scopes - kept) state.scopes in
+        Parse.Indenter.column settled <= indent
+        && List.for_all (fun (scope : Parse.Indenter.scope) -> scope.column > indent)
+             (List.filteri (fun index _ -> index = List.length closed - 1) closed)
+        &&
+        match Parse.Indenter.next_token state lexbuf with
+        | Parse.Parser.EOF, _ -> true
+        | _, state -> go state
       in
-      (not same_offside)
-      || Parse.Indenter.react context ~indent:left_indent ~column:left_column
-         = Parse.Indenter.react context ~indent:right_indent
-             ~column:right_column)
+      go Parse.Indenter.initial)
 
 let run_with_snapshots source =
   let lexbuf = Lexing.from_string source in
@@ -581,6 +579,6 @@ let suite =
       law_uniform_shift;
       law_erases_to_raw_tokens;
       law_emission_is_debt_change;
-      law_react_reads_only_the_offside;
+      law_a_line_keeps_what_it_is_inside;
       law_state_is_a_resumption_point;
     ]

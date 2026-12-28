@@ -1,0 +1,8 @@
+-- REDUNDANT EXPORT --------------------------------------------------- Main.elm
+
+You are trying to expose `x` multiple times!
+
+1| module Main exposing (x, x)
+                            ^
+
+Remove one of them and you should be all set!

@@ -1,0 +1,10 @@
+-- PORT ERROR --------------------------------------------------------- Main.elm
+
+The `save` port is trying to transmit a `Char` value:
+
+3| port save : List Char -> Cmd msg
+        ^^^^
+
+I cannot handle that. The types that CAN flow in and out are Ints, Floats,
+Bools, Strings, Maybes, Lists, Arrays, tuples, records, and JSON values. With
+JSON encoders and decoders you can let any other type through.

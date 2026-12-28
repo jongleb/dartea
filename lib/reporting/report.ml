@@ -19,6 +19,7 @@ let title_of_syntax (problem : Syntax_error.t) =
   | Bad_code_point _ -> "BAD UNICODE ESCAPE"
   | Tab -> "NO TABS"
   | Unknown_operator _ -> "UNKNOWN OPERATOR"
+  | Reserved_word _ -> "RESERVED WORD"
   | Underscore_name _ -> "UNEXPECTED NAME"
   | Too_many_tuple_parts _ -> "BAD TUPLE"
   | Module_name_mismatch _ -> "NAME MISMATCH"
@@ -30,13 +31,22 @@ let title_of_name (problem : Name_error.t) =
   | Unknown_module _ -> "MODULE NOT FOUND"
   | Not_exposed _ -> "BAD IMPORT"
   | Unknown_export _ -> "UNKNOWN EXPORT"
-  | Ctors_not_exposed _ -> "BAD IMPORT"
+  | Alias_opened { place = In_import; _ } -> "BAD IMPORT"
+  | Alias_opened { place = In_export; _ } -> "BAD EXPORT"
   | Ambiguous _ -> "AMBIGUOUS NAME"
   | Unknown_kernel _ -> "UNKNOWN KERNEL"
   | Kernel_needs_annotation _ -> "MISSING ANNOTATION"
   | Kernel_arity_mismatch _ -> "BAD KERNEL ARITY"
   | Duplicate_declaration _ -> "NAME CLASH"
-  | Duplicate_binder _ -> "DUPLICATE PATTERN VARIABLE"
+  | Duplicate_binder _ | Duplicate_field _ | Duplicate_type_parameter _ -> "NAME CLASH"
+  | Duplicate_export _ -> "REDUNDANT EXPORT"
+  | Unbound_type_variable _ -> "UNBOUND TYPE VARIABLE"
+  | Unused_type_variable _ -> "UNUSED TYPE VARIABLE"
+  | Annotation_mismatch _ -> "NAME MISMATCH"
+  | Shadow _ -> "SHADOWING"
+  | Recursive_alias _ -> "ALIAS PROBLEM"
+  | Unexpected_port _ -> "UNEXPECTED PORTS"
+  | Missing_ports -> "NO PORTS"
   | Unbound_value _ -> "NAMING ERROR"
   | Unknown_constructor _ -> "NAMING ERROR"
   | Unknown_type _ -> "NAMING ERROR"
@@ -52,6 +62,8 @@ let title_of_type (problem : Type_error.t) =
   | Infinite_type _ -> "INFINITE TYPE"
   | Bad_arity { expects; given; _ } ->
       if given < expects then "TOO FEW ARGS" else "TOO MANY ARGS"
+  | Bad_port _ -> "BAD PORT"
+  | Uncarried _ -> "PORT ERROR"
   | Case_without_branches -> "EMPTY CASE"
 
 let title_of_project (problem : Diagnostic.Project_error.t) =
@@ -833,6 +845,39 @@ let of_type_problem source region (problem : Type_error.t) =
            (quote (Data.Name.base name))
            what (args expects) given)
         question
+  | Bad_port { name; fault } ->
+      let opening, advice =
+        match fault with
+        | Neither_effect ->
+            ( Printf.sprintf "I am confused about the %s port declaration:" (quote name),
+              "Ports need to produce a command (Cmd) or a subscription (Sub), but this is neither." )
+        | Several_values ->
+            ( Printf.sprintf "The %s port can only send ONE value out to JavaScript:" (quote name),
+              "Put all of these items into a tuple or a record to send them out." )
+        | Silent_message ->
+            ( Printf.sprintf "The %s port cannot send any messages to the `update` function:" (quote name),
+              "It must produce a (Cmd msg) type. Notice the lower case `msg` type variable. The command will trigger some JavaScript, but it will not send anything back." )
+        | Crooked_subscription ->
+            ( Printf.sprintf "There is something off about this %s port declaration:" (quote name),
+              Printf.sprintf
+                "To receive messages from JavaScript, define a port like `port %s : (Int -> msg) -> Sub msg`. The only thing you can change here is the `Int` type."
+                name )
+      in
+      explain opening advice
+  | Uncarried { name; part } ->
+      let what, advice =
+        match part with
+        | Unspecified ->
+            ( "an unspecified type",
+              "Type variables cannot flow through ports. I need to know exactly what type of data I am getting, so that unexpected data cannot sneak in and crash the program." )
+        | Extended_record ->
+            ( "an extended record",
+              "But the exact shape of the record must be known at compile time. No type variables!" )
+        | Unknown_value typ ->
+            ( Printf.sprintf "a %s value" (quote (Message.of_type typ)),
+              "I cannot handle that. The types that CAN flow in and out are Ints, Floats, Bools, Strings, Maybes, Lists, Arrays, tuples, records, and JSON values. With JSON encoders and decoders you can let any other type through." )
+      in
+      explain (Printf.sprintf "The %s port is trying to transmit %s:" (quote name) what) advice
   | Case_without_branches ->
       explain "This `case` does not have any branches:"
         "A `case` needs at least one branch, so I know what to do with the value it is given."
@@ -926,13 +971,15 @@ let of_name_problem source region (problem : Name_error.t) =
           | [ only ] -> Doc.words (Printf.sprintf "Maybe you want %s instead?" (quote only))
           | _ -> closest "These names seem close though:" near
         end
-  | Ctors_not_exposed { module_name; type_name } ->
+  | Alias_opened { place; type_name } ->
       explain
-        (Printf.sprintf "The %s module does not expose the constructors of %s:"
-           (quote module_name) (quote type_name))
-        (Printf.sprintf
-           "It would have to say `exposing (%s(..))` for them to be available here."
-           type_name)
+        (Printf.sprintf "The %s type alias cannot be followed by (..) like this:" (quote type_name))
+        begin
+          match place with
+          | In_import -> "Remove the (..) and it should work."
+          | In_export ->
+              "The (..) syntax exposes the variants of a custom type, and an alias has none. Remove the (..) and you should be fine!"
+        end
   | Ambiguous { name; modules } ->
       Doc.stack
         [
@@ -971,6 +1018,65 @@ let of_name_problem source region (problem : Name_error.t) =
         (Printf.sprintf "This pattern uses %s more than once:" (quote name))
         (simple_hint
            "Rename one of them to make it clear which one you want. Elm does not allow a name to be defined twice.")
+  | Duplicate_export { name } ->
+      explain
+        (Printf.sprintf "You are trying to expose %s multiple times!" (quote name))
+        "Remove one of them and you should be all set!"
+  | Duplicate_field { name } ->
+      explain
+        (Printf.sprintf "This record has multiple %s fields:" (quote name))
+        "How can I know which one you want? Rename one of them!"
+  | Duplicate_type_parameter { type_name; name } ->
+      explain
+        (Printf.sprintf "The %s type has multiple %s type variables:" (quote type_name) (quote name))
+        "Rename one of them so that I can tell them apart."
+  | Unbound_type_variable { type_name; name } ->
+      explain
+        (Printf.sprintf "The %s type uses an unbound type variable %s in its definition:"
+           (quote type_name) (quote name))
+        (Printf.sprintf
+           "Add it to the declaration, like %s. Otherwise the variable would be a hidden type that nobody can name."
+           (quote (type_name ^ " " ^ name)))
+  | Unused_type_variable { type_name; name } ->
+      explain
+        (Printf.sprintf "Type alias %s does not use the %s type variable:" (quote type_name)
+           (quote name))
+        "I recommend removing it from the declaration."
+  | Annotation_mismatch { annotated; defined } ->
+      explain
+        (Printf.sprintf "I just saw a type annotation for %s, but it is followed by a definition for %s:"
+           (quote annotated) (quote defined))
+        "These names do not match! Is there a typo?"
+  | Shadow { name } ->
+      show
+        (Printf.sprintf "The name %s is already defined, but it is defined AGAIN over here:"
+           (quote name))
+        (Doc.stack
+           [
+             Doc.words
+               "Think of a more helpful name for one of them and you should be all set!";
+             simple_hint
+               "Two things with one name are easy to confuse, so I do not allow it. Read <https://elm-lang.org/0.19.1/shadowing> for more details on this choice.";
+           ])
+  | Recursive_alias { names = [ _ ] } ->
+      explain "This type alias is recursive, forming an infinite type!"
+        "When I expand a recursive type alias, it just keeps getting bigger and bigger. Try this instead: turn it into a custom type, whose variants can mention the type itself."
+  | Recursive_alias { names } ->
+      Doc.stack
+        [
+          Doc.words "This type alias is part of a mutually recursive set of type aliases:";
+          snippet;
+          cycle names;
+          Doc.words
+            "When I expand them, they just keep getting bigger and bigger. Turn at least one of them into a custom type.";
+        ]
+  | Unexpected_port { name } ->
+      explain
+        (Printf.sprintf "You are declaring the port %s in a normal module:" (quote name))
+        "Switch this to say `port module` instead, marking that this module contains port declarations."
+  | Missing_ports ->
+      explain "This module does not declare any ports, but it says it will:"
+        "Switch this to `module` and you should be all set!"
   | Unbound_value { name; prefix; near } ->
       cannot_find ~snippet ~what:"variable" ~name:(Data.Name.to_string name)
         ~bare:(Data.Name.base name) ~prefix ~near
@@ -1049,6 +1155,10 @@ let of_syntax_problem source region (problem : Syntax_error.t) =
       explain
         (Printf.sprintf "I do not recognize the %s operator." (quote found))
         "Check its spelling, or put a space between two operators that stand side by side."
+  | Reserved_word { found } ->
+      explain
+        (Printf.sprintf "It looks like you are trying to use %s here:" (quote found))
+        "But this is a reserved word! Try using a different name."
   | Underscore_name { found } ->
       explain
         (Printf.sprintf "Names cannot start with an underscore like %s does:" (quote found))
@@ -1086,10 +1196,12 @@ let suggestions_of (problem : Error.problem) =
   | Error.Name (Unknown_export { near; _ }) ->
       near
   | Error.Name
-      ( Ctors_not_exposed _ | Ambiguous _ | Unknown_kernel _
+      ( Alias_opened _ | Ambiguous _ | Unknown_kernel _
       | Kernel_needs_annotation _ | Kernel_arity_mismatch _
       | Duplicate_declaration _ | Duplicate_binder _ | Import_cycle _
-      | Recursive_value _ )
+      | Recursive_value _ | Duplicate_export _ | Duplicate_field _ | Duplicate_type_parameter _
+      | Unbound_type_variable _ | Unused_type_variable _ | Annotation_mismatch _ | Shadow _
+      | Recursive_alias _ | Unexpected_port _ | Missing_ports )
   | Error.Type _ | Error.Syntax _ | Error.Project _ ->
       []
 
@@ -1362,7 +1474,7 @@ let of_project_problem source region (problem : Diagnostic.Project_error.t) =
                (quote delivery) (quote found)
                (quote (module_name ^ "." ^ declaration)));
           Doc.words
-            "Flags come in from JavaScript, so they have to be values I know how to check: numbers, strings, booleans, unit, lists, tuples, records, `Maybe`, and `Json.Decode.Value`.";
+            "Flags come in from JavaScript, so they have to be values I know how to check: numbers, strings, booleans, unit, lists, arrays, tuples, records, `Maybe`, and `Json.Decode.Value`.";
           Doc.words
             "Change the flags to one of those, or take a `Json.Decode.Value` and decode it yourself.";
         ]

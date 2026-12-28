@@ -1,4 +1,4 @@
--- DUPLICATE PATTERN VARIABLE ----------------------------------------- Main.elm
+-- NAME CLASH --------------------------------------------------------- Main.elm
 
 This pattern uses `a` more than once:
 

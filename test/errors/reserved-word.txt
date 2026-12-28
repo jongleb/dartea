@@ -1,0 +1,8 @@
+-- RESERVED WORD ------------------------------------------------------ Main.elm
+
+It looks like you are trying to use `where` here:
+
+1| x = where
+       ^^^^^
+
+But this is a reserved word! Try using a different name.

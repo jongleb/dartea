@@ -472,6 +472,8 @@ module Module = struct
     type_aliases : Typealias.t String_map.t;
     type_declarations : Typedecl.t String_map.t;
     top_declarations : Declaration.t list;
+    ports : string Data.Located.t list;
+    type_names : string Data.Located.t list;  (** In source order, repeats included. *)
   }
 
   let record_constructor (alias : Frontend.Typealias.t) :
@@ -575,6 +577,8 @@ module Module = struct
       type_aliases;
       type_declarations;
       top_declarations;
+      ports = frontend_module.ports;
+      type_names = frontend_module.type_names;
     }
 
   module String_set = Set.Make (String)

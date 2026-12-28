@@ -35,18 +35,21 @@ let gen_job =
              ])
 
 let law_tasks_agree_with_results =
-  let rec elm job =
+  let rec elm ~depth job =
+    let name = Printf.sprintf "n%d" depth in
+    let inside = elm ~depth:(depth + 1) in
+    let elm = elm ~depth in
     match job with
     | Succeed number -> Printf.sprintf "(Task.succeed %d)" number
     | Fail number -> Printf.sprintf "(Task.fail %d)" number
     | Map (number, job) -> Printf.sprintf "(Task.map (\\n -> n * 3 + %d) %s)" number (elm job)
     | Map_error (number, job) -> Printf.sprintf "(Task.mapError (\\n -> n * 5 + %d) %s)" number (elm job)
     | Then (job, even, odd) ->
-        Printf.sprintf "(Task.andThen (\\n -> if modBy 2 n == 0 then %s else %s) %s)" (elm even) (elm odd)
-          (elm job)
+        Printf.sprintf "(Task.andThen (\\%s -> if modBy 2 %s == 0 then %s else %s) %s)" name name (inside even)
+          (inside odd) (elm job)
     | Rescue (job, even, odd) ->
-        Printf.sprintf "(Task.onError (\\n -> if modBy 2 n == 0 then %s else %s) %s)" (elm even) (elm odd)
-          (elm job)
+        Printf.sprintf "(Task.onError (\\%s -> if modBy 2 %s == 0 then %s else %s) %s)" name name (inside even)
+          (inside odd) (elm job)
     | Both (one, other) -> Printf.sprintf "(Task.map2 (\\a b -> a * 7 + b) %s %s)" (elm one) (elm other)
     | Sequence jobs ->
         Printf.sprintf "(Task.map (List.foldl (\\n sum -> sum * 2 + n) 1) (Task.sequence [ %s ]))"
@@ -102,7 +105,7 @@ main =
         }
 |}
       (String.concat ", "
-         (List.mapi (fun index job -> Printf.sprintf "Task.attempt (told %d) %s" index (elm job)) jobs))
+         (List.mapi (fun index job -> Printf.sprintf "Task.attempt (told %d) %s" index (elm ~depth:0 job)) jobs))
   in
   let stub =
     Sample.dom

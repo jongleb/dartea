@@ -15,7 +15,7 @@ let rec of_type instances ~(shapes : shapes) ~parameters (typ : O.Type.t) =
     | "Set.Set" -> Some (Entries Runtime.Set)
     | "Array.Array" -> Some (Entries Runtime.Array)
     | "Platform.Program" -> Some Function
-    | "Platform.Cmd.Cmd" | "Platform.Sub.Sub" | "Task.Task" | "Json.Encode.Value"
+    | "Platform.Cmd.Cmd" | "Platform.Sub.Sub" | "Platform.Task" | "Json.Encode.Value"
     | "Json.Decode.Decoder" | "VirtualDom.Node" | "VirtualDom.Attribute" ->
         Some Internals
     | _ -> None

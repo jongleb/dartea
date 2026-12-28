@@ -1,0 +1,9 @@
+-- BAD PORT ----------------------------------------------------------- Main.elm
+
+I am confused about the `save` port declaration:
+
+3| port save : Int -> Int
+        ^^^^
+
+Ports need to produce a command (Cmd) or a subscription (Sub), but this is
+neither.

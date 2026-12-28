@@ -50,7 +50,7 @@ let expected =
     "Maybe 8/8";
     "Parser 44/44";
     "Parser.Advanced 44/44";
-    "Platform 1/7";
+    "Platform 2/7";
     "Platform.Cmd 4/4";
     "Platform.Sub 4/4";
     "Random 22/22";

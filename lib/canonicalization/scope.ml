@@ -60,7 +60,10 @@ module type VISITOR = sig
   val bind_scope : scope -> binders -> (scope -> 'a t) -> 'a t
   val reference : scope -> Data.Name.t Data.Located.t -> Canonical.Expr.t t
   val constructor : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
-  val type_reference : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
+  val type_reference :
+    scope -> parameters:Canonical.Typedef.Impl.t list -> Data.Name.t Data.Located.t -> Data.Name.t t
+  val definition :
+    scope -> string Data.Located.t -> written:Canonical.Expr.t -> Canonical.Expr.t t -> Canonical.Expr.t t
   val arrange : Canonical.Expr.t -> Canonical.Expr.t
 end
 
@@ -106,7 +109,7 @@ module Traversal (V : VISITOR) = struct
     and+ body =
       match t.body with
       | Kind.Tkind_concrete written ->
-          let+ name = V.type_reference scope written in
+          let+ name = V.type_reference scope ~parameters:t.parameters written in
           Kind.Tkind_concrete (Data.Located.at written.region name)
       | Kind.Tkind_record { values; row_type } ->
           let row (row : Type_record_row.t) =
@@ -136,24 +139,11 @@ module Traversal (V : VISITOR) = struct
         let+ fn = expression scope fn and+ arg = expression scope arg in
         same (Expr_apply { fn; arg })
     | Expr_let { binding; body } ->
-        let { bind_type; bind_body = { name; body = bound_value } } = binding in
+        let name = binding.bind_body.name in
         V.bind_scope scope (bound_by_name ~region:name.region name.thing) (fun inner ->
-            let+ bound_value = expression inner bound_value
-            and+ body = expression inner body
-            and+ bind_type =
-              match bind_type with
-              | None -> V.return None
-              | Some annotation ->
-                  let+ content = type_expression scope annotation.content in
-                  Some { annotation with content }
-            in
-            same
-              (Expr_let
-                 {
-                   binding =
-                     { bind_type; bind_body = { name; body = bound_value } };
-                   body;
-                 }))
+            let+ binding = definition ~outer:scope ~inner binding
+            and+ body = expression inner body in
+            same (Expr_let { binding; body }))
     | Expr_if_then_else { if_exp; then_exp; else_exp } ->
         let+ if_exp = expression scope if_exp
         and+ then_exp = expression scope then_exp
@@ -164,18 +154,7 @@ module Traversal (V : VISITOR) = struct
           bound_by_name ~region:binding.bind_body.name.region binding.bind_body.name.thing
         in
         V.bind_scope scope (union_map named (Non_empty_list.to_list bindings)) (fun inner ->
-            let member (binding : expr_let_binding) =
-              let { bind_type; bind_body = { name; body = bound_value } } = binding in
-              let+ bound_value = expression inner bound_value
-              and+ bind_type =
-                match bind_type with
-                | None -> V.return None
-                | Some annotation ->
-                    let+ content = type_expression scope annotation.content in
-                    Some { annotation with content }
-              in
-              { bind_type; bind_body = { name; body = bound_value } }
-            in
+            let member = definition ~outer:scope ~inner in
             let (first :: others) = bindings in
             let+ first = member first
             and+ others = each others ~f:member
@@ -228,6 +207,18 @@ module Traversal (V : VISITOR) = struct
       | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
         V.return (same leaf)
 
+  and definition ~outer ~inner (binding : Canonical.Expr.expr_let_binding) =
+    let { Canonical.Expr.bind_type; bind_body = { name; body = written } } = binding in
+    let+ body = V.definition inner name ~written (expression inner written)
+    and+ bind_type =
+      match bind_type with
+      | None -> V.return None
+      | Some annotation ->
+          let+ content = type_expression outer annotation.content in
+          Some { annotation with content }
+    in
+    { Canonical.Expr.bind_type; bind_body = { name; body } }
+
   let declaration scope (d : Canonical.Declaration.t) :
       Canonical.Declaration.t V.t =
     V.bind_scope scope (bound_by_parameters d.body_part.params) (fun inner ->
@@ -264,7 +255,8 @@ module Mentions = struct
 
   let reference = mention
   let constructor = mention
-  let type_reference _ _ = Names.empty
+  let type_reference _ ~parameters:_ _ = Names.empty
+  let definition _ _ ~written:_ mentioned = mentioned
   let arrange expr = expr
 end
 
@@ -283,7 +275,8 @@ module Arrangement = struct
     Data.Located.at name.region (Canonical.Expr.Expr_ident name.thing)
 
   let constructor () (name : Data.Name.t Data.Located.t) = name.thing
-  let type_reference () (name : Data.Name.t Data.Located.t) = name.thing
+  let type_reference () ~parameters:_ (name : Data.Name.t Data.Located.t) = name.thing
+  let definition () _ ~written:_ value = value
 
   let arrange (e : Canonical.Expr.t) =
     let rec chain (e : Canonical.Expr.t) =

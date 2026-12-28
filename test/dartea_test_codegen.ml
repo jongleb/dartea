@@ -325,9 +325,9 @@ let test_shadowing _ =
 f : Int -> Int
 f x =
     let
-        x = x + 1
+        y = x + 1
     in
-    x
+    y
 
 result : Int
 result = f 10
@@ -871,7 +871,7 @@ let test_beta_reduction_shadowed_argument _ =
     {|
 tricky : Int -> Int
 tricky a =
-    (\a b -> a + b) 10 (a + 1)
+    (\b c -> b + c) 10 (a + 1)
 
 result : Int
 result = tricky 5
@@ -929,12 +929,12 @@ scale n = n * factor
 result : Int
 result =
     let
-        factor = 10
+        n = 10
     in
-    scale 2
+    scale 2 + n
 |}
   in
-  assert_js ~src ~expr:"Main.result" ~expected:"6"
+  assert_js ~src ~expr:"Main.result" ~expected:"16"
 
 let test_inline_keeps_partial_application _ =
   let src =

@@ -1,0 +1,9 @@
+-- PORT ERROR --------------------------------------------------------- Main.elm
+
+The `save` port is trying to transmit an extended record:
+
+3| port save : { r | size : Int } -> Cmd msg
+        ^^^^
+
+But the exact shape of the record must be known at compile time. No type
+variables!

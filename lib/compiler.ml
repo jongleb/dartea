@@ -178,8 +178,9 @@ module Make (B : BACKEND) = struct
     |> Data.Name.Set.elements
     |> List.filter_map (fun (name : Data.Name.t) ->
            match name with
-           | Data.Name.Global { module_name; _ } -> Some module_name
-           | Data.Name.Local _ -> None)
+           | Data.Name.Global { module_name; _ } when Option.is_none (Primitives.bool_of_constructor name) ->
+               Some module_name
+           | Data.Name.Global _ | Data.Name.Local _ -> None)
     |> List.sort_uniq String.compare
 
   let inline_modules = [ "Html"; "Html.Attributes"; "Html.Events"; "Html.Keyed" ]

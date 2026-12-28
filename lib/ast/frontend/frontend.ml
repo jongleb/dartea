@@ -209,13 +209,6 @@ module Expr = struct
              })
     | None -> at region (Expr_ident lexeme)
 
-  exception Too_many_tuple_parts of { given : int; region : Data.Region.t }
-
-  let make_expr_tuple ~region parts =
-    match parts with
-    | [ _; _ ] | [ _; _; _ ] -> at region (Expr_tuple parts)
-    | parts -> raise (Too_many_tuple_parts { given = List.length parts; region })
-
   let make_operator_value ~region name =
     let parameter side = Data.Located.at region side in
     let operand side = at region (Expr_ident side) in
@@ -311,12 +304,14 @@ module Declaration = struct
 end
 
 module Impl = struct
+  type module_kind = Normal | With_ports [@@deriving show]
+
   type t =
     | Type_alias of Typealias.t
     | Type_dec of Typedecl.t
     | Top_declaration of Declaration.t
     | Import of Import_thing.t
-    | ModuleName of string Data.Located.t
+    | ModuleName of { name : string Data.Located.t; kind : module_kind }
     | Export of Exposing.t
     | Port of Port_thing.t
   [@@deriving show]
@@ -330,6 +325,8 @@ module Module = struct
     type_aliases : Typealias.t String_map.t;
     type_declarations : Typedecl.t String_map.t;
     top_declarations : Declaration.t list;
+    ports : string Data.Located.t list;
+    type_names : string Data.Located.t list;  (** In source order, repeats included. *)
     exports : Exposing.t;
     name : string Data.Located.t option;
   }
@@ -359,7 +356,7 @@ module Module = struct
   let wire_port (port : Port_thing.t) =
     let region = port.name.region in
     let at thing = { Data.Located.thing; region } in
-    let given = "given" in
+    let given = "$given" in
     let call fn arg = at (Expr.Expr_apply { fn; arg }) in
     {
       Declaration.type_part_data =
@@ -387,12 +384,14 @@ module Module = struct
               {
                 acc with
                 type_aliases = String_map.add ta.name.thing ta acc.type_aliases;
+                type_names = ta.name :: acc.type_names;
               }
           | Impl.Type_dec td ->
               {
                 acc with
                 type_declarations =
                   String_map.add td.name.thing td acc.type_declarations;
+                type_names = td.name :: acc.type_names;
               }
           | Impl.Top_declaration td ->
               {
@@ -400,17 +399,20 @@ module Module = struct
                 top_declarations = td :: acc.top_declarations;
               }
           | Impl.Export e -> { acc with exports = e }
-          | Impl.ModuleName name -> { acc with name = Some name }
+          | Impl.ModuleName { name; _ } -> { acc with name = Some name }
           | Impl.Port port ->
               {
                 acc with
                 top_declarations = wire_port port :: acc.top_declarations;
+                ports = port.name :: acc.ports;
               })
         {
           imports = [];
           type_aliases = String_map.empty;
           type_declarations = String_map.empty;
           top_declarations = [];
+          ports = [];
+          type_names = [];
           exports = Exposing.Open;
           name = None;
         }
@@ -420,5 +422,7 @@ module Module = struct
       collection with
       imports = List.rev collection.imports;
       top_declarations = List.rev collection.top_declarations;
+      ports = List.rev collection.ports;
+      type_names = List.rev collection.type_names;
     }
 end

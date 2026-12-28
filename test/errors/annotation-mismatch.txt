@@ -1,0 +1,9 @@
+-- NAME MISMATCH ------------------------------------------------------ Main.elm
+
+I just saw a type annotation for `size`, but it is followed by a definition for
+`sise`:
+
+2| sise = 1
+   ^^^^
+
+These names do not match! Is there a typo?

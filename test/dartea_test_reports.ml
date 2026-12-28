@@ -42,6 +42,23 @@ bad = f "text"
 both : Pair Int Int
 both = ( 1, 2 )
 |}
+  | Bad_port { fault; _ } ->
+      let typ =
+        match fault with
+        | Neither_effect -> "Int -> Int"
+        | Several_values -> "Int -> Int -> Cmd msg"
+        | Silent_message -> "Int -> Cmd Int"
+        | Crooked_subscription -> "(Int -> Int) -> Sub msg"
+      in
+      main (Printf.sprintf "port module Main exposing (save)\n\nport save : %s\n" typ)
+  | Uncarried { part; _ } ->
+      let typ =
+        match part with
+        | Unspecified -> "a"
+        | Extended_record -> "{ r | size : Int }"
+        | Unknown_value _ -> "List Char"
+      in
+      main (Printf.sprintf "port module Main exposing (save)\n\nport save : %s -> Cmd msg\n" typ)
   | Case_without_branches ->
       Rendered
         {
@@ -68,12 +85,50 @@ xs = 1
         ]
   | Unknown_export _ ->
       Compiled [ ("Main.elm", "module Main exposing (shown, showm)\n\nshown = 1\n") ]
-  | Ctors_not_exposed _ ->
+  | Alias_opened { place = In_export; _ } ->
+      main {|module Main exposing (Colour(..))
+
+type alias Colour = Int
+|}
+  | Duplicate_export _ -> main {|module Main exposing (x, x)
+
+x = 1
+|}
+  | Duplicate_field _ -> main {|x = { a = 1, a = 2 }
+|}
+  | Duplicate_type_parameter _ -> main {|type Pair a a = Pair a
+|}
+  | Unbound_type_variable _ -> main {|type Box = Box a
+|}
+  | Unused_type_variable _ -> main {|type alias Name a = String
+|}
+  | Annotation_mismatch _ -> main {|size : Int
+sise = 1
+|}
+  | Shadow _ -> main {|x = 1
+
+f x = x
+|}
+  | Recursive_alias { names = [ _ ] } -> main {|type alias Tree = { children : List Tree }
+|}
+  | Recursive_alias _ -> main {|type alias Even = { next : Odd }
+
+type alias Odd = { next : Even }
+|}
+  | Unexpected_port _ -> main {|module Main exposing (save)
+
+port save : Int -> Cmd msg
+|}
+  | Missing_ports -> main {|port module Main exposing (x)
+
+x = 1
+|}
+  | Alias_opened { place = In_import; _ } ->
       Compiled
         [
           ( "Main.elm",
             "module Main exposing (..)\n\nimport Paint exposing (Colour(..))\n\nx = 1\n" );
-          ("Paint.elm", "module Paint exposing (Colour)\n\ntype Colour = Red | Blue\n");
+          ("Paint.elm", "module Paint exposing (Colour)\n\ntype alias Colour = { red : Int }\n");
         ]
   | Ambiguous _ ->
       Compiled
@@ -127,6 +182,8 @@ b = a + 1
 let sample_of_syntax (problem : Reporting.Syntax_error.t) =
   match problem with
   | Unexpected_input _ -> main {|x = )
+|}
+  | Reserved_word _ -> main {|x = where
 |}
   | Unknown_character _ -> main {|x = ?
 |}
@@ -217,6 +274,13 @@ let type_kinds : (string * Reporting.Type_error.t) list =
     ( "variant-arity",
       Bad_arity { thing = A_variant; name = a_name; expects = 1; given = 2 } );
     ("case-without-branches", Case_without_branches);
+    ("bad-port", Bad_port { name = "save"; fault = Neither_effect });
+    ("bad-port-several-values", Bad_port { name = "save"; fault = Several_values });
+    ("bad-port-silent-message", Bad_port { name = "save"; fault = Silent_message });
+    ("bad-port-crooked-subscription", Bad_port { name = "save"; fault = Crooked_subscription });
+    ("uncarried-unspecified", Uncarried { name = "save"; part = Unspecified });
+    ("uncarried-extended-record", Uncarried { name = "save"; part = Extended_record });
+    ("uncarried-value", Uncarried { name = "save"; part = Unknown_value Typed.Type.TChar });
     ( "type-arity",
       Bad_arity { thing = A_type; name = a_name; expects = 1; given = 2 } );
   ]
@@ -227,7 +291,7 @@ let name_kinds : (string * Reporting.Name_error.t) list =
     ( "not-exposed",
       Not_exposed { module_name = "Paint"; name = "secret"; near = [] } );
     ("unknown-export", Unknown_export { kind = Value; name = "showm"; near = [] });
-    ("ctors-not-exposed", Ctors_not_exposed { module_name = "Paint"; type_name = "Colour" });
+    ("alias-opened", Alias_opened { place = In_import; type_name = "Colour" });
     ("ambiguous", Ambiguous { name = "thing"; modules = [ "One"; "Two" ] });
     ( "unknown-kernel",
       Unknown_kernel { module_name = "Elm.Kernel.String"; exported_name = "reverse" } );
@@ -235,6 +299,18 @@ let name_kinds : (string * Reporting.Name_error.t) list =
     ("kernel-arity-mismatch", Kernel_arity_mismatch { declared = 2; kernel = 1 });
     ("duplicate-declaration", Duplicate_declaration { name = "x" });
     ("duplicate-binder", Duplicate_binder { name = "a" });
+    ("alias-opened-for-export", Alias_opened { place = In_export; type_name = "Colour" });
+    ("duplicate-export", Duplicate_export { name = "x" });
+    ("duplicate-field", Duplicate_field { name = "a" });
+    ("duplicate-type-parameter", Duplicate_type_parameter { type_name = "Pair"; name = "a" });
+    ("unbound-type-variable", Unbound_type_variable { type_name = "Box"; name = "a" });
+    ("unused-type-variable", Unused_type_variable { type_name = "Name"; name = "a" });
+    ("annotation-mismatch", Annotation_mismatch { annotated = "size"; defined = "sise" });
+    ("shadow", Shadow { name = "x" });
+    ("recursive-alias", Recursive_alias { names = [ "Tree" ] });
+    ("recursive-aliases", Recursive_alias { names = [ "Even"; "Odd" ] });
+    ("unexpected-port", Unexpected_port { name = "save" });
+    ("missing-ports", Missing_ports);
     ( "unbound-value",
       Unbound_value { name = a_name; prefix = No_prefix; near = [] } );
     ( "unknown-constructor",
@@ -258,6 +334,7 @@ let syntax_kinds : (string * Reporting.Syntax_error.t) list =
     ("weird-number", Weird_number { found = "1_000" });
     ("bad-code-point", Bad_code_point { digits = "41" });
     ("tab", Tab);
+    ("reserved-word", Reserved_word { found = "where" });
     ("unknown-operator", Unknown_operator { found = ">-" });
     ("underscore-name", Underscore_name { found = "_x" });
     ("too-many-tuple-parts", Too_many_tuple_parts { given = 4 });

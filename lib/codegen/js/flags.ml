@@ -63,6 +63,8 @@ and custom ty name arguments =
       Result.map (take_with Runtime.flag_maybe) (decoder inside)
   | Some Primitives.Known_type.List, [ inside ] ->
       Result.map (take_with Runtime.flag_list) (decoder inside)
+  | Some Primitives.Known_type.Array, [ inside ] ->
+      Result.map (take_with Runtime.flag_array) (decoder inside)
   | (Some _ | None), _ -> Error (describe ty)
 
 and gather wanted =
@@ -81,9 +83,8 @@ and tuple ty parts =
   | Ok written -> Ok (tuple_of written)
 
 and record ty row =
-  match T.Row.by_name (T.Row.flat row) with
-  | [] -> Error (describe ty)
-  | rows -> Result.map (record_of rows) (gather (List.map snd rows))
+  Option.to_result ~none:(describe ty) (T.Row.closed row)
+  |> Fun.flip Result.bind (fun rows -> Result.map (record_of rows) (gather (List.map snd rows)))
 
 type encoding = J.expr option
 
@@ -119,15 +120,17 @@ and encoder_custom ty name arguments =
                  alternate = J.Literal J.Null;
                }))
         (encoder inside)
-  | Some Primitives.Known_type.List, [ inside ] ->
-      Result.map
-        (fun enc ->
-          Some
-            (arrow [ value_param ]
-               (J.call (J.Identifier Runtime.port_list)
-                  [ Option.value enc ~default:(arrow [ given_param ] given); value ])))
-        (encoder inside)
+  | Some Primitives.Known_type.List, [ inside ] -> encoder_each Runtime.port_list inside
+  | Some Primitives.Known_type.Array, [ inside ] -> encoder_each Runtime.port_array inside
   | (Some _ | None), _ -> Error (describe ty)
+
+and encoder_each helper inside =
+  Result.map
+    (fun enc ->
+      convert
+        (J.call (J.Identifier helper)
+           [ Option.value enc ~default:(arrow [ given_param ] given); value ]))
+    (encoder inside)
 
 and encoder_gather (held : (encoding, string) result list) :
     (encoding list, string) result =

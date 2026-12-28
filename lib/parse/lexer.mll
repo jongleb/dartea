@@ -133,12 +133,14 @@ rule token = parse
   | "else"          { Token ELSE }
   | "in"            { Token IN }
   | "exposing"      { Token (EXPOSING) }
-  | "port" ' '+ "module" { Token (MODULE) }
+  | "port" ' '+ "module" { Token (PORT_MODULE) }
   | "module"        { Token (MODULE) }
   | "port"          { Token (PORT) }
   | "import"        { Token (IMPORT) }
   | "infix"         { Token (INFIX) }
   | "as"            { Token (AS) }
+  | "where" | '.' ("type" | "case" | "of" | "let" | "in" | "if" | "then" | "else" | "exposing" | "port" | "module" | "import" | "as" | "where")
+                    { reject lexbuf (Reporting.Syntax_error.Reserved_word { found = Lexing.lexeme lexbuf }) }
   | lcname          { Token (LCNAME (Lexing.lexeme lexbuf)) }
   | ucname          { Token (UCNAME (Lexing.lexeme lexbuf)) }
   | ucname_q        { Token (UCNAME_PATH (Lexing.lexeme lexbuf)) }

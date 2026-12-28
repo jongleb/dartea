@@ -1,0 +1,11 @@
+-- ALIAS PROBLEM ------------------------------------------------------ Main.elm
+
+This type alias is part of a mutually recursive set of type aliases:
+
+1| type alias Even = { next : Odd }
+              ^^^^
+
+    Even -> Odd -> Even
+
+When I expand them, they just keep getting bigger and bigger. Turn at least one
+of them into a custom type.

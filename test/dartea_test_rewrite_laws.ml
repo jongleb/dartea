@@ -210,20 +210,31 @@ module Loop = struct
   type call = Tail | Argument
 
   let source call { body; home; start; rounds } =
-    let rec number = function
+    let rec number ~level value =
+      let number = number ~level in
+      match value with
       | Left -> "left"
       | One -> "one"
       | Other -> "other"
       | Model -> "model"
-      | Bound -> "bound"
+      | Bound -> Printf.sprintf "bound%d" level
       | Literal literal -> string_of_int literal
       | Compute (one, operator, other) ->
           let sign = match operator with Add -> "+" | Subtract -> "-" | Multiply -> "*" in
           Printf.sprintf "(%s %s %s)" (number one) sign (number other)
-      | Apply inside -> Printf.sprintf "((\\item -> item + %s) 3)" (number inside)
+      | Apply inside ->
+          let rec nesting = function
+            | Apply inside -> 1 + nesting inside
+            | Compute (one, _, other) -> Int.max (nesting one) (nesting other)
+            | Left | One | Other | Model | Bound | Literal _ -> 0
+          in
+          let name = Printf.sprintf "taken%d" (nesting inside) in
+          Printf.sprintf "((\\%s -> %s + %s) 3)" name name (number inside)
     in
-    let small value = Printf.sprintf "(modBy 1009 %s)" (number value) in
-    let kept = function
+    let small ~level value = Printf.sprintf "(modBy 1009 %s)" (number ~level value) in
+    let kept ~level held =
+      let small = small ~level in
+      match held with
       | Same -> "kept"
       | Add_each by -> Printf.sprintf "((\\item -> item + %s) :: kept)" (small by)
       | Always value -> Printf.sprintf "(always %s :: kept)" (small value)
@@ -231,20 +242,21 @@ module Loop = struct
       | Local by -> Printf.sprintf "(let shift item = item * %s in shift :: kept)" (small by)
     in
     let placed text = match call with Tail -> text | Argument -> Printf.sprintf "itself (%s)" text in
-    let rec show ~indent body =
+    let rec show ~level ~indent body =
       let line = "\n" ^ String.make indent ' ' in
-      let inner = show ~indent:(indent + 4) in
+      let inner = show ~level ~indent:(indent + 4) in
       match body with
       | Again { one; other; kept = held } ->
-          placed (Printf.sprintf "loop model (left - 1) %s %s %s" (small one) (small other) (kept held))
+          placed (Printf.sprintf "loop model (left - 1) %s %s %s" (small ~level one) (small ~level other) (kept ~level held))
       | Choice (value, one, other) ->
-          Printf.sprintf "if modBy 2 %s == 0 then%s    %s%selse%s    %s" (number value) line (inner one) line line (inner other)
+          Printf.sprintf "if modBy 2 %s == 0 then%s    %s%selse%s    %s" (number ~level value) line (inner one) line line (inner other)
       | Bind (value, body) ->
-          Printf.sprintf "let%s    bound = %s%sin%s%s" line (small value) line line (show ~indent body)
+          Printf.sprintf "let%s    bound%d = %s%sin%s%s" line (level + 1) (small ~level value) line line
+            (show ~level:(level + 1) ~indent body)
       | Match { head; otherwise } ->
-          Printf.sprintf "case ( kept, modBy 3 left ) of%s    ( first :: _, 1 ) ->%s        %s%s    _ ->%s        %s" line line
-            (show ~indent:(indent + 8) head) line line
-            (show ~indent:(indent + 8) otherwise)
+          Printf.sprintf "case ( kept, modBy 3 left ) of%s    ( first%d :: _, 1 ) ->%s        %s%s    _ ->%s        %s" line indent line
+            (show ~level ~indent:(indent + 8) head) line line
+            (show ~level ~indent:(indent + 8) otherwise)
     in
     let indent = match home with Top -> 0 | Local_to_answers -> 8 in
     let loop =
@@ -255,7 +267,7 @@ module Loop = struct
         "        finish one other kept";
         "";
         "    else";
-        "        " ^ show ~indent:(indent + 8) body;
+        "        " ^ show ~level:0 ~indent:(indent + 8) body;
       ]
       |> List.map (fun line -> String.make indent ' ' ^ line)
       |> String.concat "\n"

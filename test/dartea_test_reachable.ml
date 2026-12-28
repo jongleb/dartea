@@ -19,7 +19,7 @@ let expected =
     "fib 4/4 declarations, 719/719 bytes";
     "http 128/133 declarations, 24232/24538 bytes";
     "spa 125/130 declarations, 34442/34748 bytes";
-    "todomvc 155/155 declarations, 30099/30099 bytes";
+    "todomvc 155/155 declarations, 30101/30101 bytes";
     "webgl 122/122 declarations, 35093/35093 bytes";
   ]
 

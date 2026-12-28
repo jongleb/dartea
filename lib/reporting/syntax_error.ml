@@ -17,6 +17,7 @@ type t =
   | Weird_number of { found : string }
   | Bad_code_point of { digits : string }
   | Tab
+  | Reserved_word of { found : string }
   | Unknown_operator of { found : string }
   | Underscore_name of { found : string }
   | Too_many_tuple_parts of { given : int }

@@ -546,7 +546,7 @@ let rec gen_term indent scope typ size : string Gen.t =
                       line one
               in
               Printf.sprintf "(%slet%s%s%sin%s%s)" short line definitions short short rest)
-            (self (within [ ("model", Int) ]) kept half)
+            (self (within [ ("model", Int); (one, Any one) ]) kept half)
             (self (within [ (one, kept) ]) typ half)
             (Gen.oneof_list [ `Plain; `Polymorphic ]))
     in

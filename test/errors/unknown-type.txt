@@ -8,9 +8,9 @@ I cannot find a `Missing` type:
 These names seem close though:
 
     String
-    Int
     List
-    Unit
+    Int
+    Sub
 
 Hint: Read <https://elm-lang.org/0.19.1/imports> to see how `import`
 declarations work in Elm.

@@ -115,7 +115,7 @@ module Type = struct
 
   let fresh_variable constrained = TVar (Variable.fresh constrained)
 
-  let list_name = Data.Name.local "List"
+  let list_name = Data.Name.global ~module_name:"List" ~exported_name:"List"
   let list_of element = TCustom (list_name, [ element ])
 
   let rec head ty =

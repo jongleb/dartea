@@ -660,11 +660,11 @@ console.log(tagged(host, "div")[1].childNodes.map((node) => node.text ?? node.da
 let law_a_field_shows_the_model =
   let gen_shape = Gen.oneof_list [ `Alone; `In_a_row; `In_a_keyed_row; `Beside_an_unknown ] in
   let field shape =
-    let input = "input [ value word, onInput Typed ] []" in
+    let input = Printf.sprintf "input [ value %s, onInput Typed ] []" in
     match shape with
-    | `Alone -> input
-    | `In_a_row -> Printf.sprintf "ul [] (List.map (\\word -> li [] [ %s ]) [ model ])" input
-    | `In_a_keyed_row -> Printf.sprintf "Keyed.ul [] (List.map (\\word -> ( \"k\", li [] [ %s ] )) [ model ])" input
+    | `Alone -> input "word"
+    | `In_a_row -> Printf.sprintf "ul [] (List.map (\\row -> li [] [ %s ]) [ model ])" (input "row")
+    | `In_a_keyed_row -> Printf.sprintf "Keyed.ul [] (List.map (\\row -> ( \"k\", li [] [ %s ] )) [ model ])" (input "row")
     | `Beside_an_unknown -> "input [ value word, if word == \"1\" then title \"one\" else class \"other\", onInput Typed ] []"
   in
   let source shape =

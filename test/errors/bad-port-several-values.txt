@@ -1,0 +1,8 @@
+-- BAD PORT ----------------------------------------------------------- Main.elm
+
+The `save` port can only send ONE value out to JavaScript:
+
+3| port save : Int -> Int -> Cmd msg
+        ^^^^
+
+Put all of these items into a tuple or a record to send them out.

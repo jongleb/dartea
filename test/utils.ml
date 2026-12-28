@@ -242,7 +242,7 @@ let map_regions ~f = function
   | Impl.Type_dec declared -> Impl.Type_dec (Typedecl_util.map_regions ~f declared)
   | Impl.Top_declaration declaration ->
       Impl.Top_declaration (Top_declaration_util.map_regions ~f declaration)
-  | Impl.ModuleName name -> Impl.ModuleName (named ~f name)
+  | Impl.ModuleName { name; kind } -> Impl.ModuleName { name = named ~f name; kind }
   | Impl.Export exposed -> Impl.Export (Exposing_util.map_regions ~f exposed)
   | Impl.Port port ->
       Impl.Port { port with Port_thing.name = named ~f port.Port_thing.name }

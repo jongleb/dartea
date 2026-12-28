@@ -136,7 +136,7 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
   | O.Expr.Expr_float f -> ([], J.Literal (J.Float f))
   | O.Expr.Expr_string s -> ([], J.string s)
   | O.Expr.Expr_char c -> ([], J.string c)
-  | O.Expr.Expr_ident name when Names.is_inline_constructor name ->
+  | O.Expr.Expr_ident name when Names.is_bool_constructor name ->
       ([], Names.constructor_to_object env.Env.names name [])
   | O.Expr.Expr_ident name ->
       ( [],
@@ -693,7 +693,7 @@ let constructor_decls names (constructors : (Data.Name.t * int) list) :
     J.stmt list =
   constructors
   |> List.filter (fun (name, _) ->
-         is_defined_here name && not (Names.is_inline_constructor name))
+         is_defined_here name && not (Names.is_bool_constructor name))
   |> List.map (fun (name, arity) ->
          if arity = 0 then
            J.ConstDecl

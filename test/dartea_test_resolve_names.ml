@@ -24,10 +24,12 @@ let without_suggestions (problem : Reporting.Error.problem) =
   | Name (Unknown_module found) -> Name (Unknown_module { found with near = [] })
   | Name (Not_exposed found) -> Name (Not_exposed { found with near = [] })
   | Name
-      ( Ctors_not_exposed _ | Ambiguous _ | Unknown_kernel _
+      ( Alias_opened _ | Ambiguous _ | Unknown_kernel _
       | Kernel_needs_annotation _ | Kernel_arity_mismatch _
       | Duplicate_declaration _ | Duplicate_binder _ | Import_cycle _
-      | Recursive_value _ )
+      | Recursive_value _ | Duplicate_export _ | Duplicate_field _ | Duplicate_type_parameter _
+      | Unbound_type_variable _ | Unused_type_variable _ | Annotation_mismatch _ | Shadow _
+      | Recursive_alias _ | Unexpected_port _ | Missing_ports )
   | Type _ | Syntax _ | Project _ ->
       problem
 
@@ -308,7 +310,7 @@ x thing = 1
                     parameters = [];
                     body =
                       Canonical.Typedef.Kind.Tkind_concrete
-                        (Data.Located.dummy (Data.Name.local "Int"));
+                        (Data.Located.dummy (Primitives.builtin_name Int));
                   });
             };
       }
@@ -507,7 +509,7 @@ middle = 3
          Data.Located.unwrap d.body_part.name)
        module_.Canonical.Module.top_declarations)
 
-let test_ctors_not_exposed _ =
+let test_alias_opened _ =
   let errors =
     failing
       ~dependencies:
@@ -515,7 +517,7 @@ let test_ctors_not_exposed _ =
           {|
 module Paint exposing (Color)
 
-type Color = Red | Blue
+type alias Color = { red : Int }
 |};
         ]
       {|
@@ -528,7 +530,7 @@ x = 1
   in
   assert_equal ~printer:errors_printer
     [
-      Reporting.Error.Name (Ctors_not_exposed { module_name = "Paint"; type_name = "Color" });
+      Reporting.Error.Name (Alias_opened { place = In_import; type_name = "Color" });
     ]
     errors
 
@@ -801,9 +803,9 @@ good = \a a -> a
     ]
     errors
 
-let test_a_binder_may_shadow_an_outer_name _ =
-  let module_ =
-    resolved ~dependencies:[]
+let test_a_binder_may_not_shadow_an_outer_name _ =
+  let errors =
+    failing ~dependencies:[]
       {|
 module Main exposing (..)
 
@@ -813,8 +815,9 @@ good a =
             a
 |}
   in
-  assert_bool "shadowing a parameter is not a duplicate"
-    (Option.is_some (Utils.declaration_named module_ "good"))
+  assert_equal ~printer:errors_printer
+    [ Reporting.Error.Name (Shadow { name = "a" }) ]
+    errors
 
 let suite =
   [
@@ -849,7 +852,7 @@ let suite =
     >:: test_an_annotated_duplicate_is_still_a_duplicate;
     "declarations keep their source order"
     >:: test_declarations_keep_their_source_order;
-    "constructors not exposed" >:: test_ctors_not_exposed;
+    "constructors not exposed" >:: test_alias_opened;
     "let binding shadows import" >:: test_let_binding_shadows_import;
     "pattern binding shadows import" >:: test_pattern_binding_shadows_import;
     "alias hides the full module name"
@@ -865,6 +868,6 @@ let suite =
     >:: test_a_parameter_bound_twice_is_rejected;
     "a_lambda_parameter_bound_twice_is_rejected"
     >:: test_a_lambda_parameter_bound_twice_is_rejected;
-    "a_binder_may_shadow_an_outer_name"
-    >:: test_a_binder_may_shadow_an_outer_name;
+    "a_binder_may_not_shadow_an_outer_name"
+    >:: test_a_binder_may_not_shadow_an_outer_name;
   ]

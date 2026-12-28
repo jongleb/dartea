@@ -1,0 +1,9 @@
+-- BAD EXPORT --------------------------------------------------------- Main.elm
+
+The `Colour` type alias cannot be followed by (..) like this:
+
+1| module Main exposing (Colour(..))
+                         ^^^^^^
+
+The (..) syntax exposes the variants of a custom type, and an alias has none.
+Remove the (..) and you should be fine!

@@ -1,0 +1,9 @@
+-- BAD PORT ----------------------------------------------------------- Main.elm
+
+There is something off about this `save` port declaration:
+
+3| port save : (Int -> Int) -> Sub msg
+        ^^^^
+
+To receive messages from JavaScript, define a port like `port save : (Int ->
+msg) -> Sub msg`. The only thing you can change here is the `Int` type.

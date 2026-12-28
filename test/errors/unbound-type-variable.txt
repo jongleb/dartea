@@ -1,0 +1,9 @@
+-- UNBOUND TYPE VARIABLE ---------------------------------------------- Main.elm
+
+The `Box` type uses an unbound type variable `a` in its definition:
+
+1| type Box = Box a
+                  ^
+
+Add it to the declaration, like `Box a`. Otherwise the variable would be a
+hidden type that nobody can name.

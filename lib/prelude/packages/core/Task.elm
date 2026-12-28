@@ -5,12 +5,13 @@ module Task exposing
 
 import Basics exposing (..)
 import List
+import Platform
 import Platform.Cmd exposing (Cmd)
 import Result exposing (Result)
 
 
-type Task x a
-    = Task
+type alias Task x a =
+    Platform.Task x a
 
 
 succeed : a -> Task x a

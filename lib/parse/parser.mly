@@ -5,6 +5,44 @@
     open Pattern
 
     let at loc value = Located.at (Region.of_lexing loc) value
+
+    let distinct ~name ~problem items =
+      let rec go seen items =
+        match items with
+        | [] -> ()
+        | item :: rest ->
+            let { Located.thing; region } = name item in
+            if List.mem thing seen then Reporting.Error.raise_name ~region (problem thing)
+            else go (thing :: seen) rest
+      in
+      go [] items;
+      items
+
+    let distinct_fields ~name fields =
+      distinct ~name ~problem:(fun name -> Reporting.Name_error.Duplicate_field { name }) fields
+
+    let distinct_parameters ~type_name parameters =
+      distinct parameters
+        ~name:Fun.id
+        ~problem:(fun name -> Reporting.Name_error.Duplicate_type_parameter { type_name; name })
+
+    let record_rows fields =
+      distinct_fields ~name:fst fields
+      |> List.map (fun (name, value) -> { name = Located.unwrap name; value })
+
+    let within_tuple_size loc parts =
+      match parts with
+      | [ _; _ ] | [ _; _; _ ] -> parts
+      | parts ->
+          Reporting.Error.raise_syntax ~region:(Region.of_lexing loc)
+            (Reporting.Syntax_error.Too_many_tuple_parts { given = List.length parts })
+
+    let named_as ~annotated defined =
+      if String.equal (Located.unwrap annotated) (Located.unwrap defined) then defined
+      else
+        Reporting.Error.raise_name ~region:defined.Located.region
+          (Reporting.Name_error.Annotation_mismatch
+             { annotated = Located.unwrap annotated; defined = Located.unwrap defined })
 %}
 
 %token <string> LCNAME
@@ -48,7 +86,7 @@
 %token IMPORT
 %token AS
 %token EQ_EQ GT LT NOT_EQ GT_EQ LT_EQ AND OR
-%token MODULE
+%token MODULE PORT_MODULE
 %token PORT
 %token INDENT DEDENT
 %token PIPE_GT
@@ -95,7 +133,6 @@
 %type <Frontend.Typedef.Impl.t> type_expr
 %type <Frontend.Typedef.Kind.t> type_atom_no_parens
 %type <Frontend.Typedef.Impl.t> type_in_parens
-%type <Frontend.Typedef.Impl.t> type_in_parens_content
 
 %start <Frontend.Impl.t list> prog
 %%
@@ -130,6 +167,14 @@ package_operator:
     | PIPE_EQ { Data.Operator.Package.(to_string Keep) }
     | PIPE_DOT { Data.Operator.Package.(to_string Ignore) }
 
+%inline
+arranged_operator:
+    | PIPE_GT { "|>" }
+    | APPLY_L { "<|" }
+    | COMPOSE_L { "<<" }
+    | COMPOSE_R { ">>" }
+    | CONS { "::" }
+
 upper_possible_dotted:
     | what=UCNAME { what }
     | what=UCNAME_PATH { what }
@@ -138,8 +183,13 @@ loc(X):
     what=X { at $loc what }
 
 module_:
-    | MODULE name=loc(upper_possible_dotted) EXPOSING exposing=exposing
-        { [Impl.ModuleName name; Impl.Export exposing] }
+    | kind=module_kind name=loc(upper_possible_dotted) EXPOSING exposing=exposing
+        { [Impl.ModuleName { name; kind }; Impl.Export exposing] }
+
+%inline
+module_kind:
+    | MODULE { Impl.Normal }
+    | PORT_MODULE { Impl.With_ports }
 
 import_:
     | IMPORT name=loc(upper_possible_dotted) alias=ioption(import_alias) exp=ioption(import_exposing)
@@ -160,29 +210,29 @@ exposing_item:
     | name=loc(UCNAME) { Exposing.Upper { name; privacy=Private } }
     | name=loc(LCNAME) { Exposing.Lower name }
     | LPAREN name=loc(package_operator) RPAREN { Exposing.Lower name }
+    | LPAREN name=loc(binop) RPAREN { Exposing.Lower name }
+    | LPAREN name=loc(arranged_operator) RPAREN { Exposing.Lower name }
     | name=loc(UCNAME) LPAREN TWO_DOTS RPAREN { Exposing.Upper { name; privacy=Public (Region.of_lexing $loc) } }
 
 
 type_alias_decl:
     | TYPE ALIAS name=loc(UCNAME) params=list(loc(LCNAME)) EQUAL typedef=indented(type_expr)
-        { Impl.Type_alias { name; params; typedef } }
+        { Impl.Type_alias
+            { name; params = distinct_parameters ~type_name:(Located.unwrap name) params; typedef } }
 
 
 type_decl:
-    | TYPE name=loc(UCNAME) params=list(LCNAME) EQUAL ctors=indented(type_constructors)
-        { Impl.Type_dec { Typedecl.name; params; ctors } }
+    | TYPE name=loc(UCNAME) params=list(loc(LCNAME)) EQUAL ctors=indented(type_constructors)
+        { let params = distinct_parameters ~type_name:(Located.unwrap name) params in
+          Impl.Type_dec { Typedecl.name; params = List.map Located.unwrap params; ctors } }
 
 type_constructors:
     | first=type_constructor rest=list(type_constructor_pipe)
         { first :: rest }
 
 type_constructor:
-    | id=loc(UCNAME) data=list(type_constructor_arg)
+    | id=loc(UCNAME) data=list(type_argument)
         { { Typedecl.id; data } }
-
-type_constructor_arg:
-    | t=type_atom_no_parens { { Typedef.Impl.parameters = []; body = t } }
-    | t=type_in_parens { t }
 
 type_constructor_pipe:
     | PIPE ctor=type_constructor { ctor }
@@ -205,71 +255,52 @@ arrow_chain:
         { let arguments, result = rest in (t :: arguments, result) }
 
 type_app:
+    | t=type_argument { t }
+    | name=loc(upper_possible_dotted) parameters=nonempty_list(type_argument)
+        { { Typedef.Impl.parameters; body = Typedef.Kind.Tkind_concrete name } }
+
+type_argument:
     | t=type_atom_no_parens { { Typedef.Impl.parameters = []; body = t } }
     | t=type_in_parens { t }
-    | base=type_app arg=type_atom_no_parens 
-        { 
-          { Typedef.Impl.parameters = base.Typedef.Impl.parameters @ [{ Typedef.Impl.parameters = []; body = arg }];
-            body = base.Typedef.Impl.body }
-        }
-    | base=type_app arg=type_in_parens
-        { 
-          { Typedef.Impl.parameters = base.Typedef.Impl.parameters @ [arg];
-            body = base.Typedef.Impl.body }
-        }
 
 type_in_parens:
-    | LPAREN t=type_in_parens_content RPAREN { t }
-
-type_in_parens_content:
-    |  { { Typedef.Impl.parameters = []; body = Typedef.Kind.Tkind_unit } }
-    | t=type_function { t }
-    | t=type_function COMMA rest=separated_nonempty_list(COMMA, type_function)
-        { 
-          let all_args = t :: rest in
-          { Typedef.Impl.parameters = []; body = Typedef.Kind.Tkind_tuple all_args }
-        }
+    | LPAREN RPAREN { { Typedef.Impl.parameters = []; body = Typedef.Kind.Tkind_unit } }
+    | LPAREN t=type_function RPAREN { t }
+    | LPAREN first=type_function COMMA rest=separated_nonempty_list(COMMA, type_function) RPAREN
+        { { Typedef.Impl.parameters = [];
+            body = Typedef.Kind.Tkind_tuple (within_tuple_size $loc (first :: rest)) } }
 
 type_atom_no_parens:
     | name=loc(LCNAME) { Typedef.Kind.Tkind_var name }
     | name=loc(upper_possible_dotted) { Typedef.Kind.Tkind_concrete name }
     | UNIT { Typedef.Kind.Tkind_unit }
-    | LBRACE fields=type_record_fields RBRACE
-        { fields }
     | LBRACE RBRACE
         { Typedef.Kind.Tkind_record { Typedef.Type_record.values = []; row_type = None } }
+    | LBRACE values=type_record_fields RBRACE
+        { Typedef.Kind.Tkind_record { Typedef.Type_record.values; row_type = None } }
+    | LBRACE row=loc(LCNAME) PIPE values=type_record_fields RBRACE
+        { Typedef.Kind.Tkind_record { Typedef.Type_record.values; row_type = Some row } }
 
 type_record_fields:
-    | row=LCNAME PIPE field=type_record_field rest=type_record_fields_rest
-        { 
-          let fields = field :: rest in
-          Typedef.Kind.Tkind_record { Typedef.Type_record.values = fields; row_type = Some (Located.mk row $loc(row)) } 
-        }
-    | field=type_record_field rest=type_record_fields_rest
-        { 
-          let fields = field :: rest in
-          Typedef.Kind.Tkind_record { Typedef.Type_record.values = fields; row_type = None } 
-        }
-
-type_record_fields_rest:
-    |  { [] }
-    | COMMA field=type_record_field rest=type_record_fields_rest { field :: rest }
+    | fields=separated_nonempty_list(COMMA, type_record_field)
+        { distinct_fields ~name:(fun row -> row.Typedef.Type_record_row.name) fields }
 
 type_record_field:
-    | name=LCNAME COLON body=type_expr
-        { { Typedef.Type_record_row.name = at $loc(name) name; body } }
+    | name=loc(LCNAME) COLON body=type_expr
+        { { Typedef.Type_record_row.name; body } }
 
 port_decl:
     | PORT name=loc(LCNAME) COLON INDENT typedef=type_expr DEDENT
         { Impl.Port { Port_thing.name; typedef } }
 
 value_decl_with_type:
-    | name1=loc(LCNAME) COLON INDENT type_alias=type_expr DEDENT
-      name2=loc(LCNAME) params=list(pattern_atom) EQUAL written=indented(expr)
+    | annotated=loc(LCNAME) COLON INDENT type_alias=type_expr DEDENT
+      defined=loc(LCNAME) params=list(pattern_atom) EQUAL written=indented(expr)
         { 
-          let type_part_data = Some Declaration.{ name=name1; type_alias } in
+          let name = named_as ~annotated defined in
+          let type_part_data = Some Declaration.{ name = annotated; type_alias } in
           let params, expr = make_parameters ~params written in
-          let body_part = Declaration.{ name=name2; expr; params } in
+          let body_part = Declaration.{ name; expr; params } in
           Impl.Top_declaration { type_part_data; body_part }
         }
     | name=loc(LCNAME) params=list(pattern_atom) EQUAL written=indented(expr)
@@ -292,8 +323,6 @@ expr:
         { at $loc (Expr_if_then_else { if_exp; then_exp; else_exp }) }
     | CASE expr=expr OF pattern_data_items=indented(list(case_arm))
         { at $loc (Expr_pattern { expr; pattern_data_items }) }
-    | LET binding=expr_let_name_bind IN e=expr
-        { make_expr_let ~bindings:[binding] e }
     | LET INDENT bindings=expr_let_defs DEDENT IN e=expr
         { make_expr_let ~bindings e }
 
@@ -311,10 +340,10 @@ expr_lowered_binop:
     | fn=expr APPLY_L arg=expr { at $loc (Expr_apply { fn; arg }) }
     | outer=expr op=COMPOSE_L inner=expr
         { make_expr_apply ~args:[outer; inner]
-            (make_qualified ~region:(Region.of_lexing $loc(op)) "Basics.composeL") }
+            (make_qualified ~region:(Region.of_lexing $loc(op)) "Basics.<<") }
     | inner=expr op=COMPOSE_R outer=expr
         { make_expr_apply ~args:[inner; outer]
-            (make_qualified ~region:(Region.of_lexing $loc(op)) "Basics.composeR") }
+            (make_qualified ~region:(Region.of_lexing $loc(op)) "Basics.>>") }
 
 expr_let_name_bind:
     | name=loc(LCNAME) params=list(pattern_atom) EQUAL INDENT written=expr DEDENT
@@ -322,10 +351,11 @@ expr_let_name_bind:
           Bind_value { bind_type = None;
                        bind_body={ name;
                                    body = make_expr_lambda ~region:(Region.of_lexing $loc) ~params body } } }
-    | annotated=LCNAME COLON INDENT content=type_expr DEDENT
-      name=loc(LCNAME) params=list(pattern_atom) EQUAL INDENT written=expr DEDENT
-        { let params, body = make_parameters ~params written in
-          Bind_value { bind_type = Some { name = annotated; content };
+    | annotated=loc(LCNAME) COLON INDENT content=type_expr DEDENT
+      defined=loc(LCNAME) params=list(pattern_atom) EQUAL INDENT written=expr DEDENT
+        { let name = named_as ~annotated defined in
+          let params, body = make_parameters ~params written in
+          Bind_value { bind_type = Some { name = Located.unwrap annotated; content };
                        bind_body={ name;
                                    body = make_expr_lambda ~region:(Region.of_lexing $loc) ~params body } } }
     | pattern=destructuring_pattern EQUAL INDENT value=expr DEDENT
@@ -335,7 +365,7 @@ destructuring_pattern:
     | WILDCARD { at $loc P_anything }
     | LPAREN p=pattern RPAREN { p }
     | LPAREN p=pattern COMMA rest=separated_nonempty_list(COMMA, pattern) RPAREN
-        { at $loc (P_tuple(p :: rest)) }
+        { at $loc (P_tuple (within_tuple_size $loc (p :: rest))) }
     | LBRACE lst=separated_list(COMMA, LCNAME) RBRACE { at $loc (P_record(lst)) }
 
 expr_let_defs: lst=nonempty_list(expr_let_name_bind) { lst }
@@ -367,7 +397,7 @@ pattern_atom:
     | LBRACKET lst=separated_list(COMMA, pattern) RBRACKET { at $loc (P_list(lst)) }
     | LPAREN p=pattern RPAREN { p }
     | LPAREN p=pattern COMMA rest=separated_nonempty_list(COMMA, pattern) RPAREN
-        { at $loc (P_tuple(p :: rest)) }
+        { at $loc (P_tuple (within_tuple_size $loc (p :: rest))) }
 
 expr_binop:
     e1=expr name=binop e2=expr { at $loc (Expr_binop { name; operands=(e1, e2) }) }
@@ -390,14 +420,14 @@ expr_postfix:
 expr_applicable:
     | LPAREN e=expr RPAREN { e }
     | LPAREN name=binop RPAREN { make_operator_value ~region:(Region.of_lexing $loc) name }
-    | LPAREN PIPE_GT RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.apR" }
-    | LPAREN CONS RPAREN { make_qualified ~region:(Region.of_lexing $loc) "List.cons" }
+    | LPAREN PIPE_GT RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.|>" }
+    | LPAREN CONS RPAREN { make_qualified ~region:(Region.of_lexing $loc) "List.::" }
     | LPAREN op=package_operator RPAREN { at $loc (Expr_ident op) }
-    | LPAREN APPLY_L RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.apL" }
-    | LPAREN COMPOSE_L RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.composeL" }
-    | LPAREN COMPOSE_R RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.composeR" }
+    | LPAREN APPLY_L RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.<|" }
+    | LPAREN COMPOSE_L RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.<<" }
+    | LPAREN COMPOSE_R RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.>>" }
     | LPAREN first=expr COMMA rest=separated_nonempty_list(COMMA, expr) RPAREN
-        { make_expr_tuple ~region:(Region.of_lexing $loc) (first :: rest) }
+        { at $loc (Expr_tuple (within_tuple_size $loc (first :: rest))) }
     | e=LCNAME { at $loc (Expr_ident e) }
     | e=STRING { at $loc (Expr_string e) }
     | e=CHAR { at $loc (Expr_char e) }
@@ -411,24 +441,19 @@ expr_applicable:
     | n=UCNAME_PATH { make_qualified ~region:(Region.of_lexing $loc) n }
     | LBRACKET e=separated_list(COMMA, expr) RBRACKET { at $loc (Expr_list e) }
     | LBRACE RBRACE { at $loc (Expr_record []) }
-    | LBRACE name=LCNAME EQUAL value=expr rest=record_literal_rest RBRACE
-        { at $loc (Expr_record ({ name; value } :: rest)) }
-    | LBRACE record=loc(LCNAME) PIPE fields=record_update_fields RBRACE
+    | LBRACE fields=record_fields RBRACE { at $loc (Expr_record fields) }
+    | LBRACE record=loc(LCNAME) PIPE fields=record_fields RBRACE
         { at $loc (Expr_record_update
             { record = Located.map (fun name -> Expr_ident name) record; fields }) }
-    | LBRACE record=loc(QUAL_LCNAME) PIPE fields=record_update_fields RBRACE
+    | LBRACE record=loc(QUAL_LCNAME) PIPE fields=record_fields RBRACE
         { at $loc (Expr_record_update
             { record = make_qualified ~region:record.Located.region record.Located.thing; fields }) }
 
-record_literal_rest:
-    | { [] }
-    | COMMA fields=separated_nonempty_list(COMMA, expr_record_field) { fields }
+record_fields:
+    | fields=separated_nonempty_list(COMMA, record_field) { record_rows fields }
 
-record_update_fields:
-    | fields=separated_nonempty_list(COMMA, expr_record_field) { fields }
-
-expr_record_field:
-    name=LCNAME EQUAL value=expr {{ name; value }}
+record_field:
+    | name=loc(LCNAME) EQUAL value=expr { (name, value) }
 
 %inline
 binop:

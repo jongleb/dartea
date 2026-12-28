@@ -1,0 +1,9 @@
+-- BAD PORT ----------------------------------------------------------- Main.elm
+
+The `save` port cannot send any messages to the `update` function:
+
+3| port save : Int -> Cmd Int
+        ^^^^
+
+It must produce a (Cmd msg) type. Notice the lower case `msg` type variable. The
+command will trigger some JavaScript, but it will not send anything back.

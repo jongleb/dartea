@@ -1,0 +1,8 @@
+-- BAD IMPORT --------------------------------------------------------- Main.elm
+
+The `Colour` type alias cannot be followed by (..) like this:
+
+3| import Paint exposing (Colour(..))
+          ^^^^^
+
+Remove the (..) and it should work.

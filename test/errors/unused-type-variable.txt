@@ -1,0 +1,8 @@
+-- UNUSED TYPE VARIABLE ----------------------------------------------- Main.elm
+
+Type alias `Name` does not use the `a` type variable:
+
+1| type alias Name a = String
+              ^^^^
+
+I recommend removing it from the declaration.

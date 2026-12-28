@@ -169,6 +169,24 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
                (visible, collected, error :: found))
          (announce type_env visible module_.top_declarations, [], [])
   in
+  let misused_ports =
+    List.filter_map
+      (fun (port : string Data.Located.t) ->
+        let declared (declaration : Canonical.Declaration.t) =
+          if Data.Located.unwrap declaration.body_part.name = port.thing then declaration.type_part_data
+          else None
+        in
+        Option.bind (List.find_map declared module_.top_declarations)
+          (fun (annotation : Canonical.Declaration.type_part) ->
+            match
+              Type_env.read_annotation ~region:port.region type_env annotation.type_alias
+              |> snd |> Port.check ~name:port.thing
+            with
+            | Ok _ -> None
+            | Error problem -> Some (Reporting.Error.type_ ~region:port.region problem)
+            | exception Reporting.Error.Found error -> Some error))
+      module_.ports
+  in
   let in_source_order =
     List.sort (fun (left, _) (right, _) -> Int.compare left right) typed_decls
     |> List.map snd
@@ -179,7 +197,7 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
       declarations = in_source_order;
       typedecls = Type_env.typedecls type_env;
       declared_types = Type_env.declared_types type_env module_;
-      errors = List.rev found;
+      errors = misused_ports @ List.rev found;
     }
 
 let interface_of (module_ : Canonical.Module.t) (result : infer_result) :

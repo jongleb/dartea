@@ -1,0 +1,10 @@
+-- PORT ERROR --------------------------------------------------------- Main.elm
+
+The `save` port is trying to transmit an unspecified type:
+
+3| port save : a -> Cmd msg
+        ^^^^
+
+Type variables cannot flow through ports. I need to know exactly what type of
+data I am getting, so that unexpected data cannot sneak in and crash the
+program.
