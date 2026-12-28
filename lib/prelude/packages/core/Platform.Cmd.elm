@@ -7,10 +7,15 @@ type alias Effect msg =
     (msg -> ()) -> ()
 
 
+type Parcel
+    = Parcel
+
+
 type Cmd msg
     = None
     | Batch (List (Cmd msg))
     | Perform (Effect msg)
+    | Send Parcel
 
 
 none : Cmd msg
@@ -34,3 +39,6 @@ map tagger command =
 
         Perform run ->
             Perform (\dispatch -> run (\value -> dispatch (tagger value)))
+
+        Send parcel ->
+            Send parcel

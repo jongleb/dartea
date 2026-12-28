@@ -65,9 +65,9 @@ let of_modules ~entry_module ~declaration ~start ~chunks modules =
   let mounted =
     match start with
     | Program { flags } ->
-        Printf.sprintf "%s, config.node, (%s)(config.flags, \"flags\")" main
+        Printf.sprintf "%s, node, (%s)(flags, \"flags\")" main
           (To_string.expr_to_string flags)
-    | Still -> Printf.sprintf "%s(%s), config.node, undefined" (Runtime.Engine.to_string Still) main
+    | Still -> Printf.sprintf "%s(%s), node, undefined" (Runtime.Engine.to_string Still) main
   in
   let loader =
     match chunks with
@@ -83,7 +83,7 @@ let of_modules ~entry_module ~declaration ~start ~chunks modules =
           (String.concat ", " (known ~chunks modules))
   in
   Printf.sprintf
-    "%s%s\n\n%s\n%sglobalThis.%s = {\n  %s: {\n    init: (config) =>\n      %s(%s),\n  },\n};\n"
+    "%s%s\n\n%s\n%sglobalThis.%s = {\n  %s: {\n    init: ({ node, flags } = {}) =>\n      %s(%s),\n  },\n};\n"
     (String.concat "" (List.map (fun name -> Printf.sprintf "const %s = {};\n" (Of_optimized.module_ident name)) (shells ~chunks modules)))
     (String.concat "\n\n" (List.map wrap modules))
     Runtime_source.dartea_engine loader global_name
