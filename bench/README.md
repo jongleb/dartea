@@ -1,13 +1,18 @@
-# bench
+# Benchmark
 
-dartea for js-framework-benchmark. The layout is what it expects in `frameworks/keyed/dartea`: `package.json`, `index.html`, `src/Main.elm`.
+Runs dartea in [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), next to the official implementations of the other frameworks.
 
-```
+```sh
+dune build
 sh bench/run.sh
 ```
 
-The script clones js-framework-benchmark into `_bench`, copies this folder in, compiles `Main.elm` with the dartea from `_build`, builds the official vanillajs, elm, react-hooks, svelte and solid, then runs the official runner headless and builds the official result page at `_bench/webdriver-ts-results/dist/index.html`. `benchmark.png` is a crop of that page from the last run.
+The program is the official Elm implementation, copied unchanged from the benchmark repository and compiled with the dartea from `_build`. This folder only adds the page that starts it and the `package.json` the runner reads.
 
-How the runner measures. It serves every implementation from a local server and opens its `index.html` in Chrome through the DevTools protocol. The page layout is fixed by the spec, that is how it knows where to click. Buttons have the ids `run`, `runlots`, `add`, `update`, `clear`, `swaprows`. A row is a `tr` where the first `a` selects and the `a` with a `span.glyphicon` inside removes. For each measurement it opens a fresh tab, does the warmup clicks, starts a Chrome trace, clicks once and reads the time from the click event to the end of the last paint out of the trace. 15 iterations per benchmark, the table shows the median. Memory comes from the DevTools heap numbers, sizes from the built files.
+The script clones the benchmark into `_bench`, builds every framework, runs the official runner in headless Chrome and builds the official result page:
 
-The Elm program is the official `frameworks/keyed/elm` one with `Array` and `Random` replaced by `List` and a small generator, because dartea does not have those modules yet.
+```
+_bench/webdriver-ts-results/dist/index.html
+```
+
+Pick the frameworks with `FRAMEWORKS`, for example `FRAMEWORKS="vanillajs dartea elm" sh bench/run.sh`.

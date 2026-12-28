@@ -1,15 +1,18 @@
 {
   "name": "js-framework-benchmark-dartea",
   "version": "1.0.0",
-  "description": "dartea demo",
+  "description": "The Elm implementation, compiled by dartea",
   "js-framework-benchmark": {
-    "frameworkVersion": "0.1",
-    "frameworkHomeURL": "https://github.com/jongleber/dartea",
+    "frameworkVersionFromPackage": "@dartea/cli",
+    "frameworkHomeURL": "https://github.com/jongleb/dartea",
     "issues": [],
     "language": "Elm"
   },
   "scripts": {
-    "build-prod": "dartea make src/Main.elm --output dist/main.js"
+    "build-prod": "dartea make src/Main.elm --output dist/main.js --minify"
   },
-  "license": "BSD-3-Clause"
+  "license": "BSD-3-Clause",
+  "devDependencies": {
+    "@dartea/cli": "0.3.5"
+  }
 }

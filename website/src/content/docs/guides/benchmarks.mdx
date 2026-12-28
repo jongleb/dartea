@@ -4,9 +4,7 @@ description: dartea on js-framework-benchmark, and how to run it yourself.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
-import { Image } from 'astro:assets';
 import Bench from '../../../components/Bench.astro';
-import chart from '../../../assets/benchmark.png';
 
 ## Result
 
@@ -14,12 +12,27 @@ import chart from '../../../assets/benchmark.png';
 
 <Bench />
 
-The dartea program is the official Elm implementation from the benchmark repository, with `Array` and `Random` replaced by `List` and a small generator, because dartea did not have those modules when this was measured. Same model, same messages, same `view`. The difference to Elm 0.19.1 comes from the compiler and the runtime.
+The dartea program is the official Elm implementation from the benchmark repository, unchanged. The other frameworks are their official implementations too.
 
-<Image src={chart} alt="js-framework-benchmark keyed results page with dartea next to vanilla, Solid, Svelte, Elm and React" />
+Mean time in milliseconds, from the click to the end of the last paint:
+
+| | vanilla | Solid 1.9.3 | Svelte 5.42.1 | dartea | React 19.2.0 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 20.1 | 21.0 | 21.2 | 25.4 | 23.7 |
+| Replace 1,000 rows | 20.7 | 22.7 | 23.7 | 26.9 | 27.7 |
+| Update every 10th row | 10.6 | 11.9 | 11.9 | 13.9 | 14.8 |
+| Select a row | 5.6 | 4.9 | 6.3 | 5.9 | 6.6 |
+| Swap two rows | 12.6 | 15.2 | 15.1 | 14.6 | 91.1 |
+| Remove a row | 10.1 | 12.8 | 12.5 | 11.0 | 14.9 |
+| Create 10,000 rows | 197.5 | 216.8 | 221.7 | 246.3 | 329.3 |
+| Append 1,000 rows | 23.1 | 24.4 | 24.8 | 30.8 | 28.3 |
+| Clear 1,000 rows | 8.9 | 10.9 | 11.3 | 10.3 | 17.2 |
+| **Weighted geometric mean** | **1.01** | **1.12** | **1.15** | **1.24** | **1.49** |
 
 <Aside type="caution" title="Read this before quoting the numbers">
-This is one run on one machine: Apple M5, headless Chrome, August 30, 2026. It is not the official published table. The other frameworks are the official implementations from the benchmark repository. Only the dartea program is ours.
+This is one run on one machine: Apple M5, headless Chrome 159, December 28, 2026. dartea is not in the [published table](https://krausest.github.io/js-framework-benchmark/current.html) yet.
+
+Elm is left out. It draws on the next animation frame, and in headless Chrome that adds a whole frame to most of its measurements. In the published table Elm 0.19.1 has 1.43.
 </Aside>
 
 ## Run it yourself
@@ -34,4 +47,4 @@ dune build
 sh bench/run.sh
 ```
 
-The script clones js-framework-benchmark into `_bench`, adds dartea as one more keyed framework, builds the official vanilla, Elm, React, Svelte and Solid implementations and runs the official runner headless. Every measurement is the median of 15 runs, from the click to the end of the last paint in a Chrome trace. The result page is at `_bench/webdriver-ts-results/dist/index.html`.
+The script clones js-framework-benchmark into `_bench`, adds dartea as one more keyed framework, builds the official vanilla, Elm, React, Svelte and Solid implementations and runs the official runner headless. The result page is at `_bench/webdriver-ts-results/dist/index.html`.

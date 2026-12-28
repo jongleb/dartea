@@ -9,12 +9,13 @@ if [ ! -d "$work" ]; then
 fi
 rm -rf "$work/frameworks/keyed/dartea"
 mkdir -p "$work/frameworks/keyed/dartea/dist"
-cp -R "$here/package.json" "$here/package-lock.json" "$here/index.html" "$here/src" "$work/frameworks/keyed/dartea/"
-"$here/../_build/default/bin/main.exe" make "$work/frameworks/keyed/dartea/src/Main.elm" --output "$work/frameworks/keyed/dartea/dist/main.js"
+cp -R "$here/package.json" "$here/index.html" "$work/frameworks/keyed/elm/elm.json" "$work/frameworks/keyed/elm/src" "$work/frameworks/keyed/dartea/"
+dartea="$(cd "$here/.." && pwd)/_build/default/bin/main.exe"
+(cd "$work/frameworks/keyed/dartea" && npm install --package-lock-only && "$dartea" make src/Main.elm --output dist/main.js --minify)
 for f in $frameworks; do
   [ "$f" = dartea ] && continue
   [ "$f" = vanillajs ] && continue
-  (cd "$work/frameworks/keyed/$f" && npm ci && npm run build-prod)
+  (cd "$work/frameworks/keyed/$f" && npm ci && npx --yes --package elm-tooling -c "npm run build-prod")
 done
 (cd "$work/server" && npm start > /dev/null 2>&1 &)
 sleep 3

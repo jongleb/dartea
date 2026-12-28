@@ -5,107 +5,72 @@
   </picture>
 </p>
 
-<p align="center"><a href="https://jongleb.github.io/dartea/">Documentation</a> · <a href="https://www.npmjs.com/package/@dartea/cli">npm</a></p>
+<p align="center">
+  <a href="https://jongleb.github.io/dartea/playground/">Playground</a> ·
+  <a href="https://jongleb.github.io/dartea/guides/getting-started/">Documentation</a> ·
+  <a href="https://www.npmjs.com/package/@dartea/cli">npm</a>
+</p>
 
 # dartea
 
-dartea is a compiler for the Elm language. It is written in OCaml. It takes Elm code and produces modern JavaScript.
+A compiler for the Elm language, written in OCaml. It takes the Elm you already write and produces small, fast, modern JavaScript.
 
-The language is the same Elm. Same syntax, same types, same error messages, same Html library. The difference starts after the type checker.
+- **The same Elm.** Same syntax, types, architecture and friendly error messages.
+- **Modern output.** ES modules, `const`, arrow functions, `async` and `fetch`. Code your program never reaches is left out.
+- **No virtual DOM diff.** The compiler sees the shape of every `view`, so an update writes only the values that changed.
 
-## Modern JavaScript
+## Quick start
 
-The output is JavaScript as people write it today. ES modules. `const` and arrow functions. `async` and `await`. `fetch` and `AbortSignal`. One `.mjs` file per Elm module.
-
-Dead code is removed across modules and packages. Only what your program reaches gets into the output.
-
-If you need old browsers, run the output through any bundler with a target. There is nothing unusual in it.
-
-## No virtual DOM
-
-dartea owns the Html library, the compiler and the runtime. So the compiler can see the shape of a `view` function.
-
-The static part of a view becomes a DOM template. It is created once and cloned. The dynamic parts become holes with direct links to DOM nodes. On update the runtime looks at the values in the holes and writes only the ones that changed. There is no tree diff.
-
-Elm values never change in place. So "did this value change" is one reference check. You get fine grained updates with no reactive runtime and no new syntax. `Html.Lazy` still works. You do not need it anymore.
-
-## Speed
-
-We run js-framework-benchmark. The script `bench/run.sh` clones it, adds dartea as one more framework and starts the official runner. The other frameworks are the official implementations from that repository. Only the dartea program is ours.
-
-Result. Weighted geometric mean of slowdowns: vanilla 1.00, Solid 1.12, Svelte 1.12, dartea 1.18, Elm 1.52, React 1.58.
-
-Screenshot of the result page from that run. Apple M5, headless Chrome, August 30, 2026. This is my machine, not the official published table.
-
-![js-framework-benchmark keyed results](bench/benchmark.png)
-
-## Effects
-
-`Task` is an `async` function. It gets an `AbortSignal`. `Http` is `fetch` with a timeout signal. `Cmd.batch` starts all commands at once and delivers the messages in order. The Elm architecture stays as it is. Ports and subscriptions work as before.
-
-## Status
-
-The upstream TodoMVC runs without changes. A parity test checks module by module against Elm.
-
-Ready: `elm/core` (without `Process`), `elm/html`, `elm/browser` with `sandbox`, `element`, `document` and `application`, `elm/url`, `elm/json`, `elm/http` without Bytes and File, `elm/parser`, `elm/random`, `elm/regex`, `elm/svg`, `elm/bytes`, `elm/file`, part of `elm/time`. Pure Elm packages from package.elm-lang.org install with `dartea install` from `elm.json`.
-
-Missing: `Process`, `elm-explorations/markdown`.
-
-## Use
-
-```
+```sh
 npm install --save-dev @dartea/cli
 npx dartea init
 npx dartea make src/Main.elm --output index.html
 ```
 
-`init` writes `dartea.json` and a counter in `src/Main.elm`. Binaries exist for macOS (arm64, x64) and Linux with glibc (x64, arm64). On Linux the binary needs `libcurl`, which most systems already have.
+Open `index.html` in a browser. Binaries are published for macOS and for Linux with glibc, on x64 and arm64.
 
+`--output` decides what you get:
+
+| Output | Result |
+| --- | --- |
+| `index.html` | A page with the script inside |
+| `app.js` | A script, started with `Dartea.Main.init` |
+| a folder | One `.mjs` file per Elm module |
+
+Add `--minify` to a page or a script for production. All commands are in the [reference](https://jongleb.github.io/dartea/reference/cli/).
+
+## An existing Elm project
+
+dartea reads `elm.json`. Run `npx dartea install`, then `npx dartea make`. Packages written in plain Elm work as they are.
+
+Not there yet: `Process`, time zones in `elm/time`, `Bytes` and `File` bodies in `elm/http`, and `elm-explorations/markdown`. [Coming from Elm](https://jongleb.github.io/dartea/guides/coming-from-elm/) has the full list.
+
+New packages live on npm. [Packages](https://jongleb.github.io/dartea/guides/packages/) shows how to install and publish them.
+
+## Speed
+
+[js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), weighted geometric mean of slowdowns. Lower is better.
+
+| vanilla | Solid | Svelte | dartea | React |
+| ---: | ---: | ---: | ---: | ---: |
+| 1.01 | 1.12 | 1.15 | **1.24** | 1.49 |
+
+The official runner, the official programs, one Apple M5. The dartea program is the official Elm one, unchanged. Elm itself has 1.43 in the [published table](https://krausest.github.io/js-framework-benchmark/current.html), where dartea is not listed yet.
+
+Run it yourself with `sh bench/run.sh`. [Benchmarks](https://jongleb.github.io/dartea/guides/benchmarks/) has every number.
+
+## Build from source
+
+You need OCaml 5.4.
+
+```sh
+opam install . --deps-only --with-test
+dune build
+dune test
 ```
-dartea make src/Main.elm --output index.html
-dartea make src/Main.elm --output app.js
-dartea make src
-```
-
-The first makes a page with the script inside. The second makes a script. The third makes one `.mjs` per module.
-
-## Packages
-
-Packages live on npm. To use one, install it by name:
-
-```
-npx dartea install @someone/charts
-```
-
-This adds `"@someone/charts": "^1.2.0"` (the newest version) to `dartea.json` and writes the exact versions into `dartea.lock`. Plain `npx dartea install` installs what `dartea.json` already lists. Only the modules a package lists in `exposed-modules` can be imported. The rest stay private to the package.
-
-To publish one, describe it in `dartea.json`, put the modules in `src`, log in to npm and publish:
-
-```
-{
-    "type": "package",
-    "name": "@you/greeting",
-    "version": "1.0.0",
-    "summary": "Say hello",
-    "license": "BSD-3-Clause",
-    "exposed-modules": ["Greeting"]
-}
-```
-
-```
-npm login
-npx dartea publish --dry-run
-npx dartea publish
-```
-
-`publish` checks that the package compiles and that every exposed module exists. Then it hands `dartea.json`, `src` and a generated `package.json` to `npm publish`. Publish under your own npm scope. `@dartea` is kept for the packages of this project.
-
-To build from source you need OCaml 5.4. Run `dune build` and `dune test`.
 
 ## Licence
 
-BSD 3-Clause.
+BSD 3-Clause. Parts of the standard library come from Elm's own packages by Evan Czaplicki; [LICENSE](LICENSE) lists every such file.
 
-dartea is an independent project. It is not part of the Elm project and Elm does not endorse it.
-
-Some standard library modules come from elm/core, elm/html, elm/browser, elm/url and elm/http by Evan Czaplicki. `LICENSE` lists every such file. Compiled output includes `dartea.LICENSE.txt` only when one of those modules is in it.
+dartea is an independent project, not part of the Elm project and not endorsed by it.
