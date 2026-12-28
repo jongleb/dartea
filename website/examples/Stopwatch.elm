@@ -86,7 +86,7 @@ hand part =
         , y1 "100"
         , x2 (String.fromFloat (100 + 78 * cos angle))
         , y2 (String.fromFloat (100 + 78 * sin angle))
-        , stroke "#22c597"
+        , stroke "#d97f22"
         , strokeWidth "4"
         , strokeLinecap "round"
         ]

@@ -9,6 +9,7 @@ const files = [
 	['dartea-mark-mono.svg', 'Mark, takes the text colour', 'light'],
 	['dartea-icon.svg', 'App icon', 'light'],
 	['dartea-icon-512.png', 'App icon, 512 × 512', 'light'],
+	['dartea-banner.svg', 'Banner for the readme', 'light'],
 	['dartea-card.png', 'Link preview, 1200 × 630', 'light'],
 ];
 ---
@@ -22,24 +23,25 @@ const files = [
 		<link rel="icon" href={`${base}favicon.svg`} />
 		<style is:global>
 			@import '@fontsource-variable/inter';
+			@import '@fontsource-variable/outfit';
 			:root { color-scheme: dark; }
 			* { box-sizing: border-box; }
-			body { margin: 0; background: #0b1018; color: #e8eef7; font-family: 'Inter Variable', system-ui, sans-serif; }
+			body { margin: 0; background: #0b211b; color: #fbf4e6; font-family: 'Inter Variable', system-ui, sans-serif; }
 			main { max-width: 1180px; margin: 0 auto; padding: 48px 16px 96px; }
-			h1 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -0.03em; margin: 0 0 8px; }
-			.lead { color: #8a97ab; margin: 0 0 32px; max-width: 46rem; line-height: 1.5; }
+			h1 { font-family: 'Outfit Variable', sans-serif; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -0.015em; margin: 0 0 8px; }
+			.lead { color: #98aea3; margin: 0 0 32px; max-width: 46rem; line-height: 1.5; }
 			.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
-			a.item { display: block; color: inherit; text-decoration: none; border: 1px solid #232c3b; border-radius: 18px; overflow: hidden; background: #0e141e; transition: border-color 150ms; }
+			a.item { display: block; color: inherit; text-decoration: none; border: 1px solid #28493f; border-radius: 18px; overflow: hidden; background: #12332a; transition: border-color 150ms; }
 			a.item:hover { border-color: #e8963a; }
 			.shot { height: 170px; display: grid; place-items: center; padding: 24px; }
-			.shot.light { background: #fff; }
-			.shot.mono { background: #1b2230; color: #e8eef7; }
+			.shot.light { background: #fffdf8; }
+			.shot.mono { background: #12332a; color: #fbf4e6; }
 			.shot img { display: block; width: auto; height: auto; max-width: 100%; max-height: 122px; }
 			.meta { padding: 14px 18px 16px; }
 			.meta strong { display: block; font-size: 0.95rem; }
-			.meta span { color: #8a97ab; font-size: 0.85rem; }
+			.meta span { color: #98aea3; font-size: 0.85rem; }
 			.colours { display: flex; flex-wrap: wrap; gap: 12px; margin: 40px 0 0; }
-			.colour { width: 150px; border-radius: 14px; overflow: hidden; border: 1px solid #232c3b; font-size: 0.85rem; }
+			.colour { width: 150px; border-radius: 14px; overflow: hidden; border: 1px solid #28493f; font-size: 0.85rem; }
 			.colour div { height: 70px; }
 			.colour p { margin: 0; padding: 10px 12px; font-family: ui-monospace, monospace; }
 		</style>

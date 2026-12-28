@@ -31,7 +31,7 @@ type Msg
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
-    ( { note = Maybe.withDefault "" flags.note, colour = "#0b6b50" }, Cmd.none )
+    ( { note = Maybe.withDefault "" flags.note, colour = "#12332a" }, Cmd.none )
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )

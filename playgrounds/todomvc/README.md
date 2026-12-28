@@ -2,8 +2,7 @@
 
 The upstream elm-todomvc program, unchanged, compiled by dartea.
 
-```
-eval $(opam env --switch=test54 --set-switch)
+```sh
 dune build
 cd playgrounds/todomvc
 ../../_build/default/bin/main.exe make Main.elm --output build/app.js

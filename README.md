@@ -1,14 +1,14 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-on-dark.svg">
-    <img alt="dartea" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-on-light.svg" width="260">
-  </picture>
+  <a href="https://jongleb.github.io/dartea/">
+    <img alt="dartea. Elm, compiled for today's browser" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-banner.svg" width="100%">
+  </a>
 </p>
 
 <p align="center">
-  <a href="https://jongleb.github.io/dartea/playground/">Playground</a> ·
-  <a href="https://jongleb.github.io/dartea/guides/getting-started/">Documentation</a> ·
-  <a href="https://www.npmjs.com/package/@dartea/cli">npm</a>
+  <a href="https://jongleb.github.io/dartea/playground/"><b>Playground</b></a> ·
+  <a href="https://jongleb.github.io/dartea/guides/getting-started/"><b>Documentation</b></a> ·
+  <a href="https://jongleb.github.io/dartea/guides/examples/"><b>Examples</b></a> ·
+  <a href="https://www.npmjs.com/package/@dartea/cli"><b>npm</b></a>
 </p>
 
 # dartea
@@ -18,6 +18,35 @@ A compiler for the Elm language, written in OCaml. It takes the Elm you already 
 - **The same Elm.** Same syntax, types, architecture and friendly error messages.
 - **Modern output.** ES modules, `const`, arrow functions, `async` and `fetch`. Code your program never reaches is left out.
 - **No virtual DOM diff.** The compiler sees the shape of every `view`, so an update writes only the values that changed.
+
+## At a glance
+
+You write a view:
+
+```elm
+view model =
+    div []
+        [ button [ onClick Decrement ] [ text "-" ]
+        , text (String.fromInt model)
+        , button [ onClick Increment ] [ text "+" ]
+        ]
+```
+
+The `div` and the buttons become a template that is cloned once. This is the code dartea writes for every later update:
+
+```js
+const $$r0 = ($$b, $$put, $$v) => {
+  const model$1 = $$v.a0;
+  $$put($$b, 0, Decrement);
+  if ($$b.deps[0] !== model$1) {
+    $$b.deps[0] = model$1;
+    $$put($$b, 1, $$String.fromInt(model$1));
+  }
+  $$put($$b, 2, Increment);
+};
+```
+
+The number is compared with the last one and written only when it changed. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/) tells the rest.
 
 ## Quick start
 

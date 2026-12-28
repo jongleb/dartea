@@ -4,6 +4,7 @@ import { Code } from '@astrojs/starlight/components';
 import counter from '../../examples/Counter.elm?raw';
 import mismatch from '../../examples/Mismatch.elm?raw';
 import Bench from '../components/Bench.astro';
+import Mug from '../components/Mug.astro';
 import { build, compile } from '../landing/compiler';
 import { parseReport } from '../playground/report';
 import '../styles/playground.css';
@@ -48,11 +49,13 @@ const tasks = [
 				</div>
 			</div>
 			<div class="specimen">
-				<div id="specimen-app"></div>
+				<div class="cup">
+					<Mug />
+					<div id="specimen-app"></div>
+				</div>
 				<div class="log">
-					<p>This counter is Elm compiled by dartea. Press a button and see what changes in the DOM.</p>
+					<p>The mug stays. Only the number on the label is written. This is Elm, compiled by dartea.</p>
 					<p id="specimen-summary" role="status">Text writes: 0. Nodes created: 0.</p>
-					<ol id="specimen-writes"></ol>
 				</div>
 			</div>
 		</section>

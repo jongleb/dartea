@@ -6,7 +6,7 @@ The landing page, the playground and the documentation. Built with Astro Starlig
 
 The site needs the compiler as a JavaScript bundle, so build that first. It takes OCaml 5.4, the dependencies of dartea and `js_of_ocaml`.
 
-```
+```sh
 opam switch create dartea-playground ocaml-base-compiler.5.4.0 --no-switch
 opam install --switch=dartea-playground .. --deps-only
 opam install --switch=dartea-playground js_of_ocaml
@@ -29,4 +29,5 @@ npm run preview
 - `public/playground/frame.html`: the page inside the preview. It runs in a sandbox without access to the site.
 - `src/pages/index.astro`: the landing page. Its counter, its JavaScript and its error message are compiled when the site is built.
 - `src/content/docs/`: the documentation.
-- `public/brand/`: logo files.
+- `src/components/Mug.astro`: the mug on the landing page. Its label holds the live counter.
+- `public/brand/`: logo files, shown on the [brand page](https://jongleb.github.io/dartea/brand/).

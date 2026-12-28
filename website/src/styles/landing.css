@@ -21,14 +21,15 @@ body:has(.landing) footer {
 	gap: clamp(2rem, 5vw, 4rem);
 	align-items: center;
 	border-top: 0;
+	padding-block: clamp(2rem, 4vw, 3rem);
 }
 
 .landing h1 {
 	max-width: 12ch;
-	font-size: clamp(2.6rem, 6.4vw, 4.75rem);
-	font-weight: 780;
-	line-height: 1.02;
-	letter-spacing: -0.04em;
+	font-size: clamp(2.75rem, 6.6vw, 5rem);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: -0.025em;
 	text-wrap: balance;
 	color: var(--sl-color-white);
 }
@@ -36,9 +37,9 @@ body:has(.landing) footer {
 .landing h2 {
 	margin-bottom: 1rem;
 	font-size: clamp(1.5rem, 3vw, 2.25rem);
-	font-weight: 720;
-	line-height: 1.15;
-	letter-spacing: -0.025em;
+	font-weight: 700;
+	line-height: 1.12;
+	letter-spacing: -0.015em;
 	text-wrap: balance;
 	color: var(--sl-color-white);
 }
@@ -110,44 +111,91 @@ body:has(.landing) footer {
 }
 
 .landing .specimen {
-	border: 1px solid var(--sl-color-gray-5);
-	border-radius: 1rem;
-	overflow: hidden;
+	display: grid;
+	justify-items: center;
+	gap: 1.5rem;
+}
+
+.landing .cup {
+	position: relative;
+	width: min(100%, 27rem);
+}
+
+.landing .mug {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.mug-body {
+	fill: var(--dt-mug);
+}
+
+.mug-wall {
+	fill: var(--dt-mug-wall);
+}
+
+.mug-tea {
+	fill: var(--dt-tea);
+}
+
+.mug-label {
+	fill: var(--dt-label);
+}
+
+.mug-string {
+	fill: none;
+	stroke: var(--dt-label);
+	stroke-width: 4.5;
+	stroke-linecap: round;
 }
 
 .landing #specimen-app {
-	padding: clamp(1.5rem, 4vw, 2.75rem) 1rem;
-	font-size: clamp(3.5rem, 9vw, 6rem);
-	font-weight: 700;
-	line-height: 1;
+	position: absolute;
+	inset: 31% auto auto 55%;
+	width: 35%;
+	height: 35.3%;
+	transform: rotate(-7deg);
+	transform-origin: 50% 3%;
+	font: 700 clamp(3rem, 15vw, 4.75rem) / 1 var(--dt-display);
 	font-variant-numeric: tabular-nums;
-	color: var(--dt-action);
+	text-align: center;
+	color: var(--dt-on-label);
 }
 
 .landing #specimen-app > div {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	max-width: 24rem;
-	margin-inline: auto;
+	height: 100%;
+	padding-top: 14%;
 }
 
 .landing #specimen-app button {
+	position: absolute;
+	bottom: 8%;
 	display: grid;
 	place-items: center;
-	width: 3.5rem;
-	height: 3.5rem;
-	border: 1px solid var(--sl-color-gray-4);
-	border-radius: 0.75rem;
-	background: var(--sl-color-gray-6);
-	color: var(--sl-color-white);
-	font: 500 1.75rem/1 var(--sl-font);
+	width: 38%;
+	height: 2.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: 0.5rem;
+	background: var(--dt-mug);
+	color: var(--dt-counter);
+	font: 600 1.6rem/1 var(--dt-display);
 	cursor: pointer;
 	touch-action: manipulation;
 }
 
+.landing #specimen-app button:first-child {
+	left: 8%;
+}
+
+.landing #specimen-app button:last-child {
+	right: 8%;
+}
+
 .landing #specimen-app button:hover {
-	border-color: var(--sl-color-white);
+	background: var(--dt-tea);
+	color: #1f1204;
 }
 
 .landing #specimen-app button:active {
@@ -155,29 +203,17 @@ body:has(.landing) footer {
 }
 
 .landing .log {
-	min-height: 14.5rem;
-	padding: 1.25rem 1.5rem;
-	border-top: 1px solid var(--sl-color-gray-5);
-	background: var(--sl-color-gray-6);
+	min-height: 5.5rem;
+	max-width: 27rem;
 	font-size: 0.95rem;
+	text-align: center;
 }
 
 .landing #specimen-summary {
-	margin-top: 0.75rem;
+	margin-top: 0.25rem;
 	font-weight: 600;
 	color: var(--sl-color-white);
 	font-variant-numeric: tabular-nums;
-}
-
-.landing #specimen-writes {
-	margin-top: 0.25rem;
-	padding: 0;
-	list-style: none;
-	font: 0.875rem/1.5 var(--sl-font-mono);
-}
-
-.landing #specimen-writes li:first-child {
-	color: var(--dt-action);
 }
 
 .landing .pair {
@@ -272,7 +308,7 @@ body:has(.landing) footer {
 
 @media (min-width: 60rem) {
 	.landing .opening {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+		grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
 		min-height: min(44rem, calc(100dvh - var(--sl-nav-height)));
 	}
 

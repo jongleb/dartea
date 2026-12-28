@@ -27,7 +27,7 @@ export default defineConfig({
 				Hero: './src/components/Blank.astro',
 			},
 			favicon: '/favicon.svg',
-			customCss: ['@fontsource-variable/inter', '@fontsource-variable/jetbrains-mono', './src/styles/theme.css'],
+			customCss: ['@fontsource-variable/inter', '@fontsource-variable/outfit', '@fontsource-variable/jetbrains-mono', './src/styles/theme.css'],
 			social: [
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/jongleb/dartea' },
 				{ icon: 'npm', label: 'npm', href: 'https://www.npmjs.com/package/@dartea/cli' },
@@ -35,8 +35,25 @@ export default defineConfig({
 			editLink: { baseUrl: 'https://github.com/jongleb/dartea/edit/main/website/' },
 			lastUpdated: false,
 			expressiveCode: {
-				themes: ['github-dark-dimmed', 'github-light'],
-				styleOverrides: { borderRadius: '0.6rem' },
+				themes: ['everforest-dark', 'everforest-light'],
+				styleOverrides: {
+					borderRadius: '0.6rem',
+					borderColor: 'var(--sl-color-gray-5)',
+					codeBackground: 'var(--dt-code)',
+					frames: {
+						shadowColor: 'transparent',
+						terminalBackground: 'var(--dt-code)',
+						terminalTitlebarBackground: 'var(--dt-code)',
+						terminalTitlebarBorderBottomColor: 'transparent',
+						terminalTitlebarDotsForeground: 'var(--dt-tea)',
+						editorBackground: 'var(--dt-code)',
+						editorTabBarBackground: 'var(--dt-code)',
+						editorTabBarBorderBottomColor: 'var(--sl-color-gray-5)',
+						editorActiveTabBackground: 'var(--dt-code)',
+						editorActiveTabForeground: 'var(--sl-color-gray-2)',
+						editorActiveTabIndicatorBottomColor: 'var(--dt-tea)',
+					},
+				},
 			},
 			sidebar: [
 				{

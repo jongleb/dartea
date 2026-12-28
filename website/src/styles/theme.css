@@ -1,36 +1,58 @@
 :root {
-	--sl-color-accent-low: #3a2408;
+	--sl-color-accent-low: #3d2c12;
 	--sl-color-accent: #e8963a;
-	--sl-color-accent-high: #f9dcb8;
-	--sl-color-white: #ffffff;
-	--sl-color-gray-1: #e8eef7;
-	--sl-color-gray-2: #c3cddb;
-	--sl-color-gray-3: #8a97ab;
-	--sl-color-gray-4: #556176;
-	--sl-color-gray-5: #323b4b;
-	--sl-color-gray-6: #1b2230;
-	--sl-color-black: #0e131c;
+	--sl-color-accent-high: #f6c98d;
+	--sl-color-white: #fbf4e6;
+	--sl-color-gray-1: #efe7d6;
+	--sl-color-gray-2: #ccd6cc;
+	--sl-color-gray-3: #98aea3;
+	--sl-color-gray-4: #5d7f72;
+	--sl-color-gray-5: #28493f;
+	--sl-color-gray-6: #12332a;
+	--sl-color-black: #0b211b;
 	--dt-action: #e8963a;
 	--dt-on-action: #1f1204;
+	--dt-mug: #f6ecd9;
+	--dt-mug-wall: #d9c7a5;
+	--dt-label: #3f7d4e;
+	--dt-on-label: #fffaf0;
+	--dt-tea: #d97f22;
+	--dt-counter: #12332a;
+	--dt-code: #12332a;
+	--dt-bar: #4a6d60;
+	--dt-display: 'Outfit Variable', var(--sl-font);
 	--sl-font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--sl-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 :root[data-theme='light'] {
-	--sl-color-accent-low: #dcebdf;
-	--dt-action: #12332a;
-	--dt-on-action: #ffffff;
+	--sl-color-accent-low: #e2ecd9;
 	--sl-color-accent: #2b6a48;
-	--sl-color-accent-high: #12332a;
-	--sl-color-white: #0e131c;
-	--sl-color-gray-1: #1b2230;
-	--sl-color-gray-2: #323b4b;
-	--sl-color-gray-3: #556176;
-	--sl-color-gray-4: #8a97ab;
-	--sl-color-gray-5: #c3cddb;
-	--sl-color-gray-6: #eef2f7;
-	--sl-color-gray-7: #f7f9fc;
-	--sl-color-black: #ffffff;
+	--sl-color-accent-high: #1f5639;
+	--sl-color-white: #12332a;
+	--sl-color-gray-1: #1c4034;
+	--sl-color-gray-2: #365247;
+	--sl-color-gray-3: #5a6b60;
+	--sl-color-gray-4: #8a8a74;
+	--sl-color-gray-5: #e0d3b8;
+	--sl-color-gray-6: #f6ecd9;
+	--sl-color-gray-7: #fbf5e9;
+	--sl-color-black: #fffdf8;
+	--dt-action: #12332a;
+	--dt-on-action: #fbf4e6;
+	--dt-mug: #12332a;
+	--dt-mug-wall: #fffaf0;
+	--dt-label: #fffaf0;
+	--dt-on-label: #2b6a48;
+	--dt-counter: #f6ecd9;
+	--dt-code: #fbf5e9;
+	--dt-bar: #c2b592;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--dt-display);
 }
 
 [data-has-hero] .content-panel {
@@ -42,7 +64,7 @@
 }
 
 .sl-markdown-content h2 {
-	letter-spacing: -0.02em;
+	letter-spacing: -0.01em;
 }
 
 .bench {
@@ -80,7 +102,7 @@
 }
 
 .bench-bar {
-	background: var(--sl-color-gray-4);
+	background: var(--dt-bar);
 }
 
 .bench-row.ours .bench-bar {
@@ -90,6 +112,12 @@
 .bench-row.ours {
 	font-weight: 700;
 	color: var(--sl-color-white);
+}
+
+code,
+pre,
+kbd {
+	font-variant-ligatures: none;
 }
 
 .site-title img {
