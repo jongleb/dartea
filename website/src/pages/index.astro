@@ -91,22 +91,23 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>Every value knows its place</h2>
+			<h2>What changed? dartea already knows</h2>
 			<p class="lead">
-				The compiler reads your <code>view</code> and sees what can change and what cannot.
+				You press <code>+</code> and 12 becomes 13. Something has to find that number on the page.
 			</p>
-			<picture class="strings">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/how-it-updates-narrow.svg`} width="720" height="950" />
+			<picture class="difference">
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="620" height="1080" />
 				<img
-					src={`${base}brand/how-it-updates.svg`}
-					width="1300"
-					height="520"
-					alt="Three steps. You write a view in Elm syntax. dartea makes a page once, with a hole for the value. A click fills the hole and nothing else moves."
+					src={`${base}brand/what-changed.svg`}
+					width="1240"
+					height="540"
+					alt="After one click a virtual DOM builds 6 pieces and compares 6 to find the number that changed. dartea found the hole for that number at compile time and writes it there."
 				/>
 			</picture>
 			<p class="lead">
-				When 12 becomes 13, dartea writes that one text. A virtual DOM would build 6 nodes and compare 6
-				to find that same number.
+				A <strong>hole</strong> is a spot on the page that can change. dartea finds every hole while it compiles, so the browser never
+				has to look for them. On a bigger page a virtual DOM builds and compares more. dartea looks only at
+				the holes.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>

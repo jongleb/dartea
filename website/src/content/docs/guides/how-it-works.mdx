@@ -13,6 +13,11 @@ Elm's `Html` is a library, so its compiler cannot see what a `view` builds. Ever
 
 dartea ships its own `Html`, compiler and runtime together. That lets the compiler read the **shape** of a `view` at compile time.
 
+<picture>
+  <source media="(max-width: 45rem)" srcset="/dartea/brand/how-it-updates-narrow.svg" />
+  <img src="/dartea/brand/how-it-updates.svg" width="1300" height="520" alt="Three steps. You write a view in Elm syntax. dartea makes a page once, with a hole for the value. A click fills the hole and nothing else moves." />
+</picture>
+
 <CardGrid>
   <Card title="Template" icon="document">
     The static part of the view: tags, fixed attributes, fixed text. It becomes one DOM template, created once and cloned.

@@ -216,7 +216,7 @@ body:has(.landing) footer {
 	font-variant-numeric: tabular-nums;
 }
 
-.landing .strings img {
+.landing .difference img {
 	display: block;
 	width: 100%;
 	height: auto;

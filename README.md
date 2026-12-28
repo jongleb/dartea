@@ -19,16 +19,18 @@
 - **Your packages come along.** dartea reads `elm.json` and installs what it names.
 - **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## Every value knows its place
+## What changed? dartea already knows
+
+You press `+` and 12 becomes 13. Something has to find that number on the page.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates-narrow.svg">
-    <img alt="Three steps. You write a view in Elm syntax. dartea makes a page once, with a hole for the value. A click fills the hole and nothing else moves." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates.svg" width="100%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
+    <img alt="After one click a virtual DOM builds 6 pieces and compares 6 to find the number that changed. dartea found the hole for that number at compile time and writes it there." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-The compiler reads your `view` and sees what can change and what cannot. When 12 becomes 13, dartea writes that one text. A virtual DOM would build 6 nodes and compare 6 to find that same number. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+A **hole** is a spot on the page that can change. dartea finds every hole while it compiles, so the browser never has to look for them. On a bigger page a virtual DOM builds and compares more. dartea looks only at the holes. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
