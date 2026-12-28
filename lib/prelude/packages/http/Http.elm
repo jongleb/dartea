@@ -9,14 +9,19 @@
 
 module Http exposing
     ( Body, Error(..), Expect, Header, Metadata, Part, Progress(..), Resolver
-    , Response(..), cancel, emptyBody, expectJson, expectString
-    , expectStringResponse, expectWhatever, fractionReceived, fractionSent, get
-    , header, jsonBody, multipartBody, post, request, riskyRequest, riskyTask
-    , stringBody, stringPart, stringResolver, task, track
+    , Response(..), bytesBody, bytesPart, bytesResolver, cancel, emptyBody
+    , expectBytes, expectBytesResponse, expectJson, expectString
+    , expectStringResponse, expectWhatever, fileBody, filePart
+    , fractionReceived, fractionSent, get, header, jsonBody, multipartBody
+    , post, request, riskyRequest, riskyTask, stringBody, stringPart
+    , stringResolver, task, track
     )
 
 import Basics exposing (..)
+import Bytes exposing (Bytes)
+import Bytes.Decode as Bytes
 import Dict exposing (Dict)
+import File exposing (File)
 import Json.Decode as Decode
 import Json.Encode as Encode
 import List
@@ -133,14 +138,19 @@ stringBody =
     Elm.Kernel.Http.pair
 
 
+bytesBody : String -> Bytes -> Body
+bytesBody =
+    Elm.Kernel.Http.pair
+
+
+fileBody : File -> Body
+fileBody =
+    Elm.Kernel.Http.pair ""
+
+
 multipartBody : List Part -> Body
 multipartBody parts =
-    stringBody "" (formData parts)
-
-
-formData : List Part -> String
-formData =
-    Elm.Kernel.Http.toFormData
+    Elm.Kernel.Http.pair "" (Elm.Kernel.Http.toFormData parts)
 
 
 type Part
@@ -150,6 +160,16 @@ type Part
 stringPart : String -> String -> Part
 stringPart =
     Elm.Kernel.Http.pair
+
+
+filePart : String -> File -> Part
+filePart =
+    Elm.Kernel.Http.pair
+
+
+bytesPart : String -> String -> Bytes -> Part
+bytesPart key mime bytes =
+    Elm.Kernel.Http.pair key (Elm.Kernel.Http.bytesToBlob mime bytes)
 
 
 type Expect msg
@@ -169,9 +189,17 @@ expectJson toMsg decoder =
                 Result.mapError Decode.errorToString (Decode.decodeString decoder string)
 
 
+expectBytes : (Result Error a -> msg) -> Bytes.Decoder a -> Expect msg
+expectBytes toMsg decoder =
+    expectBytesResponse toMsg <|
+        resolve <|
+            \bytes ->
+                Result.fromMaybe "unexpected bytes" (Bytes.decode decoder bytes)
+
+
 expectWhatever : (Result Error () -> msg) -> Expect msg
 expectWhatever toMsg =
-    expectStringResponse toMsg (resolve (\_ -> Ok ()))
+    expectBytesResponse toMsg (resolve (\_ -> Ok ()))
 
 
 resolve : (body -> Result String a) -> Response body -> Result Error a
@@ -203,25 +231,25 @@ type Error
 
 expectStringResponse : (Result x a -> msg) -> (Response String -> Result x a) -> Expect msg
 expectStringResponse toMsg toResult =
-    expectWith (responseOf >> toResult >> toMsg)
+    Elm.Kernel.Http.expect "" identity (responseOf >> toResult >> toMsg)
 
 
-expectWith : (Raw -> msg) -> Expect msg
-expectWith =
-    Elm.Kernel.Http.expect
+expectBytesResponse : (Result x a -> msg) -> (Response Bytes -> Result x a) -> Expect msg
+expectBytesResponse toMsg toResult =
+    Elm.Kernel.Http.expect "arraybuffer" Elm.Kernel.Http.toDataView (responseOf >> toResult >> toMsg)
 
 
-type alias Raw =
+type alias Raw body =
     { kind : String
     , url : String
     , statusCode : Int
     , statusText : String
     , headers : List ( String, String )
-    , body : String
+    , body : body
     }
 
 
-responseOf : Raw -> Response String
+responseOf : Raw body -> Response body
 responseOf raw =
     let
         metadata =
@@ -346,9 +374,9 @@ type Resolver x a
 
 stringResolver : (Response String -> Result x a) -> Resolver x a
 stringResolver toResult =
-    resolverWith (responseOf >> toResult)
+    Elm.Kernel.Http.expect "" identity (responseOf >> toResult)
 
 
-resolverWith : (Raw -> Result x a) -> Resolver x a
-resolverWith =
-    Elm.Kernel.Http.expect
+bytesResolver : (Response Bytes -> Result x a) -> Resolver x a
+bytesResolver toResult =
+    Elm.Kernel.Http.expect "arraybuffer" Elm.Kernel.Http.toDataView (responseOf >> toResult)

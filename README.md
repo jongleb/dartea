@@ -72,7 +72,7 @@ We took 15 open source projects that Elm 0.19.1 builds and gave them to dartea u
 | [elm-playground](https://github.com/evancz/elm-playground) | Pictures, animations and games |
 | [list-extra](https://github.com/elm-community/list-extra) | More functions for lists |
 
-Not there yet: `Bytes` and `File` bodies in `elm/http`, and `elm-explorations/markdown`. [The full list](https://jongleb.github.io/dartea/guides/coming-from-elm/#standard-library) goes package by package. New packages live [on npm](https://jongleb.github.io/dartea/guides/packages/).
+Not there yet: `elm-explorations/markdown`. [The full list](https://jongleb.github.io/dartea/guides/coming-from-elm/#standard-library) goes package by package. New packages live [on npm](https://jongleb.github.io/dartea/guides/packages/).
 
 ## Speed
 

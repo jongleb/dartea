@@ -72,7 +72,7 @@ type unary =
   | Url_percent_encode [@rename "Url.percentEncode"]
   | Url_percent_decode [@rename "Url.percentDecode"]
   | Http_to_form_data [@rename "Http.toFormData"]
-  | Http_expect [@rename "Http.expect"]
+  | Http_to_data_view [@rename "Http.toDataView"]
   | Http_request [@rename "Http.request"]
   | Http_cancel [@rename "Http.cancel"]
   | Http_to_task [@rename "Http.toTask"]
@@ -154,6 +154,7 @@ type binary =
   | Browser_replace_url [@rename "Browser.replaceUrl"]
   | Browser_go [@rename "Browser.go"]
   | Http_pair [@rename "Http.pair"]
+  | Http_bytes_to_blob [@rename "Http.bytesToBlob"]
   | Http_track [@rename "Http.track"]
   | Task_and_then [@rename "Task.andThen"]
   | Task_on_error [@rename "Task.onError"]
@@ -236,6 +237,7 @@ type binary =
 [@@deriving enumerate, to_string]
 
 type ternary =
+  | Http_expect [@rename "Http.expect"]
   | Random_generate [@rename "Random.generate"]
   | Dom_node [@rename "VirtualDom.node"]
   | Dom_keyed_node [@rename "VirtualDom.keyedNode"]
