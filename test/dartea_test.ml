@@ -58,6 +58,7 @@ let suite =
          "test_transport_laws" >::: Dartea_test_transport_laws.suite;
          "test_form_laws" >::: Dartea_test_form_laws.suite;
          "test_worker_laws" >::: Dartea_test_worker_laws.suite;
+         "test_tracker_laws" >::: Dartea_test_tracker_laws.suite;
          "test_rewrite_laws" >::: Dartea_test_rewrite_laws.suite;
          "test_signature_laws" >::: Dartea_test_signature_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;

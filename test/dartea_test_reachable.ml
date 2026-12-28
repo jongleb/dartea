@@ -17,9 +17,9 @@ let expected =
     "currying 18/18 declarations, 1363/1363 bytes";
     "elm_code 129/129 declarations, 23141/23141 bytes";
     "fib 6/6 declarations, 843/843 bytes";
-    "http 123/128 declarations, 23312/23618 bytes";
+    "http 120/125 declarations, 23321/23627 bytes";
     "spa 120/125 declarations, 33522/33828 bytes";
-    "todomvc 150/150 declarations, 29071/29071 bytes";
+    "todomvc 150/150 declarations, 29109/29109 bytes";
     "webgl 117/117 declarations, 34173/34173 bytes";
   ]
 

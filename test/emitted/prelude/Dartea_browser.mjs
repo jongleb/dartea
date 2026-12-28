@@ -217,30 +217,24 @@ const $$Browser$getElement = (id) =>
     };
   });
 
-const $$Http$requests = new Map();
-const $$Http$watchers = new Map();
-
 const $$Http$headerList = (headers) => {
   let made = 0;
   for (const [name, value] of [...headers].toReversed()) made = { hd: [name, value], tl: made };
   return made;
 };
 
-const $$Http$notify = (tracker, progress) => {
-  for (const send of $$Http$watchers.get(tracker) ?? []) send(progress);
-};
-
-const $$Http$receive = async (response, tracker) => {
-  if (tracker === undefined || response.body === null) return response.text();
-  const size = response.headers.get("content-length");
-  const total = size === null ? "Nothing" : { _0: Number(size) };
+const $$Http$receive = async (response, notify) => {
+  if (notify === undefined) return response.text();
+  const total = Number(response.headers.get("content-length"));
+  const size = total === 0 ? "Nothing" : { _0: total };
   const chunks = [];
   let received = 0;
-  for await (const chunk of response.body) {
+  for await (const chunk of response.body ?? []) {
     chunks.push(chunk);
     received += chunk.length;
-    $$Http$notify(tracker, { TAG: "Receiving", _0: { received, size: total } });
+    notify({ TAG: "Receiving", _0: { received, size } });
   }
+  if (received === 0) notify({ TAG: "Receiving", _0: { received, size } });
   return new Blob(chunks).text();
 };
 
@@ -280,22 +274,18 @@ const $$Http$kind = (problem, controller) => {
   return "network";
 };
 
-const $$Http$send = async (request, outer) => {
-  const controller = new AbortController();
-  const tracker = request.tracker === "Nothing" ? undefined : request.tracker._0;
-  if (tracker !== undefined) $$Http$requests.set(tracker, controller);
+const $$Http$send = async (request, controller, outer, notify) => {
   try {
-    const response = await fetch(request.url, $$Http$options(request, controller, outer));
-    if (tracker !== undefined) {
-      const sent = request.body === null ? 0 : String(request.body.content).length;
-      $$Http$notify(tracker, { TAG: "Sending", _0: { sent, size: sent } });
+    const options = $$Http$options(request, controller, outer);
+    const response = await fetch(request.url, options);
+    if (notify !== undefined && options.body !== undefined) {
+      const { size } = await new Response(options.body).blob();
+      notify({ TAG: "Sending", _0: { sent: size, size } });
     }
-    const body = await $$Http$receive(response, tracker);
+    const body = await $$Http$receive(response, notify);
     return $$Http$raw(response.ok ? "good" : "bad", request.url, response, body);
   } catch (problem) {
     return $$Http$raw($$Http$kind(problem, controller), request.url, undefined, "");
-  } finally {
-    if ($$Http$requests.get(tracker) === controller) $$Http$requests.delete(tracker);
   }
 };
 
@@ -312,35 +302,38 @@ const $$Http$expect = (toMsg) => toMsg;
 
 const $$Http$request = (request) => ({
   TAG: "Perform",
-  _0: async (dispatch) => {
-    const raw = await $$Http$send(request);
+  _0: async (dispatch, { requests, watchers }) => {
+    const controller = new AbortController();
+    const tracker = request.tracker === "Nothing" ? undefined : request.tracker._0;
+    if (tracker !== undefined) requests.set(tracker, controller);
+    const notify = tracker === undefined ? undefined : (progress) => watchers.get(tracker)?.(progress);
+    const raw = await $$Http$send(request, controller, undefined, notify);
+    if (requests.get(tracker) === controller) requests.delete(tracker);
     if (raw.kind !== "cancelled") dispatch(request.expect(raw));
   },
 });
 
 const $$Http$cancel = (tracker) => ({
   TAG: "Perform",
-  _0: () => {
-    $$Http$requests.get(tracker)?.abort();
-    $$Http$requests.delete(tracker);
+  _0: (_dispatch, { requests }) => {
+    requests.get(tracker)?.abort();
+    requests.delete(tracker);
   },
 });
 
 const $$Http$track = (tracker, toMsg) => ({
   TAG: "Listen",
   _0: "Http.track:" + tracker,
-  _1: (emit) => {
-    const found = $$Http$watchers.get(tracker) ?? new Set();
-    found.add(emit);
-    $$Http$watchers.set(tracker, found);
-    return () => found.delete(emit);
+  _1: (emit, { watchers }) => {
+    watchers.set(tracker, emit);
+    return () => watchers.delete(tracker);
   },
   _2: (dispatch, progress) => dispatch(toMsg(progress)),
   _3: "Reversed",
 });
 
 const $$Http$toTask = (request) => async (signal) => {
-  const outcome = request.expect(await $$Http$send(request, signal));
+  const outcome = request.expect(await $$Http$send(request, new AbortController(), signal));
   if (outcome.TAG === "Ok") return outcome._0;
   throw outcome._0;
 };

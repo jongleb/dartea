@@ -3,19 +3,18 @@ module Platform.Cmd exposing (Cmd, batch, map, none)
 import List
 
 
+type Wires
+    = Wires
+
+
 type alias Effect msg =
-    (msg -> ()) -> ()
-
-
-type Parcel
-    = Parcel
+    (msg -> ()) -> Wires -> ()
 
 
 type Cmd msg
     = None
     | Batch (List (Cmd msg))
     | Perform (Effect msg)
-    | Send Parcel
 
 
 none : Cmd msg
@@ -38,7 +37,4 @@ map tagger command =
             Batch (List.map (map tagger) commands)
 
         Perform run ->
-            Perform (\dispatch -> run (\value -> dispatch (tagger value)))
-
-        Send parcel ->
-            Send parcel
+            Perform (\dispatch wires -> run (\value -> dispatch (tagger value)) wires)

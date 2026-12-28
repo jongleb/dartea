@@ -1,5 +1,8 @@
 open QCheck2
 
+(** What the programs of a law stand on: packages of Elm, and JavaScript that runs before them. *)
+type ground = { packages : (string * string) list; indirect : (string * string) list; opening : string; pause : int  (** Milliseconds. *) }
+
 (** A program without a page, and what JavaScript does with it. *)
 type worker = { program : string; script : string }
 
@@ -171,11 +174,13 @@ let count = Sample.setting "DARTEA_WORKER_LAWS" ~default:20
 
 let names = List.init count (Printf.sprintf "W%d")
 
-let heard ~folder ~opened workers =
+let heard ~ground ~folder ~opened workers =
   Sample.written ~folder ~path:"run.js"
     (Printf.sprintf
        {|console.warn = () => {};
-const tick = () => new Promise((settle) => setTimeout(settle, 100));
+const main = async () => {
+%s
+const tick = () => new Promise((settle) => setTimeout(settle, %d));
 const run = async (Program, script) => {
   const heard = [];
   const told = [];
@@ -192,9 +197,12 @@ const run = async (Program, script) => {
   }
   return told.join(" | ");
 };
-Promise.all([
-%s]).then((all) => { console.log(all.join("\n")); process.exit(0); });
+return Promise.all([
+%s]);
+};
+main().then((all) => { console.log(all.join("\n")); process.exit(0); });
 |}
+       ground.opening ground.pause
        (String.concat ""
           (List.map2
              (fun name { script; _ } ->
@@ -203,21 +211,27 @@ Promise.all([
   Dartea_test_elm_laws.output (Printf.sprintf "cd %s && perl -e 'alarm 20; exec @ARGV' node run.js 2>&1" (Filename.quote folder))
   |> Result.fold ~ok:(String.split_on_char '\n') ~error:(Test.fail_reportf "%s")
 
-let by_elm ~elm workers =
+let by_elm ~elm ~ground workers =
   let folder = Sample.folder () in
   Sample.written ~folder ~path:"elm.json"
-    {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
-  "dependencies": { "direct": { "elm/core": "1.0.5", "elm/json": "1.1.3" }, "indirect": {} },
-  "test-dependencies": { "direct": {}, "indirect": {} } }|};
+    (let listed packages =
+       String.concat ", " (List.map (fun (package, version) -> Printf.sprintf "%S: %S" package version) packages)
+     in
+     Printf.sprintf
+       {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
+  "dependencies": { "direct": { "elm/core": "1.0.5", "elm/json": "1.1.3"%s }, "indirect": { %s } },
+  "test-dependencies": { "direct": {}, "indirect": {} } }|}
+       (String.concat "" (List.map (fun package -> ", " ^ listed [ package ]) ground.packages))
+       (listed ground.indirect));
   let file name = Printf.sprintf "src/%s.elm" name in
   List.iter2 (fun name { program; _ } -> Sample.written ~folder ~path:(file name) program) names workers;
   Dartea_test_elm_laws.output
     (Printf.sprintf "cd %s && %s make %s --output=elm.js 2>&1" (Filename.quote folder) (Filename.quote elm)
        (String.concat " " (List.map file names)))
   |> Result.iter_error (Test.fail_reportf "%s");
-  heard ~folder ~opened:(Printf.sprintf "require(\"./elm.js\").Elm.%s") workers
+  heard ~ground ~folder ~opened:(Printf.sprintf "require(\"./elm.js\").Elm.%s") workers
 
-let by_dartea ~size workers =
+let by_dartea ~size ~ground workers =
   let folder = Sample.folder () in
   List.iter2
     (fun name { program; _ } ->
@@ -232,11 +246,11 @@ let by_dartea ~size workers =
       |> Dartea.Delivery.produce ~delivery:(module Dartea.Delivery.Script) ~output:(name ^ ".js") ~size
       |> List.iter (fun (file : Dartea.Delivery.file) -> Sample.written ~folder ~path:file.path file.content))
     names workers;
-  heard ~folder
+  heard ~ground ~folder
     ~opened:(fun name -> Printf.sprintf "(require(\"./%s.js\"), globalThis.Dartea.%s)" name name)
     workers
 
-let agree ~name one other =
+let agree ~name ~gen_worker one other =
   let gen = Gen.no_shrink (Gen.flatten_list (List.map gen_worker names)) in
   Test.make ~name ~count:1 gen (fun workers ->
       List.combine workers (List.combine (one workers) (other workers) |> List.filteri (fun at _ -> at < count))
@@ -246,8 +260,10 @@ let agree ~name one other =
       true)
 
 let suite =
+  let ground = { packages = []; indirect = []; opening = ""; pause = 100 } in
   Sample.seeded
-    (agree ~name:"a worker answers the same when minified" (by_dartea ~size:Readable) (by_dartea ~size:Minified)
+    (agree ~name:"a worker answers the same when minified" ~gen_worker (by_dartea ~size:Readable ~ground)
+       (by_dartea ~size:Minified ~ground)
     :: Option.fold ~none:[]
-         ~some:(fun elm -> [ agree ~name:"a worker tells its ports what Elm's does" (by_elm ~elm) (by_dartea ~size:Readable) ])
+         ~some:(fun elm -> [ agree ~name:"a worker tells its ports what Elm's does" ~gen_worker (by_elm ~elm ~ground) (by_dartea ~size:Readable ~ground) ])
          (Sys.getenv_opt "DARTEA_ELM"))
