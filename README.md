@@ -24,11 +24,11 @@
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="You add Mint to the cart. A virtual DOM checks all 20 pieces of the page to find the 2 that changed. dartea fills 2 holes, which the compiler marked in advance." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="You add Mint to the cart. A virtual DOM checks all 11 pieces of the page. With lazy around the products it makes 6 checks. dartea checks 2 holes, with no lazy or memo to add." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-A **hole** is a spot on the page that can change. The compiler finds the holes in your `view` before the app runs. After a click there is nothing to search for: new values go into their holes, the rest of the page stays as it is. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+A **hole** is a spot on the page that can change. The compiler finds the holes in your `view` before the app runs, so after a click only they are checked. With a virtual DOM you get close to that by hand, wrapping parts of the page in `lazy` or `memo`. Here it is the default. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
