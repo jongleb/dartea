@@ -10,7 +10,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'dartea',
-			description: 'An Elm compiler. Modern JavaScript output. No virtual DOM.',
+			description: 'A compiler for TEA apps in Elm syntax. Modern JavaScript output. No virtual DOM.',
 			logo: {
 				light: './src/assets/lockup-light.svg',
 				dark: './src/assets/lockup-dark.svg',

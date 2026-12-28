@@ -216,14 +216,40 @@ body:has(.landing) footer {
 	font-variant-numeric: tabular-nums;
 }
 
-.landing .pair {
+.landing .updates {
 	display: grid;
 	gap: 1rem;
 	margin-bottom: 1.5rem;
 }
 
-.landing .pair > * {
-	min-width: 0;
+.landing .updates img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.landing .apps {
+	margin: 0;
+}
+
+.landing .apps > div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0 1.5rem;
+	padding-block: 0.7rem;
+	border-bottom: 1px solid var(--sl-color-gray-5);
+}
+
+.landing .apps dd {
+	margin: 0;
+}
+
+.landing .apps a {
+	color: var(--sl-color-white);
+	font-weight: 600;
+	text-underline-offset: 0.25em;
+	text-decoration-color: var(--sl-color-accent);
 }
 
 .landing .split {
@@ -316,8 +342,8 @@ body:has(.landing) footer {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.landing .pair {
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	.landing .updates {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.landing .split {

@@ -18,6 +18,5 @@ export const build = (source: string) => {
 	return {
 		script: contentOf(verdict.program, 'app.js'),
 		licence: contentOf(verdict.program, 'dartea.LICENSE.txt'),
-		main: contentOf(verdict.modules, 'Main.mjs'),
 	};
 };

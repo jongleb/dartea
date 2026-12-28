@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://jongleb.github.io/dartea/">
-    <img alt="dartea. Elm, compiled for today's browser" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-banner.svg" width="100%">
+    <img alt="dartea. TEA, compiled for today's browser" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-banner.svg" width="100%">
   </a>
 </p>
 
@@ -13,40 +13,22 @@
 
 # dartea
 
-A compiler for the Elm language, written in OCaml. It takes the Elm you already write and produces small, fast, modern JavaScript.
+**A compiler for TEA apps in Elm syntax.** TEA is The Elm Architecture: a model, an update and a view. Bring the app you have, dartea turns it into small, fast, modern JavaScript.
 
-- **The same Elm.** Same syntax, types, architecture and friendly error messages.
-- **Modern output.** ES modules, `const`, arrow functions, `async` and `fetch`. Code your program never reaches is left out.
-- **No virtual DOM diff.** The compiler sees the shape of every `view`, so an update writes only the values that changed.
+- **Your code stays as it is.** All of Elm syntax, the same types, the same friendly error messages.
+- **Your packages come along.** dartea reads `elm.json` and installs what it names.
+- **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## At a glance
+## Only the number changes
 
-You write a view:
+A counter goes from 12 to 13. This is what the browser has to do:
 
-```elm
-view model =
-    div []
-        [ button [ onClick Decrement ] [ text "-" ]
-        , text (String.fromInt model)
-        , button [ onClick Increment ] [ text "+" ]
-        ]
-```
+<p align="center">
+  <img alt="With a virtual DOM: 6 nodes built, 6 compared, 1 text written" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/update-virtual-dom.svg" width="49%">
+  <img alt="With dartea: 0 nodes built, 1 text written" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/update-dartea.svg" width="49%">
+</p>
 
-The `div` and the buttons become a template that is cloned once. This is the code dartea writes for every later update:
-
-```js
-const $$r0 = ($$b, $$put, $$v) => {
-  const model$1 = $$v.a0;
-  $$put($$b, 0, Decrement);
-  if ($$b.deps[0] !== model$1) {
-    $$b.deps[0] = model$1;
-    $$put($$b, 1, $$String.fromInt(model$1));
-  }
-  $$put($$b, 2, Increment);
-};
-```
-
-The number is compared with the last one and written only when it changed. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/) tells the rest.
+The compiler reads your `view`, keeps the fixed part as a template and remembers where the values go. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
@@ -68,13 +50,27 @@ Open `index.html` in a browser. Binaries are published for macOS and for Linux w
 
 Add `--minify` to a page or a script for production. All commands are in the [reference](https://jongleb.github.io/dartea/reference/cli/).
 
-## An existing Elm project
+## Bring your app
 
-dartea reads `elm.json`. Run `npx dartea install`, then `npx dartea make`. Packages written in plain Elm work as they are.
+In the folder with your `elm.json`:
 
-Not there yet: `Process`, time zones in `elm/time`, `Bytes` and `File` bodies in `elm/http`, and `elm-explorations/markdown`. [Coming from Elm](https://jongleb.github.io/dartea/guides/coming-from-elm/) has the full list.
+```sh
+npx dartea install
+npx dartea make src/Main.elm --output index.html
+```
 
-New packages live on npm. [Packages](https://jongleb.github.io/dartea/guides/packages/) shows how to install and publish them.
+We took 15 open source projects that Elm 0.19.1 builds and gave them to dartea unchanged. 14 build. The other one, `elm-spa-example`, needs `elm-explorations/markdown`. Some of the 14:
+
+| Project | What it is |
+| --- | --- |
+| [elm-todomvc](https://github.com/evancz/elm-todomvc) | The TodoMVC application |
+| [kite](https://github.com/erkal/kite) | An editor for graphs |
+| [elmboy](https://github.com/Malax/elmboy) | A Game Boy emulator |
+| [elm-ui](https://github.com/mdgriffith/elm-ui) | Layout and style without CSS |
+| [elm-playground](https://github.com/evancz/elm-playground) | Pictures, animations and games |
+| [list-extra](https://github.com/elm-community/list-extra) | More functions for lists |
+
+Not there yet: `Process`, time zones in `elm/time`, `Bytes` and `File` bodies in `elm/http`, and `elm-explorations/markdown`. [The full list](https://jongleb.github.io/dartea/guides/coming-from-elm/#standard-library) goes package by package. New packages live [on npm](https://jongleb.github.io/dartea/guides/packages/).
 
 ## Speed
 

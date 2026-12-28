@@ -1,8 +1,8 @@
 {
   "name": "@dartea/cli",
   "version": "0.0.0",
-  "description": "Elm compiler. Modern JavaScript output. No virtual DOM.",
-  "keywords": ["elm", "compiler", "javascript"],
+  "description": "Compiler for TEA apps in Elm syntax. Modern JavaScript output. No virtual DOM.",
+  "keywords": ["elm", "tea", "compiler", "javascript"],
   "homepage": "https://github.com/jongleb/dartea",
   "bugs": "https://github.com/jongleb/dartea/issues",
   "repository": {

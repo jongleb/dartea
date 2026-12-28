@@ -11,11 +11,16 @@ import '../styles/playground.css';
 import '../styles/landing.css';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const { script, main } = build(counter);
-const view = counter.slice(counter.indexOf('view :'), counter.indexOf('main :')).trim();
-const template = main.slice(main.indexOf('const $$form0'), main.indexOf('const update')).trim();
+const { script } = build(counter);
 const verdict = compile(mismatch);
 const reports = verdict.kind === 'refused' ? verdict.reports : [];
+const apps = [
+	{ name: 'elm-todomvc', href: 'https://github.com/evancz/elm-todomvc', what: 'The TodoMVC application' },
+	{ name: 'kite', href: 'https://github.com/erkal/kite', what: 'An editor for graphs' },
+	{ name: 'elmboy', href: 'https://github.com/Malax/elmboy', what: 'A Game Boy emulator' },
+	{ name: 'elm-ui', href: 'https://github.com/mdgriffith/elm-ui', what: 'Layout and style without CSS' },
+	{ name: 'elm-playground', href: 'https://github.com/evancz/elm-playground', what: 'Pictures, animations and games' },
+];
 const tasks = [
 	{ href: 'guides/coming-from-elm/', task: 'Try dartea on an Elm project', answer: 'Two commands in the folder with your elm.json. No code changes.' },
 	{ href: 'guides/examples/', task: 'Learn from examples', answer: 'Nine programs to open, change and share, from a counter to TodoMVC.' },
@@ -29,19 +34,19 @@ const tasks = [
 <StarlightPage
 	frontmatter={{
 		title: 'dartea',
-		description: 'An Elm compiler. Modern JavaScript output. No virtual DOM.',
+		description: 'A compiler for TEA apps in Elm syntax. Modern JavaScript output. No virtual DOM.',
 		template: 'splash',
 		hero: {},
-		head: [{ tag: 'title', content: 'dartea, an Elm compiler with no virtual DOM' }],
+		head: [{ tag: 'title', content: 'dartea, TEA compiled for today’s browser' }],
 	}}
 >
 	<div class="landing not-content">
 		<section class="opening">
 			<div class="pitch">
-				<h1 id="_top">Elm, compiled for today’s browser</h1>
+				<h1 id="_top">TEA, compiled for today’s browser</h1>
 				<p>
-					dartea is an Elm compiler written in OCaml. Your code, its types and its error messages stay the same.
-					The output is modern JavaScript that updates the page without a virtual DOM.
+					TEA is The Elm Architecture: a model, an update and a view. You write it in Elm syntax, dartea compiles it to
+					modern JavaScript that updates the page without a virtual DOM.
 				</p>
 				<div class="actions">
 					<a class="action primary" href={`${base}playground/`}>Open the playground</a>
@@ -54,7 +59,7 @@ const tasks = [
 					<div id="specimen-app"></div>
 				</div>
 				<div class="log">
-					<p>The mug stays. Only the number on the label is written. This is Elm, compiled by dartea.</p>
+					<p>The mug stays. Only the number on the label is written. It is a TEA program, compiled by dartea.</p>
 					<p id="specimen-summary" role="status">Text writes: 0. Nodes created: 0.</p>
 				</div>
 			</div>
@@ -86,17 +91,38 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>The view becomes a template</h2>
+			<h2>Only the number changes</h2>
 			<p class="lead">
-				The compiler reads the shape of <code>view</code>. The <code>div</code> and the buttons go into one template that is cloned once.
-				The number is a hole with a direct link to its DOM node. On an update the runtime compares <code>model</code> with
-				the last one and writes the text only when it changed.
+				A counter goes from 12 to 13. The compiler has read your <code>view</code>, kept the fixed part as a template and
+				remembered where the number goes. So there is no tree to build and nothing to compare it with.
 			</p>
-			<div class="pair">
-				<Code code={view} lang="elm" title="Main.elm" />
-				<Code code={template} lang="js" title="Main.mjs" wrap />
+			<div class="updates">
+				<img src={`${base}brand/update-virtual-dom.svg`} width="600" height="560" alt="With a virtual DOM: 6 nodes built, 6 compared, 1 text written" />
+				<img src={`${base}brand/update-dartea.svg`} width="600" height="560" alt="With dartea: 0 nodes built, 1 text written" />
 			</div>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
+		</section>
+
+		<section class="split">
+			<div>
+				<h2>Bring your app</h2>
+				<p class="lead">
+					All of Elm syntax, the same types, your <code>elm.json</code> and the packages it names. We gave dartea 15 open
+					source projects that Elm 0.19.1 builds, unchanged. 14 build.
+				</p>
+				<p class="fine">
+					The other one needs <code>elm-explorations/markdown</code>.{' '}
+					<a href={`${base}guides/coming-from-elm/#standard-library`}>What is ready and what is missing</a>
+				</p>
+			</div>
+			<dl class="apps">
+				{apps.map(({ name, href, what }) => (
+					<div>
+						<dt><a href={href}>{name}</a></dt>
+						<dd>{what}</dd>
+					</div>
+				))}
+			</dl>
 		</section>
 
 		<section class="split">

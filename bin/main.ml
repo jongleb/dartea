@@ -241,7 +241,7 @@ let make_command =
     Cmdliner.Term.(const make $ target $ output $ size)
 
 let dartea =
-  let doc = "an independent compiler for the Elm language" in
+  let doc = "an independent compiler for TEA apps in Elm syntax" in
   Cmdliner.Cmd.group (Cmdliner.Cmd.info "dartea" ~version:"0.3.6" ~doc)
     [ init_command; make_command; install_command; publish_command ]
 
