@@ -161,8 +161,8 @@ let rec explicit (e : Codegen_js.Ast.expr) =
     | Literal Null -> "null"
     | Identifier name -> name
     | Binary { left; op; right } ->
-        explicit left ^ Codegen_js.To_string.binop_to_string op ^ explicit right
-    | Unary { op; arg } -> Codegen_js.To_string.unop_to_string op ^ explicit arg
+        explicit left ^ Codegen_js.Ast.string_of_binop op ^ explicit right
+    | Unary { op; arg } -> Codegen_js.Ast.string_of_unop op ^ explicit arg
     | Call { callee = Member { object_; property; computed }; args } ->
         explicit_member object_ property computed ^ "(" ^ listed args ^ ")"
     | Call { callee; args } -> explicit callee ^ "(" ^ listed args ^ ")"

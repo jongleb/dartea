@@ -1,26 +1,5 @@
 module J = Ast
 
-let reserved_words =
-  [
-    "abstract"; "arguments"; "await"; "boolean"; "break"; "byte"; "case";
-    "catch"; "char"; "class"; "const"; "continue"; "debugger"; "default";
-    "delete"; "do"; "double"; "else"; "enum"; "eval"; "export"; "extends";
-    "false"; "final"; "finally"; "float"; "for"; "function"; "goto"; "if";
-    "implements"; "import"; "in"; "instanceof"; "int"; "interface"; "let";
-    "long"; "native"; "new"; "null"; "package"; "private"; "protected";
-    "public"; "return"; "short"; "static"; "super"; "switch"; "synchronized";
-    "this"; "throw"; "throws"; "transient"; "true"; "try"; "typeof"; "var";
-    "void"; "volatile"; "while"; "with"; "yield"; "Array"; "Object"; "String";
-    "Number"; "Boolean"; "Math"; "JSON"; "Date"; "RegExp"; "Map"; "Set";
-    "Promise"; "Symbol"; "Error"; "console"; "globalThis"; "undefined"; "NaN";
-    "Infinity"; "parseInt"; "parseFloat"; "isNaN"; "isFinite"; "File"; "Blob";
-    "FileReader"; "URL"; "DataView"; "ArrayBuffer"; "Uint8Array"; "Uint32Array";
-    "FormData"; "Headers"; "MouseEvent"; "AbortController"; "AbortSignal";
-    "Proxy"; "WeakMap"; "TypeError";
-  ]
-
-let is_keyword name = List.mem name reserved_words
-
 let starts_an_identifier = function
   | 'A' .. 'Z' | 'a' .. 'z' | '_' | '$' -> true
   | _ -> false
@@ -43,15 +22,19 @@ let op_char_token = function
   | c -> Printf.sprintf "$u%d" (Char.code c)
 
 let sanitize (name : string) : string =
-  if is_keyword name then "$$" ^ name
+  let is_reserved =
+    match Vocabulary.Keyword.of_string name with
+    | Some (Async | Of | Get | Set) -> false
+    | Some _ -> true
+    | None -> Option.is_some (Vocabulary.Global.of_string name)
+  in
+  if is_reserved then "$$" ^ name
   else if is_valid_js_ident name then name
   else
     "$"
     ^ String.concat ""
         (List.map op_char_token
            (List.init (String.length name) (String.get name)))
-
-let runtime_module = Runtime.module_name
 
 let module_ident module_name =
   sanitize (String.concat "$" (String.split_on_char '.' module_name))
@@ -68,14 +51,10 @@ let type_ident (name : Data.Name.t) =
   | Data.Name.Global { module_name; exported_name } ->
       module_ident module_name ^ "$" ^ exported_name
 
-let runtime_reference helper =
-  J.member (J.Identifier runtime_module) helper
-
-let curry_reference = runtime_reference Runtime.curry
-let apply_reference index = runtime_reference (Runtime.apply index)
-let append_reference = runtime_reference Runtime.append
-let equal_reference = runtime_reference Runtime.equal
-let compare_reference = runtime_reference Runtime.compare
+let local name = J.Identifier (Runtime.Local.to_string name)
+let field object_ name = J.member object_ (Runtime.Field.to_string name)
+let runtime_member name = J.member (J.Identifier (Runtime.File.to_string Runtime)) name
+let runtime_reference helper = runtime_member (Runtime.Helper.to_string helper)
 
 let expression_of (name : Data.Name.t) : J.expr =
   match name with
@@ -123,7 +102,8 @@ let note_siblings names name sibs = Hashtbl.replace names.siblings name sibs
 
 let nullary_text name =
   let written = Data.Name.base name in
-  Option.value (List.assoc_opt written Runtime.dict_colours) ~default:written
+  List.find_opt (fun colour -> String.equal (Runtime.Colour.show colour) written) Runtime.Colour.all
+  |> Option.fold ~none:written ~some:Runtime.Colour.to_string
 
 let omits_tag names name =
   match siblings_of names name with
@@ -140,7 +120,7 @@ let bool_literal name =
   J.bool (Option.equal Bool.equal (Primitives.bool_of_constructor name) (Some true))
 
 let payload_fields js_arguments =
-  List.mapi (fun i a -> J.Field (Runtime.payload i, a)) js_arguments
+  List.mapi (fun i a -> J.Field (Runtime.Family.member Payload i, a)) js_arguments
 
 type shape = Boolean of bool | Nullary | Tagless | Tagged
 
@@ -157,4 +137,4 @@ let constructor_to_object names name js_arguments =
   | Nullary -> J.string (nullary_text name)
   | Tagless -> J.Object (payload_fields js_arguments)
   | Tagged ->
-      J.Object (J.Field (Runtime.tag, J.string (Data.Name.base name)) :: payload_fields js_arguments)
+      J.Object (J.Field (Runtime.Field.to_string Tag, J.string (Data.Name.base name)) :: payload_fields js_arguments)

@@ -1,4 +1,16 @@
-type input = Int | Float | Vec2 | Vec3 | Vec4 | Mat4 | Texture [@@deriving show, equal]
+type input =
+  | Int [@rename "int"]
+  | Float [@rename "float"]
+  | Vec2 [@rename "vec2"]
+  | Vec3 [@rename "vec3"]
+  | Vec4 [@rename "vec4"]
+  | Mat4 [@rename "mat4"]
+  | Texture [@rename "sampler2D"]
+[@@deriving show, enumerate, equal, to_string]
+
+let input_of_string written =
+  List.find_opt (fun input -> String.equal (string_of_input input) written) all_of_input
+
 type storage = Attribute | Uniform | Varying [@@deriving show, equal]
 
 type t = {

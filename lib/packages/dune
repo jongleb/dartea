@@ -2,4 +2,4 @@
  (name packages)
  (libraries data files fpath yojson diagnostic non_empty_list)
  (preprocess
-  (pps ppx_deriving_yojson)))
+  (pps ppx_jane ppx_deriving_yojson)))

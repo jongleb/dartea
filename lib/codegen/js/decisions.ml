@@ -7,11 +7,11 @@ let occ_expr root (o : Occ.t) : J.expr =
   List.fold_left
     (fun e step ->
       match step with
-      | Occ.Payload i -> J.member e (Runtime.payload i)
+      | Occ.Payload i -> J.member e (Runtime.Family.member Payload i)
       | Occ.Index i -> J.at_index e i
       | Occ.Field f -> J.member e f
-      | Occ.Hd -> J.member e Runtime.head
-      | Occ.Tl -> J.member e Runtime.tail)
+      | Occ.Hd -> Names.field e Head
+      | Occ.Tl -> Names.field e Tail)
     root o
 
 let ctor_literal name =
@@ -26,7 +26,7 @@ let test_expr env occ_e (test : DT.test) : J.expr =
   | DT.Test_ctor name -> js_eq occ_e (ctor_literal name)
   | DT.Test_tag name ->
       if Names.omits_tag env.Env.names name then J.is_of_kind Object occ_e
-      else js_eq (J.member occ_e Runtime.tag) (J.String (Data.Name.base name))
+      else js_eq (Names.field occ_e Tag) (J.String (Data.Name.base name))
   | DT.Test_int n -> js_eq occ_e (J.Int n)
   | DT.Test_str s -> js_eq occ_e (J.String s)
   | DT.Test_chr c -> js_eq occ_e (J.String c)
@@ -69,7 +69,7 @@ let switch_plan env occ_e (branches : (DT.test * DT.t) list) :
       if List.for_all (fun (other, _, _) -> same_discriminant other kind) cases
       then
         let discriminant =
-          match kind with By_tag -> J.member occ_e Runtime.tag | By_value -> occ_e
+          match kind with By_tag -> Names.field occ_e Tag | By_value -> occ_e
         in
         Some
           ( discriminant,
@@ -81,7 +81,7 @@ let match_failure =
     J.Throw
       (J.New
          {
-           callee = J.Identifier "Error";
+           callee = J.global Error;
            args = [ J.string "Pattern match failed" ];
          });
   ]

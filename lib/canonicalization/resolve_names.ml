@@ -382,7 +382,7 @@ let environment_of ~(dependencies : Canonical.Module.t list)
             List.fold_left
               (fun known name -> Names.add name known)
               (Names.filter
-                 (fun name -> Option.is_none (Data.Operator.Package.of_lexeme name))
+                 (fun name -> Option.is_none (Data.Operator.Package.of_string name))
                  (Exports.declared_terms m))
               (List.map fst Primitives.values);
           sources = built_in Primitives.constructors;

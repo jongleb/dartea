@@ -46,39 +46,8 @@ let literal_to_string = function
   | J.Int n -> string_of_int n
   | J.Float f -> float_to_string f
   | J.String s -> "\"" ^ escaped_string s ^ "\""
-  | J.Bool true -> "true"
-  | J.Bool false -> "false"
-  | J.Null -> "null"
-
-let binop_to_string = function
-  | J.Plus -> "+"
-  | J.Minus -> "-"
-  | J.Multiply -> "*"
-  | J.Divide -> "/"
-  | J.Modulo -> "%"
-  | J.Exponent -> "**"
-  | J.BitOr -> "|"
-  | J.BitAnd -> "&"
-  | J.BitXor -> "^"
-  | J.ShiftLeft -> "<<"
-  | J.ShiftRight -> ">>"
-  | J.ShiftRightZf -> ">>>"
-  | J.Equal -> "=="
-  | J.NotEqual -> "!="
-  | J.StrictEqual -> "==="
-  | J.StrictNotEqual -> "!=="
-  | J.LessThan -> "<"
-  | J.LessThanOrEqual -> "<="
-  | J.GreaterThan -> ">"
-  | J.GreaterThanOrEqual -> ">="
-  | J.And -> "&&"
-  | J.Or -> "||"
-
-let unop_to_string = function
-  | J.Not -> "!"
-  | J.Negative -> "-"
-  | J.Typeof -> "typeof "
-  | J.BitNot -> "~"
+  | J.Bool value -> string_of_bool value
+  | J.Null -> Vocabulary.Keyword.to_string Null
 
 let rec expr_to_string ?(parens = false) (e : J.expr) : string =
   let wrap_if_needed s = if parens then "(" ^ s ^ ")" else s in
@@ -104,12 +73,12 @@ let rec expr_to_string ?(parens = false) (e : J.expr) : string =
   | J.Binary { left; op; right } ->
       let s =
         expr_to_string ~parens:true left ^ " "
-        ^ binop_to_string op ^ " "
+        ^ J.string_of_binop op ^ " "
         ^ expr_to_string ~parens:true right
       in
       wrap_if_needed s
   | J.Unary { op; arg } ->
-      unop_to_string op ^ signed arg
+      J.string_of_unop op ^ signed arg
   | J.Call { callee; args } ->
       head callee ^ "("
       ^ String.concat ", " (List.map (expr_to_string ~parens:false) args)

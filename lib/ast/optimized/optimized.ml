@@ -253,6 +253,13 @@ module Expr = struct
 
   module Names = Data.Name.Set
 
+  (** A field of the record that a shader becomes. *)
+  type shader_part =
+    | Src [@rename "src"]
+    | Attributes [@rename "attributes"]
+    | Uniforms [@rename "uniforms"]
+  [@@deriving to_string]
+
   let union_map = Pattern.union_map
 
   let let_name (binding : expr_let_binding) : Data.Name.t =
@@ -534,9 +541,9 @@ module Expr = struct
           in
           Expr_record
             [
-              { name = "src"; value = text (Data.Shader.source shader) };
-              { name = "attributes"; value = names Attribute };
-              { name = "uniforms"; value = names Uniform };
+              { name = string_of_shader_part Src; value = text (Data.Shader.source shader) };
+              { name = string_of_shader_part Attributes; value = names Attribute };
+              { name = string_of_shader_part Uniforms; value = names Uniform };
             ]
       | Typed.Expr.Expr_string s -> Expr_string s
       | Typed.Expr.Expr_int n -> Expr_int n

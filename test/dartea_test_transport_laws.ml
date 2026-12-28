@@ -95,7 +95,7 @@ let law =
       in
       let folder = Sample.folder () in
       Sample.written ~folder ~path:"law.mjs"
-        (Codegen_js.Runtime.engine_source
+        (Codegen_js.Runtime_source.dartea_engine
         ^ {|
 import { deepStrictEqual, throws } from "node:assert";
 const check = (decode, encode, value, spoilt) => {
@@ -119,7 +119,7 @@ let array_law =
       let expr =
         Printf.sprintf
           "(() => {%s; const decode = %s; return %s.filter((size) => JSON.stringify(decode(Array.from({ length: size }, (_, at) => at + 1), \"flags\")) !== JSON.stringify(Main.built(size))); })()"
-          Codegen_js.Runtime.engine_source decode
+          Codegen_js.Runtime_source.dartea_engine decode
           (array (List.map string_of_int sizes))
       in
       match Node_runner.evaluate ~compiled ~expr with

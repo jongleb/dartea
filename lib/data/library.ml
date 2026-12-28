@@ -1,12 +1,5 @@
-module type WRITTEN = sig
-  type t
-
-  val all : t list
-  val to_string : t -> string
-end
-
 (** The names that the compiler knows, each written once, at its constructor. *)
-module Catalogue (Written : WRITTEN) = struct
+module Catalogue (Written : Spelling.WRITTEN) = struct
   let name known = Name.of_lexeme (Written.to_string known)
   let by_name = Name.Map.of_list (List.map (fun known -> (name known, known)) Written.all)
   let of_name name = Name.Map.find_opt name by_name
@@ -78,6 +71,7 @@ module Function = struct
       | To_string [@rename "Debug.toString"]
       | Log [@rename "Debug.log"]
       | Split [@rename "VirtualDom.split"]
+      | View [@rename "Html.Split.view"]
     [@@deriving enumerate, equal, to_string]
   end
 

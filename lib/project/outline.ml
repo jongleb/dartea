@@ -8,7 +8,7 @@ type t = {
 
 let file_name = "elm.json"
 let path = Fpath.v file_name
-type header = { type_ : string [@key "type"] } [@@deriving of_yojson { strict = false }]
+type header = { type_ : Project_kind.t [@key "type"] } [@@deriving of_yojson { strict = false }]
 
 type application = {
   source_directories : string Non_empty_list.t;
@@ -28,13 +28,13 @@ let default root =
 
 let decode ~file content =
   match (Json.decode ~file header_of_yojson content).type_ with
-  | "package" ->
+  | Project_kind.Package ->
       {
         file;
         source_directories = [ Manifest.default_source_directory ];
         dependencies = [];
       }
-  | "application" ->
+  | Project_kind.Application ->
       let read = Json.decode ~file application_of_yojson content in
       {
         file;
@@ -44,10 +44,6 @@ let decode ~file content =
             (fun (_, picked) -> List.map Pick.of_pair picked)
             read.dependencies;
       }
-  | _ ->
-      Diagnostic.Failure.raise_project
-        (Bad_value
-           { file; expected = {|"application" or "package" as the type|} })
 
 let of_elm_json root = Json.load root path decode
 
@@ -66,9 +62,9 @@ type package = {
 let exposed root =
   let decode ~file content =
     match (Json.decode ~file header_of_yojson content).type_ with
-    | "package" ->
+    | Project_kind.Package ->
         Some (Json.decode ~file package_of_yojson content).exposed_modules
-    | _ -> None
+    | Project_kind.Application -> None
   in
   Option.join (Json.load root path decode)
 

@@ -1,3 +1,77 @@
+module Title = struct
+  type t =
+    | Parse_error
+    | Unknown_character
+    | Endless_literal
+    | Empty_char
+    | Char_too_big
+    | Unknown_escape
+    | Number_too_big
+    | Leading_zeros
+    | Weird_number
+    | Bad_unicode_escape
+    | No_tabs
+    | Unknown_operator
+    | Reserved_word
+    | Unexpected_name
+    | Bad_tuple
+    | Name_mismatch
+    | Endless_shader
+    | Shader_problem
+    | Module_not_found
+    | Bad_import
+    | Unknown_export
+    | Bad_export
+    | Ambiguous_name
+    | Unknown_kernel
+    | Missing_annotation
+    | Bad_kernel_arity
+    | Name_clash
+    | Redundant_export
+    | Unbound_type_variable
+    | Unused_type_variable
+    | Shadowing
+    | Alias_problem
+    | Unexpected_ports
+    | No_ports
+    | Naming_error
+    | Import_cycle
+    | Cyclic_definition
+    | Too_many_args
+    | Type_mismatch
+    | Infinite_type
+    | Too_few_args
+    | Bad_port
+    | Port_error
+    | Empty_case
+    | Unknown_folder
+    | No_source_files
+    | Bad_json
+    | Bad_field
+    | Bad_value
+    | Missing_directory
+    | Duplicate_module
+    | Unknown_entry
+    | No_entry_point
+    | Entry_not_exposed
+    | Bad_entry_point
+    | Bad_flags
+    | Missing_lock_file
+    | No_manifest
+    | Existing_project
+    | Not_a_package
+    | Missing_exposed_module
+    | No_npm
+    | No_connection
+    | Unknown_package
+    | No_version
+    | Range_i_do_not_know
+    | Bad_tarball
+    | Kernel_package
+    | Missing_package
+  [@@deriving to_string ~capitalize:"UPPER SENTENCE CASE"]
+end
+
 type t = {
   title : string;
   region : Data.Region.t;
@@ -5,102 +79,105 @@ type t = {
   message : Doc.t;
 }
 
-let title_of_syntax (problem : Syntax_error.t) =
+let title_of_syntax (problem : Syntax_error.t) : Title.t =
   match problem with
-  | Unexpected_input _ -> "PARSE ERROR"
-  | Unknown_character _ -> "UNKNOWN CHARACTER"
-  | Unterminated _ -> "ENDLESS LITERAL"
-  | Empty_character -> "EMPTY CHAR"
-  | Crowded_character -> "CHAR TOO BIG"
-  | Unknown_escape _ -> "UNKNOWN ESCAPE"
-  | Number_too_big _ -> "NUMBER TOO BIG"
-  | Leading_zeros -> "LEADING ZEROS"
-  | Weird_number _ -> "WEIRD NUMBER"
-  | Bad_code_point _ -> "BAD UNICODE ESCAPE"
-  | Tab -> "NO TABS"
-  | Unknown_operator _ -> "UNKNOWN OPERATOR"
-  | Reserved_word _ -> "RESERVED WORD"
-  | Underscore_name _ -> "UNEXPECTED NAME"
-  | Too_many_tuple_parts _ -> "BAD TUPLE"
-  | Module_name_mismatch _ -> "NAME MISMATCH"
-  | Endless_shader -> "ENDLESS SHADER"
-  | Shader_problem _ -> "SHADER PROBLEM"
+  | Unexpected_input _ -> Parse_error
+  | Unknown_character _ -> Unknown_character
+  | Unterminated _ -> Endless_literal
+  | Empty_character -> Empty_char
+  | Crowded_character -> Char_too_big
+  | Unknown_escape _ -> Unknown_escape
+  | Number_too_big _ -> Number_too_big
+  | Leading_zeros -> Leading_zeros
+  | Weird_number _ -> Weird_number
+  | Bad_code_point _ -> Bad_unicode_escape
+  | Tab -> No_tabs
+  | Unknown_operator _ -> Unknown_operator
+  | Reserved_word _ -> Reserved_word
+  | Underscore_name _ -> Unexpected_name
+  | Too_many_tuple_parts _ -> Bad_tuple
+  | Module_name_mismatch _ -> Name_mismatch
+  | Endless_shader -> Endless_shader
+  | Shader_problem _ -> Shader_problem
 
-let title_of_name (problem : Name_error.t) =
+let title_of_name (problem : Name_error.t) : Title.t =
   match problem with
-  | Unknown_module _ -> "MODULE NOT FOUND"
-  | Not_exposed _ -> "BAD IMPORT"
-  | Unknown_export _ -> "UNKNOWN EXPORT"
-  | Alias_opened { place = In_import; _ } -> "BAD IMPORT"
-  | Alias_opened { place = In_export; _ } -> "BAD EXPORT"
-  | Ambiguous _ -> "AMBIGUOUS NAME"
-  | Unknown_kernel _ -> "UNKNOWN KERNEL"
-  | Kernel_needs_annotation _ -> "MISSING ANNOTATION"
-  | Kernel_arity_mismatch _ -> "BAD KERNEL ARITY"
-  | Duplicate_declaration _ -> "NAME CLASH"
-  | Duplicate_binder _ | Duplicate_field _ | Duplicate_type_parameter _ -> "NAME CLASH"
-  | Duplicate_export _ -> "REDUNDANT EXPORT"
-  | Unbound_type_variable _ -> "UNBOUND TYPE VARIABLE"
-  | Unused_type_variable _ -> "UNUSED TYPE VARIABLE"
-  | Annotation_mismatch _ -> "NAME MISMATCH"
-  | Shadow _ -> "SHADOWING"
-  | Recursive_alias _ -> "ALIAS PROBLEM"
-  | Unexpected_port _ -> "UNEXPECTED PORTS"
-  | Missing_ports -> "NO PORTS"
-  | Unbound_value _ -> "NAMING ERROR"
-  | Unknown_constructor _ -> "NAMING ERROR"
-  | Unknown_type _ -> "NAMING ERROR"
-  | Import_cycle _ -> "IMPORT CYCLE"
-  | Recursive_value _ -> "CYCLIC DEFINITION"
+  | Unknown_module _ -> Module_not_found
+  | Not_exposed _ -> Bad_import
+  | Unknown_export _ -> Unknown_export
+  | Alias_opened { place = In_import; _ } -> Bad_import
+  | Alias_opened { place = In_export; _ } -> Bad_export
+  | Ambiguous _ -> Ambiguous_name
+  | Unknown_kernel _ -> Unknown_kernel
+  | Kernel_needs_annotation _ -> Missing_annotation
+  | Kernel_arity_mismatch _ -> Bad_kernel_arity
+  | Duplicate_declaration _ -> Name_clash
+  | Duplicate_binder _ | Duplicate_field _ | Duplicate_type_parameter _ -> Name_clash
+  | Duplicate_export _ -> Redundant_export
+  | Unbound_type_variable _ -> Unbound_type_variable
+  | Unused_type_variable _ -> Unused_type_variable
+  | Annotation_mismatch _ -> Name_mismatch
+  | Shadow _ -> Shadowing
+  | Recursive_alias _ -> Alias_problem
+  | Unexpected_port _ -> Unexpected_ports
+  | Missing_ports -> No_ports
+  | Unbound_value _ -> Naming_error
+  | Unknown_constructor _ -> Naming_error
+  | Unknown_type _ -> Naming_error
+  | Import_cycle _ -> Import_cycle
+  | Recursive_value _ -> Cyclic_definition
 
-let title_of_type (problem : Type_error.t) =
+let title_of_type (problem : Type_error.t) : Title.t =
   match problem with
   | Bad_expression { expected = From_context { context = Call_arity _; _ }; _ } ->
-      "TOO MANY ARGS"
-  | Bad_expression _ -> "TYPE MISMATCH"
-  | Bad_pattern _ -> "TYPE MISMATCH"
-  | Infinite_type _ -> "INFINITE TYPE"
+      Too_many_args
+  | Bad_expression _ -> Type_mismatch
+  | Bad_pattern _ -> Type_mismatch
+  | Infinite_type _ -> Infinite_type
   | Bad_arity { expects; given; _ } ->
-      if given < expects then "TOO FEW ARGS" else "TOO MANY ARGS"
-  | Bad_port _ -> "BAD PORT"
-  | Uncarried _ -> "PORT ERROR"
-  | Case_without_branches -> "EMPTY CASE"
+      if given < expects then Too_few_args else Too_many_args
+  | Bad_port _ -> Bad_port
+  | Uncarried _ -> Port_error
+  | Case_without_branches -> Empty_case
 
-let title_of_project (problem : Diagnostic.Project_error.t) =
+let title_of_project (problem : Diagnostic.Project_error.t) : Title.t =
   match problem with
-  | Unknown_folder _ -> "UNKNOWN FOLDER"
-  | No_sources _ -> "NO SOURCE FILES"
-  | Bad_json _ -> "BAD JSON"
-  | Bad_field _ -> "BAD FIELD"
-  | Bad_value _ -> "BAD VALUE"
-  | Missing_source_directory _ -> "MISSING DIRECTORY"
-  | Duplicate_module _ -> "DUPLICATE MODULE"
-  | Unknown_entry _ -> "UNKNOWN ENTRY"
-  | No_entry _ -> "NO ENTRY POINT"
-  | Entry_not_exposed _ -> "ENTRY NOT EXPOSED"
-  | Bad_entry _ -> "BAD ENTRY POINT"
-  | Bad_flags _ -> "BAD FLAGS"
-  | Missing_lock _ -> "MISSING LOCK FILE"
-  | Missing_manifest _ -> "NO MANIFEST"
-  | Existing_project _ -> "EXISTING PROJECT"
-  | Not_a_package _ -> "NOT A PACKAGE"
-  | Missing_exposed _ -> "MISSING EXPOSED MODULE"
-  | No_npm _ -> "NO NPM"
-  | Offline _ -> "NO CONNECTION"
-  | Unknown_package _ -> "UNKNOWN PACKAGE"
-  | No_version _ -> "NO VERSION"
-  | Bad_range _ -> "RANGE I DO NOT KNOW"
-  | Bad_tarball _ -> "BAD TARBALL"
-  | Kernel_package _ -> "KERNEL PACKAGE"
-  | Missing_package _ -> "MISSING PACKAGE"
-  | Delivery_needs_entry _ -> "NO ENTRY POINT"
+  | Unknown_folder _ -> Unknown_folder
+  | No_sources _ -> No_source_files
+  | Bad_json _ -> Bad_json
+  | Bad_field _ -> Bad_field
+  | Bad_value _ -> Bad_value
+  | Missing_source_directory _ -> Missing_directory
+  | Duplicate_module _ -> Duplicate_module
+  | Unknown_entry _ -> Unknown_entry
+  | No_entry _ -> No_entry_point
+  | Entry_not_exposed _ -> Entry_not_exposed
+  | Bad_entry _ -> Bad_entry_point
+  | Bad_flags _ -> Bad_flags
+  | Missing_lock _ -> Missing_lock_file
+  | Missing_manifest _ -> No_manifest
+  | Existing_project _ -> Existing_project
+  | Not_a_package _ -> Not_a_package
+  | Missing_exposed _ -> Missing_exposed_module
+  | No_npm _ -> No_npm
+  | Offline _ -> No_connection
+  | Unknown_package _ -> Unknown_package
+  | No_version _ -> No_version
+  | Bad_range _ -> Range_i_do_not_know
+  | Bad_tarball _ -> Bad_tarball
+  | Kernel_package _ -> Kernel_package
+  | Missing_package _ -> Missing_package
+  | Delivery_needs_entry _ -> No_entry_point
 
 let title (problem : Error.problem) =
-  match problem with
-  | Error.Syntax problem -> title_of_syntax problem
-  | Error.Name problem -> title_of_name problem
-  | Error.Type problem -> title_of_type problem
-  | Error.Project problem -> title_of_project problem
+  Title.to_string
+    begin
+      match problem with
+      | Error.Syntax problem -> title_of_syntax problem
+      | Error.Name problem -> title_of_name problem
+      | Error.Type problem -> title_of_type problem
+      | Error.Project problem -> title_of_project problem
+    end
 
 let quote written = "`" ^ written ^ "`"
 let indent inner = Doc.indent 4 inner

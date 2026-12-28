@@ -1,9 +1,9 @@
 type token =
-  | Word of string
+  | Word of { text : string; keyword : Vocabulary.Keyword.t option }
   | Number of string
   | Quoted of string
   | Regex of string
-  | Punct of string
+  | Punct of Vocabulary.Punct.t
   | Template_whole of string
   | Template_head of string
   | Template_middle of string
@@ -35,21 +35,8 @@ type role =
 type kind = Script | Module
 
 let minified kind source =
+  let word text = Word { text; keyword = Vocabulary.Keyword.of_string text } in
   let tokens source =
-    let punctuators =
-      [
-        ">>>="; "..."; "==="; "!=="; "**="; "<<="; ">>="; ">>>"; "&&="; "||="; "??="; "=>"; "==";
-        "!="; "<="; ">="; "&&"; "||"; "??"; "?."; "++"; "--"; "+="; "-="; "*="; "/="; "%="; "&=";
-        "|="; "^="; "**"; "<<"; ">>"; "{"; "}"; "("; ")"; "["; "]"; ";"; ","; "<"; ">"; "+"; "-";
-        "*"; "/"; "%"; "&"; "|"; "^"; "!"; "~"; "?"; ":"; "="; "."; "@"; "#";
-      ]
-    in
-    let before_regex =
-      [
-        "return"; "typeof"; "instanceof"; "in"; "of"; "new"; "delete"; "void"; "throw"; "case"; "do";
-        "else"; "yield"; "await";
-      ]
-    in
     let word_start letter =
       (letter >= 'a' && letter <= 'z')
       || (letter >= 'A' && letter <= 'Z')
@@ -69,9 +56,20 @@ let minified kind source =
     let regex_allowed () =
       match !found with
       | [] -> true
-      | (Punct (")" | "]" | "}" | "++" | "--"), _) :: _ -> false
+      | (Punct (Close_paren | Close_bracket | Close_brace | Increment | Decrement), _) :: _ -> false
       | (Punct _, _) :: _ -> true
-      | (Word word, _) :: _ -> List.exists (String.equal word) before_regex
+      | ( Word
+            {
+              keyword =
+                Some
+                  ( Return | Typeof | Instanceof | In | Of | New | Delete | Void | Throw | Case | Do | Else
+                  | Yield | Await );
+              _;
+            },
+          _ )
+        :: _ ->
+          true
+      | (Word _, _) :: _ -> false
       | (Kept _, _) :: rest -> begin
           match rest with [] -> true | (Punct _, _) :: _ -> true | _ -> false
         end
@@ -172,7 +170,7 @@ let minified kind source =
         | _ when word_start letter ->
             let rec ending index = if word_part (at index) then ending (index + 1) else index in
             let stop = ending index in
-            add (Word (String.sub source index (stop - index)));
+            add (word (String.sub source index (stop - index)));
             step stop
         | _ when (letter >= '0' && letter <= '9') || (Char.equal letter '.' && at (index + 1) >= '0' && at (index + 1) <= '9') ->
             let stop = number index in
@@ -182,16 +180,23 @@ let minified kind source =
             match
               List.find_opt
                 (fun punct ->
-                  let size = String.length punct in
-                  index + size <= length && String.equal (String.sub source index size) punct
-                  && not (String.equal punct "?." && at (index + 2) >= '0' && at (index + 2) <= '9'))
-                punctuators
+                  let written = Vocabulary.Punct.to_string punct in
+                  let size = String.length written in
+                  index + size <= length && String.equal (String.sub source index size) written
+                  && not
+                       (Vocabulary.Punct.equal punct Optional_dot
+                       && at (index + 2) >= '0' && at (index + 2) <= '9'))
+                Vocabulary.Punct.all
             with
             | Some punct ->
-                if String.equal punct "{" then incr braces;
-                if String.equal punct "}" then decr braces;
+                begin
+                  match punct with
+                  | Open_brace -> incr braces
+                  | Close_brace -> decr braces
+                  | _ -> ()
+                end;
                 add (Punct punct);
-                step (index + String.length punct)
+                step (index + String.length (Vocabulary.Punct.to_string punct))
             | None -> raise Unsupported
           end
     in
@@ -210,8 +215,8 @@ let minified kind source =
     let rec pair index open_ =
       if index < count then
         match fst tokens.(index) with
-        | Punct ("(" | "[" | "{") -> pair (index + 1) (index :: open_)
-        | Punct (")" | "]" | "}") -> begin
+        | Punct (Open_paren | Open_bracket | Open_brace) -> pair (index + 1) (index :: open_)
+        | Punct (Close_paren | Close_bracket | Close_brace) -> begin
             match open_ with
             | top :: rest ->
                 partner.(top) <- index;
@@ -234,17 +239,21 @@ let minified kind source =
     let fail () = raise Unsupported in
     let expect punct =
       match current () with
-      | Some (Punct found) when String.equal found punct -> advance ()
+      | Some (Punct found) when Vocabulary.Punct.equal found punct -> advance ()
       | _ -> fail ()
     in
-    let is punct = match current () with Some (Punct found) -> String.equal found punct | _ -> false in
-    let is_word word = match current () with Some (Word found) -> String.equal found word | _ -> false in
+    let is punct = match current () with Some (Punct found) -> Vocabulary.Punct.equal found punct | _ -> false in
+    let is_word wanted =
+      match current () with
+      | Some (Word { keyword; _ }) -> Option.equal Vocabulary.Keyword.equal keyword (Some wanted)
+      | _ -> false
+    in
     let optional punct = if is punct then advance () in
     let terminate () =
-      if is ";" then begin
+      if is Semicolon then begin
         begin
           match ahead 1 with
-          | Some (Punct "}") -> edits := (!position, `Dropped) :: !edits
+          | Some (Punct Close_brace) -> edits := (!position, `Dropped) :: !edits
           | _ -> ()
         end;
         advance ()
@@ -252,7 +261,7 @@ let minified kind source =
     in
     let spell ~into at pieces =
       match current () with
-      | Some (Punct ("." | "?." | "[" | "(" | "**") | Template_whole _ | Template_head _) -> ()
+      | Some (Punct (Dot | Optional_dot | Open_bracket | Open_paren | Power) | Template_whole _ | Template_head _) -> ()
       | _ -> into := (at, `Spelled pieces) :: !into
     in
     let declare scope ~shape name =
@@ -272,100 +281,95 @@ let minified kind source =
       roles.(!position) <- Used (scope, name, shape);
       advance ()
     in
-    let keywords = [ "true"; "false"; "null"; "this"; "super" ] in
-    let binary =
-      [
-        "+"; "-"; "*"; "/"; "%"; "**"; "=="; "!="; "==="; "!=="; "<"; ">"; "<="; ">="; "&&"; "||"; "??";
-        "&"; "|"; "^"; "<<"; ">>"; ">>>";
-      ]
-    in
-    let assigning =
-      [ "="; "+="; "-="; "*="; "/="; "%="; "**="; "<<="; ">>="; ">>>="; "&="; "|="; "^="; "&&="; "||="; "??=" ]
+    let literal keyword =
+      match (keyword : Vocabulary.Keyword.t) with
+      | True | False | Null | This | Super -> Some keyword
+      | _ -> None
     in
     let rec statement scope ~body =
       match current () with
       | None -> fail ()
-      | Some (Punct "{") ->
+      | Some (Punct Open_brace) ->
           advance ();
           statements (scope_in (Some scope)) ~body;
-          expect "}"
-      | Some (Punct ";" | Kept _) -> advance ()
-      | Some (Word (("const" | "let" | "var") as keyword)) ->
-          let target = match current () with Some (Word "var") -> body | _ -> scope in
+          expect Close_brace
+      | Some (Punct Semicolon | Kept _) -> advance ()
+      | Some (Word { keyword = Some ((Const | Let | Var) as keyword); _ }) ->
+          let target = match current () with Some (Word { keyword = Some Var; _ }) -> body | _ -> scope in
           let start = !position in
           advance ();
           declarations scope ~target;
-          if is ";" then begin
+          if is Semicolon then begin
             declared := (keyword, start, Some !position) :: !declared;
             terminate ()
           end
           else declared := (keyword, start, None) :: !declared
-      | Some (Word "function") -> function_declaration scope
-      | Some (Word "async") when (match ahead 1 with Some (Word "function") -> true | _ -> false) ->
+      | Some (Word { keyword = Some Function; _ }) -> function_declaration scope
+      | Some (Word { keyword = Some Async; _ }) when (match ahead 1 with Some (Word { keyword = Some Function; _ }) -> true | _ -> false) ->
           advance ();
           function_declaration scope
-      | Some (Word "export") when (match ahead 1 with Some (Word "default") -> true | _ -> false) ->
+      | Some (Word { keyword = Some Export; _ }) when (match ahead 1 with Some (Word { keyword = Some Default; _ }) -> true | _ -> false) ->
           advance ();
           advance ();
           expression scope;
           terminate ()
-      | Some (Word ("class" | "with" | "import" | "export")) -> fail ()
-      | Some (Word "if") ->
+      | Some (Word { keyword = Some (Class | With | Import | Export); _ }) -> fail ()
+      | Some (Word { keyword = Some If; _ }) ->
           advance ();
-          expect "(";
+          expect Open_paren;
           expression scope;
-          expect ")";
+          expect Close_paren;
           statement scope ~body;
-          if is_word "else" then begin
+          if is_word Else then begin
             advance ();
             statement scope ~body
           end
-      | Some (Word "for") ->
+      | Some (Word { keyword = Some For; _ }) ->
           advance ();
-          if is_word "await" then advance ();
-          expect "(";
+          if is_word Await then advance ();
+          expect Open_paren;
           let looped = scope_in (Some scope) in
           begin
             match current () with
-            | Some (Word ("const" | "let" | "var")) ->
-                let target = match current () with Some (Word "var") -> body | _ -> looped in
+            | Some (Word { keyword = Some (Const | Let | Var); _ }) ->
+                let target = match current () with Some (Word { keyword = Some Var; _ }) -> body | _ -> looped in
                 advance ();
                 declarations looped ~target
-            | Some (Punct ";") -> ()
+            | Some (Punct Semicolon) -> ()
             | _ -> expression looped
           end;
-          if is_word "of" || is_word "in" then begin
+          if is_word Of || is_word In then begin
             advance ();
             expression looped
           end
           else begin
-            expect ";";
-            if not (is ";") then expression looped;
-            expect ";";
-            if not (is ")") then expression looped
+            expect Semicolon;
+            if not (is Semicolon) then expression looped;
+            expect Semicolon;
+            if not (is Close_paren) then expression looped
           end;
-          expect ")";
+          expect Close_paren;
           statement looped ~body
-      | Some (Word "while") ->
+      | Some (Word { keyword = Some While; _ }) ->
           advance ();
-          expect "(";
+          expect Open_paren;
           expression scope;
-          expect ")";
+          expect Close_paren;
           statement scope ~body
-      | Some (Word "do") ->
+      | Some (Word { keyword = Some Do; _ }) ->
           advance ();
           statement scope ~body;
-          if not (is_word "while") then fail ();
+          if not (is_word While) then fail ();
           advance ();
-          expect "(";
+          expect Open_paren;
           expression scope;
-          expect ")";
+          expect Close_paren;
           terminate ()
-      | Some (Word ("return" | "throw" | "yield")) ->
+      | Some (Word { keyword = Some (Return | Throw | Yield); _ }) ->
           advance ();
-          if not (is ";" || is "}" || broken () || Option.is_none (current ())) then expression scope;
+          if not (is Semicolon || is Close_brace || broken () || Option.is_none (current ())) then expression scope;
           terminate ()
-      | Some (Word ("break" | "continue")) ->
+      | Some (Word { keyword = Some (Break | Continue); _ }) ->
           advance ();
           begin
             match current () with
@@ -373,43 +377,43 @@ let minified kind source =
             | _ -> ()
           end;
           terminate ()
-      | Some (Word "try") ->
+      | Some (Word { keyword = Some Try; _ }) ->
           advance ();
           statement scope ~body;
-          if is_word "catch" then begin
+          if is_word Catch then begin
             advance ();
             let caught = scope_in (Some scope) in
-            if is "(" then begin
+            if is Open_paren then begin
               advance ();
               pattern caught ~target:caught;
-              expect ")"
+              expect Close_paren
             end;
-            expect "{";
+            expect Open_brace;
             statements caught ~body;
-            expect "}"
+            expect Close_brace
           end;
-          if is_word "finally" then begin
+          if is_word Finally then begin
             advance ();
             statement scope ~body
           end
-      | Some (Word "switch") ->
+      | Some (Word { keyword = Some Switch; _ }) ->
           advance ();
-          expect "(";
+          expect Open_paren;
           expression scope;
-          expect ")";
-          expect "{";
+          expect Close_paren;
+          expect Open_brace;
           let cases = scope_in (Some scope) in
           let rec clauses () =
             match current () with
-            | Some (Punct "}") -> advance ()
-            | Some (Word "case") ->
+            | Some (Punct Close_brace) -> advance ()
+            | Some (Word { keyword = Some Case; _ }) ->
                 advance ();
                 expression cases;
-                expect ":";
+                expect Colon;
                 clauses ()
-            | Some (Word "default") ->
+            | Some (Word { keyword = Some Default; _ }) ->
                 advance ();
-                expect ":";
+                expect Colon;
                 clauses ()
             | Some _ ->
                 statement cases ~body;
@@ -417,9 +421,9 @@ let minified kind source =
             | None -> fail ()
           in
           clauses ()
-      | Some (Word word)
-        when (match ahead 1 with Some (Punct ":") -> true | _ -> false)
-             && not (List.exists (String.equal word) keywords) ->
+      | Some (Word { keyword; _ })
+        when (match ahead 1 with Some (Punct Colon) -> true | _ -> false)
+             && Option.is_none (Option.bind keyword literal) ->
           advance ();
           advance ();
           statement scope ~body
@@ -427,114 +431,114 @@ let minified kind source =
           expression scope;
           terminate ()
     and statements scope ~body =
-      while not (is "}" || Option.is_none (current ())) do
+      while not (is Close_brace || Option.is_none (current ())) do
         statement scope ~body
       done
     and declarations scope ~target =
       pattern scope ~target;
-      if is "=" then begin
+      if is Assign then begin
         advance ();
         assignment scope
       end;
-      if is "," then begin
+      if is Comma then begin
         advance ();
         declarations scope ~target
       end
     and function_declaration scope =
       advance ();
-      optional "*";
+      optional Times;
       begin
-        match current () with Some (Word name) -> declare scope ~shape:Bare name | _ -> fail ()
+        match current () with Some (Word { text = name; _ }) -> declare scope ~shape:Bare name | _ -> fail ()
       end;
       function_rest scope ~named:None
     and function_rest scope ~named =
       let inside = scope_in (Some scope) in
       Option.iter (declare inside ~shape:Bare) named;
-      expect "(";
+      expect Open_paren;
       parameters inside;
-      expect "{";
+      expect Open_brace;
       statements inside ~body:inside;
-      expect "}"
+      expect Close_brace
     and parameters inside =
       let rec each () =
-        if is ")" then advance ()
+        if is Close_paren then advance ()
         else begin
-          if is "..." then advance ();
+          if is Ellipsis then advance ();
           pattern inside ~target:inside;
-          if is "=" then begin
+          if is Assign then begin
             advance ();
             assignment inside
           end;
-          optional ",";
+          optional Comma;
           each ()
         end
       in
       each ()
     and pattern scope ~target =
       match current () with
-      | Some (Word name) -> declare target ~shape:Bare name
-      | Some (Punct "[") ->
+      | Some (Word { text = name; _ }) -> declare target ~shape:Bare name
+      | Some (Punct Open_bracket) ->
           advance ();
           let rec each () =
             match current () with
-            | Some (Punct "]") -> advance ()
-            | Some (Punct ",") ->
+            | Some (Punct Close_bracket) -> advance ()
+            | Some (Punct Comma) ->
                 advance ();
                 each ()
             | _ ->
-                if is "..." then advance ();
+                if is Ellipsis then advance ();
                 pattern scope ~target;
-                if is "=" then begin
+                if is Assign then begin
                   advance ();
                   assignment scope
                 end;
-                optional ",";
+                optional Comma;
                 each ()
           in
           each ()
-      | Some (Punct "{") ->
+      | Some (Punct Open_brace) ->
           advance ();
           let rec each () =
             match (current (), ahead 1) with
-            | Some (Punct "}"), _ -> advance ()
-            | Some (Punct "..."), _ ->
+            | Some (Punct Close_brace), _ -> advance ()
+            | Some (Punct Ellipsis), _ ->
                 advance ();
                 pattern scope ~target;
-                optional ",";
+                optional Comma;
                 each ()
-            | Some (Punct "["), _ ->
+            | Some (Punct Open_bracket), _ ->
                 advance ();
                 expression scope;
-                expect "]";
-                expect ":";
+                expect Close_bracket;
+                expect Colon;
                 element ()
-            | Some (Word _ | Quoted _ | Number _), Some (Punct ":") ->
+            | Some (Word _ | Quoted _ | Number _), Some (Punct Colon) ->
                 advance ();
                 advance ();
                 element ()
-            | Some (Word name), _ ->
+            | Some (Word { text = name; _ }), _ ->
                 declare target ~shape:Shorthand name;
-                if is "=" then begin
+                if is Assign then begin
                   advance ();
                   assignment scope
                 end;
-                optional ",";
+                optional Comma;
                 each ()
             | _ -> fail ()
           and element () =
             pattern scope ~target;
-            if is "=" then begin
+            if is Assign then begin
               advance ();
               assignment scope
             end;
-            optional ",";
+            optional Comma;
             each ()
           in
           each ()
       | _ -> fail ()
     and expression scope =
       assignment scope;
-      if is "," then begin
+      if is Comma then begin
         advance ();
         expression scope
       end
@@ -542,62 +546,71 @@ let minified kind source =
       let inside = scope_in (Some scope) in
       begin
         match current () with
-        | Some (Word name) -> declare inside ~shape:Bare name
-        | Some (Punct "(") ->
+        | Some (Word { text = name; _ }) -> declare inside ~shape:Bare name
+        | Some (Punct Open_paren) ->
             advance ();
             parameters inside
         | _ -> fail ()
       end;
-      expect "=>";
-      if is "{" then begin
+      expect Arrow;
+      if is Open_brace then begin
         advance ();
         statements inside ~body:inside;
-        expect "}"
+        expect Close_brace
       end
       else assignment inside
     and assignment scope =
       let arrow_after index =
         match (if index + 1 < count then Some (fst tokens.(index + 1)) else None) with
-        | Some (Punct "=>") -> true
+        | Some (Punct Arrow) -> true
         | _ -> false
       in
       match current () with
-      | Some (Word "async")
+      | Some (Word { keyword = Some Async; _ })
         when (match ahead 1 with
              | Some (Word _) -> arrow_after (!position + 1)
-             | Some (Punct "(") -> arrow_after partner.(!position + 1)
+             | Some (Punct Open_paren) -> arrow_after partner.(!position + 1)
              | _ -> false) ->
           advance ();
           arrow scope
-      | Some (Word name) when arrow_after !position && not (List.exists (String.equal name) keywords) -> arrow scope
-      | Some (Punct "(") when arrow_after partner.(!position) -> arrow scope
+      | Some (Word { keyword; _ }) when arrow_after !position && Option.is_none (Option.bind keyword literal) ->
+          arrow scope
+      | Some (Punct Open_paren) when arrow_after partner.(!position) -> arrow scope
       | _ -> operations scope
     and operations scope =
       unary scope;
       match current () with
-      | Some (Punct "?") ->
+      | Some (Punct Question) ->
           advance ();
           assignment scope;
-          expect ":";
+          expect Colon;
           assignment scope
-      | Some (Punct operator) when List.exists (String.equal operator) assigning ->
+      | Some
+          (Punct
+             ( Assign | Assign_plus | Assign_minus | Assign_times | Assign_divide | Assign_modulo | Assign_power
+             | Assign_shift_left | Assign_shift_right | Assign_shift_right_zf | Assign_bit_and | Assign_bit_or
+             | Assign_bit_xor | Assign_and | Assign_or | Assign_nullish )) ->
           advance ();
           assignment scope
-      | Some (Punct operator) when List.exists (String.equal operator) binary ->
+      | Some
+          (Punct
+             ( Plus | Minus | Times | Slash | Percent | Power | Equal | Not_equal | Strict_equal | Strict_not_equal
+             | Less | Greater | Less_or_equal | Greater_or_equal | And | Or | Nullish | Bit_and | Bit_or | Bit_xor
+             | Shift_left | Shift_right | Shift_right_zf )) ->
           advance ();
           operations scope
-      | Some (Word ("in" | "instanceof")) ->
+      | Some (Word { keyword = Some (In | Instanceof); _ }) ->
           advance ();
           operations scope
       | _ -> ()
     and unary scope =
       match current () with
-      | Some (Punct ("!" | "~" | "+" | "-" | "++" | "--")) | Some (Word ("typeof" | "void" | "delete" | "await" | "new")) ->
+      | Some (Punct (Bang | Tilde | Plus | Minus | Increment | Decrement)) | Some (Word { keyword = Some (Typeof | Void | Delete | Await | New); _ }) ->
           advance ();
           unary scope
-      | Some (Word "yield") ->
+      | Some (Word { keyword = Some Yield; _ }) ->
           advance ();
-          if not (is ";" || is ")" || is "]" || is "}" || is "," || broken ()) then unary scope
+          if not (is Semicolon || is Close_paren || is Close_bracket || is Close_brace || is Comma || broken ()) then unary scope
       | _ ->
           primary scope;
           postfix scope
@@ -615,93 +628,92 @@ let minified kind source =
       rest ()
     and primary scope =
       match current () with
-      | Some (Word "function") ->
+      | Some (Word { keyword = Some Function; _ }) ->
           advance ();
-          optional "*";
-          let named = match current () with Some (Word name) -> Some name | _ -> None in
+          optional Times;
+          let named = match current () with Some (Word { text = name; _ }) -> Some name | _ -> None in
           function_rest scope ~named
-      | Some (Word "async") when (match ahead 1 with Some (Word "function") -> true | _ -> false) ->
+      | Some (Word { keyword = Some Async; _ }) when (match ahead 1 with Some (Word { keyword = Some Function; _ }) -> true | _ -> false) ->
           advance ();
           primary scope
-      | Some (Word "class") -> fail ()
-      | Some (Word word) when List.exists (String.equal word) keywords -> begin
+      | Some (Word { keyword = Some Class; _ }) -> fail ()
+      | Some (Word { keyword = Some (Null | This | Super); _ }) -> advance ()
+      | Some (Word { keyword = Some ((True | False) as truth); _ }) ->
           let at = !position in
           advance ();
-          match word with
-          | "true" -> spell ~into:edits at [ Punct "!"; Number "0" ]
-          | "false" -> spell ~into:edits at [ Punct "!"; Number "1" ]
-          | _ -> ()
-        end
-      | Some (Word name) ->
-          if String.equal name "eval" then fail ();
+          let negated = if Vocabulary.Keyword.equal truth True then 0 else 1 in
+          spell ~into:edits at [ Punct Bang; Number (string_of_int negated) ]
+      | Some (Word { keyword = Some Eval; _ }) -> fail ()
+      | Some (Word { text = name; _ }) ->
           let at = !position in
           use scope ~shape:Bare name;
-          if String.equal name "undefined" then spell ~into:unbound at [ Word "void"; Number "0" ]
+          if Option.equal Vocabulary.Global.equal (Vocabulary.Global.of_string name) (Some Undefined) then
+            spell ~into:unbound at [ word (Vocabulary.Keyword.to_string Void); Number "0" ]
       | Some (Number _ | Quoted _ | Regex _ | Template_whole _) -> advance ()
       | Some (Template_head _) -> template scope
-      | Some (Punct "(") ->
+      | Some (Punct Open_paren) ->
           advance ();
           expression scope;
-          expect ")"
-      | Some (Punct "[") ->
+          expect Close_paren
+      | Some (Punct Open_bracket) ->
           advance ();
           let rec each () =
             match current () with
-            | Some (Punct "]") -> advance ()
-            | Some (Punct ",") ->
+            | Some (Punct Close_bracket) -> advance ()
+            | Some (Punct Comma) ->
                 advance ();
                 each ()
             | _ ->
-                if is "..." then advance ();
+                if is Ellipsis then advance ();
                 assignment scope;
-                optional ",";
+                optional Comma;
                 each ()
           in
           each ()
-      | Some (Punct "{") ->
+      | Some (Punct Open_brace) ->
           advance ();
           object_literal scope
       | _ -> fail ()
     and object_literal scope =
       let key_follows offset =
         match ahead offset with
-        | Some (Word _ | Quoted _ | Number _ | Punct "[") -> true
+        | Some (Word _ | Quoted _ | Number _ | Punct Open_bracket) -> true
         | _ -> false
       in
       let method_rest () =
         let inside = scope_in (Some scope) in
-        expect "(";
+        expect Open_paren;
         parameters inside;
-        expect "{";
+        expect Open_brace;
         statements inside ~body:inside;
-        expect "}"
+        expect Close_brace
       in
       let rec member () =
         match (current (), ahead 1) with
-        | Some (Punct "}"), _ -> advance ()
-        | Some (Punct ","), _ ->
+        | Some (Punct Close_brace), _ -> advance ()
+        | Some (Punct Comma), _ ->
             advance ();
             member ()
-        | Some (Punct "..."), _ ->
+        | Some (Punct Ellipsis), _ ->
             advance ();
             assignment scope;
             member ()
-        | Some (Word ("get" | "set" | "async")), _ when key_follows 1 ->
+        | Some (Word { keyword = Some (Get | Set | Async); _ }), _ when key_follows 1 ->
             advance ();
-            optional "*";
+            optional Times;
             key ()
-        | Some (Punct "*"), _ ->
+        | Some (Punct Times), _ ->
             advance ();
             key ()
         | _ -> key ()
       and key () =
         match (current (), ahead 1) with
-        | Some (Punct "["), _ ->
+        | Some (Punct Open_bracket), _ ->
             advance ();
             assignment scope;
-            expect "]";
+            expect Close_bracket;
             value ()
-        | Some (Word name), Some (Punct ("," | "}")) ->
+        | Some (Word { text = name; _ }), Some (Punct (Comma | Close_brace)) ->
             use scope ~shape:Shorthand name;
             member ()
         | Some (Word _ | Quoted _ | Number _), _ ->
@@ -710,11 +722,11 @@ let minified kind source =
         | _ -> fail ()
       and value () =
         match current () with
-        | Some (Punct ":") ->
+        | Some (Punct Colon) ->
             advance ();
             assignment scope;
             member ()
-        | Some (Punct "(") ->
+        | Some (Punct Open_paren) ->
             method_rest ();
             member ()
         | _ -> fail ()
@@ -722,28 +734,28 @@ let minified kind source =
       member ()
     and postfix scope =
       match current () with
-      | Some (Punct ("." | "?.")) -> begin
+      | Some (Punct (Dot | Optional_dot)) -> begin
           advance ();
           match current () with
           | Some (Word _) ->
               advance ();
               postfix scope
-          | Some (Punct ("(" | "[")) -> postfix scope
+          | Some (Punct (Open_paren | Open_bracket)) -> postfix scope
           | _ -> fail ()
         end
-      | Some (Punct "[") ->
+      | Some (Punct Open_bracket) ->
           advance ();
           expression scope;
-          expect "]";
+          expect Close_bracket;
           postfix scope
-      | Some (Punct "(") ->
+      | Some (Punct Open_paren) ->
           advance ();
           let rec each () =
-            if is ")" then advance ()
+            if is Close_paren then advance ()
             else begin
-              if is "..." then advance ();
+              if is Ellipsis then advance ();
               assignment scope;
-              optional ",";
+              optional Comma;
               each ()
             end
           in
@@ -755,7 +767,7 @@ let minified kind source =
       | Some (Template_head _) ->
           template scope;
           postfix scope
-      | Some (Punct ("++" | "--")) when not (broken ()) -> advance ()
+      | Some (Punct (Increment | Decrement)) when not (broken ()) -> advance ()
       | _ -> ()
     in
     let root = scope_in None in
@@ -800,7 +812,7 @@ let minified kind source =
           let joined =
             match (semicolon, later) with
             | Some semicolon, Some (later_keyword, later_start) ->
-                String.equal keyword later_keyword && semicolon + 1 = later_start
+                Vocabulary.Keyword.equal keyword later_keyword && semicolon + 1 = later_start
             | Some _, None | None, (Some _ | None) -> false
           in
           ((if joined then Option.to_list semicolon else []) @ joins, Some (keyword, start)))
@@ -810,16 +822,6 @@ let minified kind source =
     (root, roles, joins, spelled @ !edits)
   in
   let rename root =
-    let reserved =
-      [
-        "do"; "if"; "in"; "for"; "let"; "new"; "try"; "var"; "case"; "else"; "enum"; "eval"; "null";
-        "this"; "true"; "void"; "with"; "await"; "break"; "catch"; "class"; "const"; "false"; "super";
-        "throw"; "while"; "yield"; "delete"; "export"; "import"; "public"; "return"; "static";
-        "switch"; "typeof"; "default"; "extends"; "finally"; "package"; "private"; "continue";
-        "debugger"; "function"; "arguments"; "interface"; "protected"; "implements"; "instanceof";
-        "undefined"; "NaN"; "Infinity"; "async"; "of"; "get"; "set"; "let";
-      ]
-    in
     let name_of number =
       let first = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$" in
       let rest = first ^ "0123456789" in
@@ -852,7 +854,12 @@ let minified kind source =
           let rec fresh () =
             let name = name_of !next in
             incr next;
-            if Hashtbl.mem taken name || List.exists (String.equal name) reserved then fresh () else name
+            if
+              Hashtbl.mem taken name
+              || Option.is_some (Vocabulary.Keyword.of_string name)
+              || Option.is_some (Vocabulary.Global.of_string name)
+            then fresh ()
+            else name
           in
           let name = fresh () in
           binding.given <- name;
@@ -872,28 +879,29 @@ let minified kind source =
     let ends_statement token =
       match token with
       | Word _ | Number _ | Quoted _ | Regex _ | Template_whole _ | Template_tail _ -> true
-      | Punct (")" | "]" | "}" | "++" | "--") -> true
+      | Punct (Close_paren | Close_bracket | Close_brace | Increment | Decrement) -> true
       | Punct _ | Template_head _ | Template_middle _ | Kept _ -> false
     in
     let starts_statement token =
       match token with
       | Word _ | Number _ | Quoted _ | Regex _ | Template_whole _ | Template_head _ -> true
-      | Punct ("(" | "[" | "{" | "+" | "-" | "++" | "--" | "!" | "~" | "/") -> true
+      | Punct (Open_paren | Open_bracket | Open_brace | Plus | Minus | Increment | Decrement | Bang | Tilde | Slash) -> true
       | Punct _ | Template_middle _ | Template_tail _ | Kept _ -> false
     in
     let text token =
       match token with
-      | Word text | Number text | Quoted text | Regex text | Punct text | Template_whole text
+      | Punct punct -> Vocabulary.Punct.to_string punct
+      | Word { text; _ } | Number text | Quoted text | Regex text | Template_whole text
       | Template_head text | Template_middle text | Template_tail text | Kept text ->
           text
     in
     let glued before after =
       match (before, after) with
       | _ when wordish before && wordish after -> true
-      | Number _, Punct ("." | "?.") -> true
-      | Punct ("+" | "++"), Punct ("+" | "++") | Punct ("-" | "--"), Punct ("-" | "--") -> true
-      | Punct "/", (Punct ("/" | "/=") | Regex _) -> true
-      | Punct "<", Punct "!" | Punct "--", Punct ">" -> true
+      | Number _, Punct (Dot | Optional_dot) -> true
+      | Punct (Plus | Increment), Punct (Plus | Increment) | Punct (Minus | Decrement), Punct (Minus | Decrement) -> true
+      | Punct Slash, (Punct (Slash | Assign_divide) | Regex _) -> true
+      | Punct Less, Punct Bang | Punct Decrement, Punct Greater -> true
       | _ -> false
     in
     let shown = Array.map fst tokens in
@@ -901,7 +909,7 @@ let minified kind source =
     List.iter (fun (at, edit) -> kept.(at) <- edit) edits;
     List.iter
       (fun semicolon ->
-        shown.(semicolon) <- Punct ",";
+        shown.(semicolon) <- Punct Comma;
         kept.(semicolon + 1) <- `Dropped)
       joins;
     let buffer = Buffer.create (Array.length tokens * 4) in

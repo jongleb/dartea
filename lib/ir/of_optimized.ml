@@ -4,11 +4,7 @@ module Occ = After_typed.Exhaustive.Occurrence
 module By_name = Data.Name.Map
 module Text = Set.Make (String)
 
-module By_occurrence = Map.Make (struct
-  type t = Occ.step list
-
-  let compare = compare
-end)
+module By_occurrence = Map.Make (Occ)
 
 open Ast
 

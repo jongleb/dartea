@@ -1,118 +1,138 @@
-type t =
-  | Basics [@rename "Basics"]
-  | Browser [@rename "Browser"]
-  | Browser_dom [@rename "Browser.Dom"]
-  | Browser_events [@rename "Browser.Events"]
-  | Browser_navigation [@rename "Browser.Navigation"]
-  | Char [@rename "Char"]
-  | Dict [@rename "Dict"]
-  | Html [@rename "Html"]
-  | Html_attributes [@rename "Html.Attributes"]
-  | Html_events [@rename "Html.Events"]
-  | Html_keyed [@rename "Html.Keyed"]
-  | Html_lazy [@rename "Html.Lazy"]
-  | Html_split [@rename "Html.Split"]
-  | Http [@rename "Http"]
-  | Json_decode [@rename "Json.Decode"]
-  | Json_encode [@rename "Json.Encode"]
-  | List [@rename "List"]
-  | Maybe [@rename "Maybe"]
-  | Platform [@rename "Platform"]
-  | Platform_cmd [@rename "Platform.Cmd"]
-  | Platform_sub [@rename "Platform.Sub"]
-  | Result [@rename "Result"]
-  | String [@rename "String"]
-  | Bytes [@rename "Bytes"]
-  | Bytes_encode [@rename "Bytes.Encode"]
-  | Bytes_decode [@rename "Bytes.Decode"]
-  | File [@rename "File"]
-  | File_download [@rename "File.Download"]
-  | File_select [@rename "File.Select"]
-  | Debug [@rename "Debug"]
-  | Array [@rename "Array"]
-  | Elm_jsarray [@rename "Elm.JsArray"]
-  | Regex [@rename "Regex"]
-  | Random [@rename "Random"]
-  | Parser [@rename "Parser"]
-  | Parser_advanced [@rename "Parser.Advanced"]
-  | Set [@rename "Set"]
-  | Bitwise [@rename "Bitwise"]
-  | Svg [@rename "Svg"]
-  | Svg_attributes [@rename "Svg.Attributes"]
-  | Svg_events [@rename "Svg.Events"]
-  | Svg_keyed [@rename "Svg.Keyed"]
-  | Svg_lazy [@rename "Svg.Lazy"]
-  | Task [@rename "Task"]
-  | Time [@rename "Time"]
-  | Tuple [@rename "Tuple"]
-  | Url [@rename "Url"]
-  | Url_builder [@rename "Url.Builder"]
-  | Url_parser [@rename "Url.Parser"]
-  | Url_parser_internal [@rename "Url.Parser.Internal"]
-  | Url_parser_query [@rename "Url.Parser.Query"]
-  | VirtualDom [@rename "VirtualDom"]
-  | Math_vector2 [@rename "Math.Vector2"]
-  | Math_vector3 [@rename "Math.Vector3"]
-  | Math_vector4 [@rename "Math.Vector4"]
-  | Math_matrix4 [@rename "Math.Matrix4"]
-  | Webgl [@rename "WebGL"]
-  | Webgl_internal [@rename "WebGL.Internal"]
-  | Webgl_settings [@rename "WebGL.Settings"]
-  | Webgl_settings_blend [@rename "WebGL.Settings.Blend"]
-  | Webgl_settings_depthtest [@rename "WebGL.Settings.DepthTest"]
-  | Webgl_settings_stenciltest [@rename "WebGL.Settings.StencilTest"]
-  | Webgl_texture [@rename "WebGL.Texture"]
-[@@deriving enumerate, to_string]
+module Written = struct
+  type t =
+    | Basics [@rename "Basics"]
+    | Browser [@rename "Browser"]
+    | Browser_dom [@rename "Browser.Dom"]
+    | Browser_events [@rename "Browser.Events"]
+    | Browser_navigation [@rename "Browser.Navigation"]
+    | Char [@rename "Char"]
+    | Dict [@rename "Dict"]
+    | Html [@rename "Html"]
+    | Html_attributes [@rename "Html.Attributes"]
+    | Html_events [@rename "Html.Events"]
+    | Html_keyed [@rename "Html.Keyed"]
+    | Html_lazy [@rename "Html.Lazy"]
+    | Html_split [@rename "Html.Split"]
+    | Http [@rename "Http"]
+    | Json_decode [@rename "Json.Decode"]
+    | Json_encode [@rename "Json.Encode"]
+    | List [@rename "List"]
+    | Maybe [@rename "Maybe"]
+    | Platform [@rename "Platform"]
+    | Platform_cmd [@rename "Platform.Cmd"]
+    | Platform_sub [@rename "Platform.Sub"]
+    | Result [@rename "Result"]
+    | String [@rename "String"]
+    | Bytes [@rename "Bytes"]
+    | Bytes_encode [@rename "Bytes.Encode"]
+    | Bytes_decode [@rename "Bytes.Decode"]
+    | File [@rename "File"]
+    | File_download [@rename "File.Download"]
+    | File_select [@rename "File.Select"]
+    | Debug [@rename "Debug"]
+    | Array [@rename "Array"]
+    | Elm_jsarray [@rename "Elm.JsArray"]
+    | Regex [@rename "Regex"]
+    | Random [@rename "Random"]
+    | Parser [@rename "Parser"]
+    | Parser_advanced [@rename "Parser.Advanced"]
+    | Set [@rename "Set"]
+    | Bitwise [@rename "Bitwise"]
+    | Svg [@rename "Svg"]
+    | Svg_attributes [@rename "Svg.Attributes"]
+    | Svg_events [@rename "Svg.Events"]
+    | Svg_keyed [@rename "Svg.Keyed"]
+    | Svg_lazy [@rename "Svg.Lazy"]
+    | Task [@rename "Task"]
+    | Time [@rename "Time"]
+    | Tuple [@rename "Tuple"]
+    | Url [@rename "Url"]
+    | Url_builder [@rename "Url.Builder"]
+    | Url_parser [@rename "Url.Parser"]
+    | Url_parser_internal [@rename "Url.Parser.Internal"]
+    | Url_parser_query [@rename "Url.Parser.Query"]
+    | VirtualDom [@rename "VirtualDom"]
+    | Math_vector2 [@rename "Math.Vector2"]
+    | Math_vector3 [@rename "Math.Vector3"]
+    | Math_vector4 [@rename "Math.Vector4"]
+    | Math_matrix4 [@rename "Math.Matrix4"]
+    | Webgl [@rename "WebGL"]
+    | Webgl_internal [@rename "WebGL.Internal"]
+    | Webgl_settings [@rename "WebGL.Settings"]
+    | Webgl_settings_blend [@rename "WebGL.Settings.Blend"]
+    | Webgl_settings_depthtest [@rename "WebGL.Settings.DepthTest"]
+    | Webgl_settings_stenciltest [@rename "WebGL.Settings.StencilTest"]
+    | Webgl_texture [@rename "WebGL.Texture"]
+  [@@deriving enumerate, to_string]
+end
+
+include Written
+include Data.Spelling.Make (Written)
 
 let name = to_string
 
-let packages =
-  [
-    "elm/core"; "elm/json"; "elm/html"; "elm/browser"; "elm/time";
-    "elm/virtual-dom"; "elm/url"; "elm/http"; "elm/svg"; "elm/parser"; "elm/random"; "elm/regex"; "elm/bytes"; "elm/file";
-    "elm-explorations/linear-algebra"; "elm-explorations/webgl";
-  ]
+module Package = struct
+  type t =
+    | Core [@rename "elm/core"]
+    | Json [@rename "elm/json"]
+    | Html [@rename "elm/html"]
+    | Browser [@rename "elm/browser"]
+    | Time [@rename "elm/time"]
+    | Virtual_dom [@rename "elm/virtual-dom"]
+    | Url [@rename "elm/url"]
+    | Http [@rename "elm/http"]
+    | Svg [@rename "elm/svg"]
+    | Parser [@rename "elm/parser"]
+    | Random [@rename "elm/random"]
+    | Regex [@rename "elm/regex"]
+    | Bytes [@rename "elm/bytes"]
+    | File [@rename "elm/file"]
+    | Linear_algebra [@rename "elm-explorations/linear-algebra"]
+    | Webgl [@rename "elm-explorations/webgl"]
+  [@@deriving enumerate, to_string]
+end
+
+let packages = List.map Package.to_string Package.all
 
 let derived_from source copyright =
   [
-    "Contains material derived from " ^ source ^ ",";
+    "Contains material derived from " ^ Package.to_string source ^ ",";
     copyright ^ ", under the BSD 3-Clause License.";
     "dartea's LICENSE carries the full text.";
   ]
 
 let derived module_ =
   match module_ with
-  | Html_attributes -> derived_from "elm/html" "Copyright (c) 2014-present Evan Czaplicki"
+  | Html_attributes -> derived_from Package.Html "Copyright (c) 2014-present Evan Czaplicki"
   | Browser | Browser_dom | Browser_events | Browser_navigation ->
-      derived_from "elm/browser" "Copyright 2017-present Evan Czaplicki"
+      derived_from Package.Browser "Copyright 2017-present Evan Czaplicki"
   | Url | Url_builder | Url_parser | Url_parser_internal | Url_parser_query ->
-      derived_from "elm/url" "Copyright 2017-present Evan Czaplicki"
-  | Http -> derived_from "elm/http" "Copyright 2014-present Evan Czaplicki"
+      derived_from Package.Url "Copyright 2017-present Evan Czaplicki"
+  | Http -> derived_from Package.Http "Copyright 2014-present Evan Czaplicki"
   | Bytes | Bytes_encode | Bytes_decode ->
-      derived_from "elm/bytes" "Copyright (c) 2018-present, Evan Czaplicki"
+      derived_from Package.Bytes "Copyright (c) 2018-present, Evan Czaplicki"
   | File | File_download | File_select ->
-      derived_from "elm/file" "Copyright (c) 2018-present, Evan Czaplicki"
-  | Time -> derived_from "elm/time" "Copyright (c) 2018-present, Evan Czaplicki"
-  | Regex -> derived_from "elm/regex" "Copyright (c) 2017-present, Evan Czaplicki"
+      derived_from Package.File "Copyright (c) 2018-present, Evan Czaplicki"
+  | Time -> derived_from Package.Time "Copyright (c) 2018-present, Evan Czaplicki"
+  | Regex -> derived_from Package.Regex "Copyright (c) 2017-present, Evan Czaplicki"
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 ->
-      derived_from "elm-explorations/linear-algebra" "Copyright (c) 2014, John P Mayer, Jr"
+      derived_from Package.Linear_algebra "Copyright (c) 2014, John P Mayer, Jr"
   | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
-      derived_from "elm-explorations/webgl" "Copyright (c) 2014, John P Mayer, Jr"
-  | Random -> derived_from "elm/random" "Copyright (c) 2018-present, Evan Czaplicki"
+      derived_from Package.Webgl "Copyright (c) 2014, John P Mayer, Jr"
+  | Random -> derived_from Package.Random "Copyright (c) 2018-present, Evan Czaplicki"
   | Parser | Parser_advanced ->
-      derived_from "elm/parser" "Copyright (c) 2017-present, Evan Czaplicki"
+      derived_from Package.Parser "Copyright (c) 2017-present, Evan Czaplicki"
   | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy ->
-      derived_from "elm/svg" "Copyright (c) 2014-present, Evan Czaplicki"
+      derived_from Package.Svg "Copyright (c) 2014-present, Evan Czaplicki"
   | Array | Basics | Bitwise | Char | Debug | Dict | Elm_jsarray | List | Maybe
   | Result | Set | Tuple ->
-      derived_from "elm/core" "Copyright 2014-present Evan Czaplicki"
+      derived_from Package.Core "Copyright 2014-present Evan Czaplicki"
   | VirtualDom | Html | Html_events | Html_keyed | Html_lazy | Html_split
   | Json_decode | Json_encode | Platform | Platform_cmd | Platform_sub
   | String | Task ->
       []
 
 let is_derived module_ = not (List.is_empty (derived module_))
-let of_name written = List.find_opt (fun module_ -> String.equal (name module_) written) all
 
 let source = function
   | Basics -> Prelude_source.basics
@@ -190,6 +210,8 @@ let imported_by_default = function
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       false
 
+let base known = Data.Name.base (Data.Library.Type.name known)
+
 let exposed_by_default = function
   | Basics -> Canonical.Exposed.All
   | Maybe ->
@@ -200,13 +222,13 @@ let exposed_by_default = function
         [ Data.Located.dummy (Canonical.Exposed.Type { name = name Result; ctors_exposed = true }) ]
   | Platform ->
       Canonical.Exposed.Only
-        [ Data.Located.dummy (Canonical.Exposed.Type { name = "Program"; ctors_exposed = false }) ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = base Program; ctors_exposed = false }) ]
   | Platform_cmd ->
       Canonical.Exposed.Only
-        [ Data.Located.dummy (Canonical.Exposed.Type { name = "Cmd"; ctors_exposed = false }) ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = base Cmd; ctors_exposed = false }) ]
   | Platform_sub ->
       Canonical.Exposed.Only
-        [ Data.Located.dummy (Canonical.Exposed.Type { name = "Sub"; ctors_exposed = false }) ]
+        [ Data.Located.dummy (Canonical.Exposed.Type { name = base Sub; ctors_exposed = false }) ]
   | Browser | Browser_dom | Browser_events | Browser_navigation | Char | Debug
   | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | String | Task | Time | Tuple | Url
@@ -217,8 +239,8 @@ let exposed_by_default = function
 
 let alias_by_default module_ =
   match module_ with
-  | Platform_cmd -> Some "Cmd"
-  | Platform_sub -> Some "Sub"
+  | Platform_cmd -> Some (base Cmd)
+  | Platform_sub -> Some (base Sub)
   | Basics | Browser | Browser_dom | Browser_events | Browser_navigation | Char
   | Debug | Dict | Html | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http
   | Json_decode | Json_encode | List | Maybe | Platform | Result | String | Task

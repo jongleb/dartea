@@ -56,6 +56,8 @@ let is_numeric_variable variable =
   | None ->
       false
 
+type product = Tuple | Record [@@deriving to_string]
+
 let rec key (ty : O.Type.t) : string option =
   let applied_to head arguments =
     Option.map
@@ -66,7 +68,7 @@ let rec key (ty : O.Type.t) : string option =
   | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr | O.Type.TBool
   | O.Type.TUnit ->
       Option.map (fun known -> Data.Name.base (Data.Library.Type.name known)) (Primitives.scalar ty)
-  | O.Type.TTup components -> applied_to "Tuple" components
+  | O.Type.TTup components -> applied_to (string_of_product Tuple) components
   | O.Type.TCustom (name, arguments) ->
       applied_to (Names.type_ident name) arguments
   | O.Type.TRecord row ->
@@ -75,7 +77,7 @@ let rec key (ty : O.Type.t) : string option =
             Option.map (fun found -> label ^ "$" ^ found) (key part)
           in
           Option.map
-            (fun keys -> String.concat "$" ("Record" :: keys))
+            (fun keys -> String.concat "$" (string_of_product Record :: keys))
             (every_key (List.map label fields)))
   | O.Type.TVar variable ->
       if is_numeric_variable variable then
@@ -141,29 +143,32 @@ let structurally instances ~budget operand ~in_place ~combining ~otherwise =
 
 let arrow_declaration name (parameters, body) =
   J.ConstDecl
-    { name; init = J.Arrow { params = parameters; body = J.ArrowBlock body } }
+    {
+      name;
+      init = J.Arrow { params = List.map Runtime.Local.to_string parameters; body = J.ArrowBlock body };
+    }
 
 let define instances name body =
   instance instances name (fun () -> arrow_declaration name (body ()))
 
-let define_for instances tag ~keyed_by body =
-  Option.map (fun found -> define instances (tag ^ found) body) (key keyed_by)
+let define_for instances prefix ~keyed_by body =
+  Option.map (fun found -> define instances (Runtime.Instance.to_string prefix ^ found) body) (key keyed_by)
 
-let head_of subject = J.member (J.Identifier subject) Runtime.head
+let head_of subject = Names.field (Names.local subject) Head
 
 let walking_both_lists step =
-  let is_cons subject = J.binary J.StrictNotEqual (J.Identifier subject) (J.int 0) in
+  let is_cons subject = J.binary J.StrictNotEqual (Names.local subject) (J.int 0) in
   [
-    J.VarDecl { name = "left"; init = Some (J.Identifier "xs") };
-    J.VarDecl { name = "right"; init = Some (J.Identifier "ys") };
+    J.VarDecl { name = Runtime.Local.to_string Left; init = Some (Names.local Xs) };
+    J.VarDecl { name = Runtime.Local.to_string Right; init = Some (Names.local Ys) };
     J.While
       {
-        test = J.binary J.And (is_cons "left") (is_cons "right");
+        test = J.binary J.And (is_cons Left) (is_cons Right);
         body =
           step
           @ [
-              J.assign "left" (J.member (J.Identifier "left") Runtime.tail);
-              J.assign "right" (J.member (J.Identifier "right") Runtime.tail);
+              J.assign (Runtime.Local.to_string Left) (Names.field (Names.local Left) Tail);
+              J.assign (Runtime.Local.to_string Right) (Names.field (Names.local Right) Tail);
             ];
       };
   ]
@@ -177,36 +182,36 @@ let returning_first_difference name order =
   ]
 
 let list_append () =
-  let cell head tail = J.Object [ J.Field (Runtime.head, head); J.Field (Runtime.tail, tail) ] in
+  let cell head tail = J.Object [ J.Field (Runtime.Field.to_string Head, head); J.Field (Runtime.Field.to_string Tail, tail) ] in
   let assign target value =
     J.ExprStmt (J.Assignment { left = target; right = value })
   in
-  ( [ "xs"; "ys" ],
+  ( Runtime.Local.[ Xs; Ys ],
     [
       J.returning_when
-        (J.binary J.StrictEqual (J.Identifier "xs") (J.int 0))
-        (J.Identifier "ys");
+        (J.binary J.StrictEqual (Names.local Xs) (J.int 0))
+        (Names.local Ys);
       J.ConstDecl
-        { name = "root"; init = cell (head_of "xs") (J.Identifier "ys") };
-      J.VarDecl { name = "last"; init = Some (J.Identifier "root") };
+        { name = Runtime.Local.to_string Root; init = cell (head_of Xs) (Names.local Ys) };
+      J.VarDecl { name = Runtime.Local.to_string Last; init = Some (Names.local Root) };
       J.VarDecl
-        { name = "rest"; init = Some (J.member (J.Identifier "xs") Runtime.tail) };
+        { name = Runtime.Local.to_string Rest; init = Some (Names.field (Names.local Xs) Tail) };
       J.While
         {
-          test = J.binary J.StrictNotEqual (J.Identifier "rest") (J.int 0);
+          test = J.binary J.StrictNotEqual (Names.local Rest) (J.int 0);
           body =
             [
               J.ConstDecl
                 {
-                  name = "copied";
-                  init = cell (head_of "rest") (J.Identifier "ys");
+                  name = Runtime.Local.to_string Copied;
+                  init = cell (head_of Rest) (Names.local Ys);
                 };
-              assign (J.member (J.Identifier "last") Runtime.tail) (J.Identifier "copied");
-              J.assign "last" (J.Identifier "copied");
-              J.assign "rest" (J.member (J.Identifier "rest") Runtime.tail);
+              assign (Names.field (Names.local Last) Tail) (Names.local Copied);
+              J.assign (Runtime.Local.to_string Last) (Names.local Copied);
+              J.assign (Runtime.Local.to_string Rest) (Names.field (Names.local Rest) Tail);
             ];
         };
-      J.Return (Some (J.Identifier "root"));
+      J.Return (Some (Names.local Root));
     ] )
 
 let rec equality_of instances ~budget (operand : O.Type.t) left right =
@@ -221,7 +226,7 @@ let rec equality_of instances ~budget (operand : O.Type.t) left right =
       J.call
         (Option.value
            (equality_instance instances operand)
-           ~default:Names.equal_reference)
+           ~default:(Names.runtime_reference Equal))
         [ left; right ])
 
 and three_way_of instances (operand : O.Type.t) left right =
@@ -242,7 +247,7 @@ and three_way_of instances (operand : O.Type.t) left right =
     J.call
       (Option.value
          (ordering_instance instances operand)
-         ~default:Names.compare_reference)
+         ~default:(Names.runtime_reference Compare))
       [ left; right ]
 
 and ordering_of instances ~budget ~operator (operand : O.Type.t) left right =
@@ -270,22 +275,22 @@ and ordering_of instances ~budget ~operator (operand : O.Type.t) left right =
         (J.call
            (Option.value
               (ordering_instance instances operand)
-              ~default:Names.compare_reference)
+              ~default:(Names.runtime_reference Compare))
            [ left; right ])
         (J.int 0))
 
 and equality_instance instances (operand : O.Type.t) =
   match operand with
   | O.Type.TCustom (name, [ element ]) when is_list_type name ->
-      define_for instances "$eq$List$" ~keyed_by:element
+      define_for instances List_equality ~keyed_by:element
         (list_equality instances element)
   | O.Type.TCustom (name, arguments) ->
       Option.bind (variant_of instances name arguments) (fun ctors ->
-          define_for instances "$eq$" ~keyed_by:operand
+          define_for instances Equality ~keyed_by:operand
             (variant_equality instances ctors))
   | O.Type.TTup _ | O.Type.TRecord _ ->
       Option.bind (product_parts operand) (fun parts ->
-          define_for instances "$eq$" ~keyed_by:operand
+          define_for instances Equality ~keyed_by:operand
             (product_equality instances parts))
   | O.Type.TVar _ | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr
   | O.Type.TBool | O.Type.TUnit | O.Type.TFun _ | O.Type.TRowExtend _
@@ -295,11 +300,11 @@ and equality_instance instances (operand : O.Type.t) =
 and ordering_instance instances (operand : O.Type.t) =
   match operand with
   | O.Type.TCustom (name, [ element ]) when is_list_type name ->
-      define_for instances "$cmp$List$" ~keyed_by:element
+      define_for instances List_order ~keyed_by:element
         (list_order instances element)
   | O.Type.TTup _ ->
       Option.bind (product_parts operand) (fun parts ->
-          define_for instances "$cmp$" ~keyed_by:operand
+          define_for instances Order ~keyed_by:operand
             (product_order instances parts))
   | O.Type.TVar _ | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr
   | O.Type.TBool | O.Type.TUnit | O.Type.TFun _ | O.Type.TCustom _
@@ -307,7 +312,7 @@ and ordering_instance instances (operand : O.Type.t) =
       None
 
 and list_equality instances element () =
-  ( [ "xs"; "ys" ],
+  ( Runtime.Local.[ Xs; Ys ],
     walking_both_lists
       [
         J.returning_when
@@ -316,79 +321,79 @@ and list_equality instances element () =
                op = J.Not;
                arg =
                  equality_of instances ~budget:expansion_budget element
-                   (head_of "left") (head_of "right");
+                   (head_of Left) (head_of Right);
              })
           (J.bool false);
       ]
     @ [
         J.Return
           (Some
-             (J.binary J.StrictEqual (J.Identifier "left")
-                (J.Identifier "right")));
+             (J.binary J.StrictEqual (Names.local Left)
+                (Names.local Right)));
       ] )
 
 and list_order instances element () =
   let exhaustion subject other =
     J.Conditional
       {
-        test = J.binary J.StrictNotEqual (J.Identifier subject) (J.int 0);
+        test = J.binary J.StrictNotEqual (Names.local subject) (J.int 0);
         consequent = J.int 1;
         alternate =
           J.Conditional
             {
-              test = J.binary J.StrictNotEqual (J.Identifier other) (J.int 0);
+              test = J.binary J.StrictNotEqual (Names.local other) (J.int 0);
               consequent = J.Unary { op = J.Negative; arg = J.int 1 };
               alternate = J.int 0;
             };
       }
   in
-  ( [ "xs"; "ys" ],
+  ( Runtime.Local.[ Xs; Ys ],
     walking_both_lists
-      (returning_first_difference "ordering"
-         (three_way_of instances element (head_of "left") (head_of "right")))
-    @ [ J.Return (Some (exhaustion "left" "right")) ] )
+      (returning_first_difference (Runtime.Local.to_string Ordering)
+         (three_way_of instances element (head_of Left) (head_of Right)))
+    @ [ J.Return (Some (exhaustion Left Right)) ] )
 
 and product_equality instances parts () =
   let compare (read, part) =
     equality_of instances ~budget:max_int part
-      (read (J.Identifier "a"))
-      (read (J.Identifier "b"))
+      (read (Names.local A))
+      (read (Names.local B))
   in
-  ([ "a"; "b" ], [ J.Return (Some (conjunction (List.map compare parts))) ])
+  (Runtime.Local.[ A; B ], [ J.Return (Some (conjunction (List.map compare parts))) ])
 
 and product_order instances parts () =
   let compare index (read, part) =
     returning_first_difference
-      (Printf.sprintf "ordering%d" index)
+      (Runtime.Family.member Order index)
       (three_way_of instances part
-         (read (J.Identifier "a"))
-         (read (J.Identifier "b")))
+         (read (Names.local A))
+         (read (Names.local B)))
   in
-  ( [ "a"; "b" ],
+  ( Runtime.Local.[ A; B ],
     List.concat (List.mapi compare parts) @ [ J.Return (Some (J.int 0)) ] )
 
 and payload_equality instances (ctor : O.Typedecl.ctor) =
   let compare index part =
     let payload subject =
-      J.member (J.Identifier subject) (Runtime.payload index)
+      J.member (Names.local subject) (Runtime.Family.member Payload index)
     in
-    equality_of instances ~budget:expansion_budget part (payload "a")
-      (payload "b")
+    equality_of instances ~budget:expansion_budget part (payload A)
+      (payload B)
   in
   conjunction (List.mapi compare ctor.payload)
 
 and variant_equality instances ctors () =
-  let identical = J.binary J.StrictEqual (J.Identifier "a") (J.Identifier "b") in
+  let identical = J.binary J.StrictEqual (Names.local A) (Names.local B) in
   let returning_unless test result =
     J.returning_when (J.Unary { op = J.Not; arg = test }) result
   in
   let guards =
     [
-      returning_unless (J.is_of_kind Object (J.Identifier "a")) identical;
-      returning_unless (J.is_of_kind Object (J.Identifier "b")) (J.bool false);
+      returning_unless (J.is_of_kind Object (Names.local A)) identical;
+      returning_unless (J.is_of_kind Object (Names.local B)) (J.bool false);
     ]
   in
-  let tag subject = J.member (J.Identifier subject) Runtime.tag in
+  let tag subject = Names.field (Names.local subject) Tag in
   let case (ctor : O.Typedecl.ctor) =
     {
       J.test = Some (J.string (Data.Name.base ctor.id));
@@ -408,17 +413,19 @@ and variant_equality instances ctors () =
         guards
         @ [
             J.returning_when
-              (J.binary J.StrictNotEqual (tag "a") (tag "b"))
+              (J.binary J.StrictNotEqual (tag A) (tag B))
               (J.bool false);
-            J.Switch { discriminant = tag "a"; cases = cases carrying };
+            J.Switch { discriminant = tag A; cases = cases carrying };
           ]
   in
-  ([ "a"; "b" ], body)
+  (Runtime.Local.[ A; B ], body)
 
 let append_instance instances (operand : O.Type.t) =
   match operand with
   | O.Type.TCustom (name, [ _ ]) when is_list_type name ->
-      Some (define instances "$append$List" list_append)
+      Some (define instances
+           (Runtime.Instance.to_string Append ^ Data.Name.base (Data.Library.Type.name List))
+           list_append)
   | O.Type.TVar _ | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr
   | O.Type.TBool | O.Type.TUnit | O.Type.TFun _ | O.Type.TTup _
   | O.Type.TCustom _ | O.Type.TRecord _ | O.Type.TRowExtend _
@@ -434,7 +441,7 @@ let append instances (operand : O.Type.t) left right =
       J.call
         (Option.value
            (append_instance instances operand)
-           ~default:Names.append_reference)
+           ~default:(Names.runtime_reference Append))
         [ left; right ]
 
 let equality instances operand left right =

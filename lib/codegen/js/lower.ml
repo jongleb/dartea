@@ -88,8 +88,8 @@ let lower_full_call env name ~operand =
 let curry_call f args =
   let count = List.length args in
   if count >= 1 && count <= Runtime.widest_apply then
-    J.call (Names.apply_reference count) (f :: args)
-  else J.call Names.curry_reference [ f; J.Array args ]
+    J.call (Names.runtime_member (Runtime.Family.member Apply count)) (f :: args)
+  else J.call (Names.runtime_reference Curry) [ f; J.Array args ]
 
 let split_at n lst =
   let rec go i acc = function

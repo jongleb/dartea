@@ -111,14 +111,12 @@ let sources entity =
   (Data.Shader.source entity.program.vertex, Data.Shader.source entity.program.fragment)
 
 let written (input : Data.Shader.input) =
-  match input with
-  | Int -> "an int"
-  | Float -> "a float"
-  | Vec2 -> "a vec2"
-  | Vec3 -> "a vec3"
-  | Vec4 -> "a vec4"
-  | Mat4 -> "a mat4"
-  | Texture -> "a sampler2D"
+  let article =
+    match input with
+    | Int -> "an"
+    | Float | Vec2 | Vec3 | Vec4 | Mat4 | Texture -> "a"
+  in
+  article ^ " " ^ Data.Shader.string_of_input input
 
 let mismatch_text mismatch =
   match mismatch with

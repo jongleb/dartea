@@ -19,7 +19,7 @@ let iife { name = _; source } =
   let body =
     List.filter_map
       (fun line ->
-        let keyword = "export" in
+        let keyword = Vocabulary.Keyword.to_string Export in
         if String.starts_with ~prefix:"import " line then None
         else if String.starts_with ~prefix:keyword line then
           Some
@@ -67,7 +67,7 @@ let of_modules ~entry_module ~declaration ~start ~chunks modules =
     | Program { flags } ->
         Printf.sprintf "%s, config.node, (%s)(config.flags, \"flags\")" main
           (To_string.expr_to_string flags)
-    | Still -> Printf.sprintf "%s(%s), config.node, undefined" Runtime.still main
+    | Still -> Printf.sprintf "%s(%s), config.node, undefined" (Runtime.Engine.to_string Still) main
   in
   let loader =
     match chunks with
@@ -86,9 +86,9 @@ let of_modules ~entry_module ~declaration ~start ~chunks modules =
     "%s%s\n\n%s\n%sglobalThis.%s = {\n  %s: {\n    init: (config) =>\n      %s(%s),\n  },\n};\n"
     (String.concat "" (List.map (fun name -> Printf.sprintf "const %s = {};\n" (Of_optimized.module_ident name)) (shells ~chunks modules)))
     (String.concat "\n\n" (List.map wrap modules))
-    Runtime.engine_source loader global_name
+    Runtime_source.dartea_engine loader global_name
     (Of_optimized.module_ident entry_module)
-    Runtime.mount mounted
+    (Runtime.Engine.to_string Mount) mounted
 
 let sandwich ~title ~entry_module ~notice script =
   let heading = Option.fold ~none:"" ~some:(fun text -> "<!--\n" ^ text ^ "-->\n") notice in

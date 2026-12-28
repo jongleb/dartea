@@ -1,3 +1,5 @@
+open Ppx_compare_lib.Builtin
+
 module J = Ast
 
 module Key = struct
@@ -57,8 +59,9 @@ let field key value = J.Field (Key.to_string key, value)
 type shape = {
   form : Blocks.t;
   holes : (int list * Blocks.hole_kind) list;
-  guards : int;
+  guards : int; [@equal.ignore]
 }
+[@@deriving equal]
 
 type aim = { of_row : Data.Name.t; mapping : Blocks.mapping; name : string; entries : J.expr }
 
@@ -71,7 +74,7 @@ type t = {
 let create () = { known = []; refreshers = []; aims = [] }
 
 let aim table ~fn ~mapping entries =
-  let name = Runtime.aim (List.length table.aims) in
+  let name = Runtime.Family.member Aim (List.length table.aims) in
   table.aims <- { of_row = fn; mapping; name; entries } :: table.aims;
   name
 
@@ -82,15 +85,9 @@ let aim_for table ~fn ~mapping =
   |> Option.map (fun aim -> aim.name)
 
 let refresher table arrow =
-  let name = Runtime.refresher (List.length table.refreshers) in
+  let name = Runtime.Family.member Refresher (List.length table.refreshers) in
   table.refreshers <- (name, arrow) :: table.refreshers;
   name
-
-let equal_hole (path, kind) (other_path, other_kind) =
-  List.equal Int.equal path other_path && Blocks.equal_hole_kind kind other_kind
-
-let equal_shape one other =
-  Blocks.equal one.form other.form && List.equal equal_hole one.holes other.holes
 
 let of_form ~guards (form : Blocks.t) (holes : Blocks.hole list) =
   {
@@ -145,7 +142,7 @@ and child shape ~path (child : Blocks.child) =
   | Hole _ -> J.Object [ field Hole (J.int (hole_index shape path)) ]
 
 let chain path =
-  let root = "$$e" in
+  let root = Runtime.Local.to_string Element in
   let step held index =
     let rec siblings held left =
       if left = 0 then held else siblings (Dom.member held Dom.Node.Next_sibling) (left - 1)
@@ -182,7 +179,7 @@ let name table shape =
   match List.find_opt (fun (_, known) -> equal_shape known shape) table.known with
   | Some (name, _) -> name
   | None ->
-      let name = Runtime.form (List.length table.known) in
+      let name = Runtime.Family.member Form (List.length table.known) in
       table.known <- (name, shape) :: table.known;
       name
 

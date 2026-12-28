@@ -19,7 +19,7 @@ let locals_of env (holes : Blocks.hole list) =
          else None)
 
 let guarded_group ~at ~watched body =
-  let held index = J.at_index (J.member (J.Identifier Runtime.block_state) Runtime.deps) (at + index) in
+  let held index = J.at_index (Names.field (Names.local Block_state) Deps) (at + index) in
   let stale index seen = J.binary J.StrictNotEqual (held index) seen in
   let test =
     match List.mapi stale watched with
@@ -71,8 +71,8 @@ let emit_watched ~emit_value ~emit_values env index (hole : Blocks.hole) =
   let statements, value = emit_hole ~emit_value ~emit_values env hole in
   let put =
     J.ExprStmt
-      (J.call (J.Identifier Runtime.put)
-         [ J.Identifier Runtime.block_state; J.int index; value ])
+      (J.call (Names.local Put)
+         [ Names.local Block_state; J.int index; value ])
   in
   let watched =
     match Blocks.Guard.of_expression ~local:(fun name -> Scope.mem name env.Env.scope) hole.value with
@@ -102,14 +102,14 @@ let emit_refreshes ~emit_value ~emit_values env (holes : Blocks.hole list) =
          match watched with [] -> body | _ -> guarded_group ~at ~watched body)
 
 let refresher_of ~emit_value ~emit_values env locals (holes : Blocks.hole list) =
-  let carrier = J.Identifier Runtime.carrier in
+  let carrier = Names.local Carrier in
   let unpack index (_, js) =
-    J.ConstDecl { name = js; init = J.member carrier (Runtime.carried index) }
+    J.ConstDecl { name = js; init = J.member carrier (Runtime.Family.member Carried index) }
   in
   let body = emit_refreshes ~emit_value ~emit_values env holes in
   J.Arrow
     {
-      params = [ Runtime.block_state; Runtime.put; Runtime.carrier ];
+      params = [ Runtime.Local.to_string Block_state; Runtime.Local.to_string Put; Runtime.Local.to_string Carrier ];
       body = J.ArrowBlock (List.mapi unpack locals @ body);
     }
 
@@ -123,12 +123,12 @@ let emit ~emit_value ~emit_values env (e : O.Expr.t) : (J.stmt list * J.expr) op
       Forms.refresher table (refresher_of ~emit_value ~emit_values env locals holes)
     in
     let carried =
-      List.mapi (fun index (found, _) -> J.Field (Runtime.carried index, Env.jid_env env found)) locals
+      List.mapi (fun index (found, _) -> J.Field (Runtime.Family.member Carried index, Env.jid_env env found)) locals
     in
     ( [],
       J.Object
         ([
-           J.Field (Runtime.tag, J.string Runtime.block);
+           J.Field (Runtime.Field.to_string Tag, J.string Runtime.block);
            Forms.field Form (J.Identifier name);
            Forms.field Refresh (J.Identifier refresher);
          ]

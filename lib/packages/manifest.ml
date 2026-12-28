@@ -23,7 +23,7 @@ let path = Fpath.v file_name
 let default_source_directory = "src"
 
 type header = {
-  type_ : string; [@key "type"] [@default "application"]
+  type_ : Project_kind.t; [@key "type"] [@default Project_kind.Application]
   dependencies : (string * Version.Range.t) list;
       [@default []] [@of_yojson Json.pairs Version.Range.of_yojson]
 }
@@ -41,18 +41,14 @@ let decode ~file content =
   let header = Json.decode ~file header_of_yojson content in
   let kind =
     match header.type_ with
-    | "application" ->
+    | Project_kind.Application ->
         Application
           {
             source_directories =
               (Json.decode ~file application_of_yojson content)
                 .source_directories;
           }
-    | "package" -> Package (Json.decode ~file listing_of_yojson content)
-    | _ ->
-        Diagnostic.Failure.raise_project
-          (Bad_value
-             { file; expected = {|"application" or "package" as the type|} })
+    | Project_kind.Package -> Package (Json.decode ~file listing_of_yojson content)
   in
   { file; kind; dependencies = header.dependencies }
 

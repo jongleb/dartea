@@ -1,105 +1,164 @@
-let module_name = "Dartea_runtime"
-let source = Runtime_source.dartea_runtime
-let browser_module_name = "Dartea_browser"
-let browser_source = Runtime_source.dartea_browser
-let json_module_name = "Dartea_json"
-let json_source = Runtime_source.dartea_json
-let parser_module_name = "Dartea_parser"
-let parser_source = Runtime_source.dartea_parser
-let regex_module_name = "Dartea_regex"
-let regex_source = Runtime_source.dartea_regex
-let array_module_name = "Dartea_array"
-let array_source = Runtime_source.dartea_array
-let bytes_module_name = "Dartea_bytes"
-let bytes_source = Runtime_source.dartea_bytes
-let linear_module_name = "Dartea_linear"
-let linear_source = Runtime_source.dartea_linear
-let webgl_module_name = "Dartea_webgl"
-let webgl_source = Runtime_source.dartea_webgl
-let mount = "$$mount"
-let still = "$$still"
-let tag = "TAG"
-let dict_colours = [ ("Red_elm_builtin", "$R"); ("Black_elm_builtin", "$B") ]
+(** The modules that the compiler ships. *)
+module File = struct
+  type t =
+    | Runtime [@rename "Dartea_runtime"]
+    | Browser [@rename "Dartea_browser"]
+    | Json [@rename "Dartea_json"]
+    | Parser [@rename "Dartea_parser"]
+    | Regex [@rename "Dartea_regex"]
+    | Array [@rename "Dartea_array"]
+    | Bytes [@rename "Dartea_bytes"]
+    | Linear [@rename "Dartea_linear"]
+    | Webgl [@rename "Dartea_webgl"]
+  [@@deriving enumerate, equal, to_string]
+
+  let source = function
+    | Runtime -> Runtime_source.dartea_runtime
+    | Browser -> Runtime_source.dartea_browser
+    | Json -> Runtime_source.dartea_json
+    | Parser -> Runtime_source.dartea_parser
+    | Regex -> Runtime_source.dartea_regex
+    | Array -> Runtime_source.dartea_array
+    | Bytes -> Runtime_source.dartea_bytes
+    | Linear -> Runtime_source.dartea_linear
+    | Webgl -> Runtime_source.dartea_webgl
+end
+
+(** What [File.Runtime] exports for the generated code. *)
+module Helper = struct
+  type t =
+    | Curry [@rename "$$curry"]
+    | Append [@rename "$$append"]
+    | Equal [@rename "$$eq"]
+    | Compare [@rename "$$cmp"]
+    | Mod_by [@rename "$$modBy"]
+    | Char_to_code [@rename "$$charToCode"]
+    | Char_from_code [@rename "$$charFromCode"]
+    | String_to_list [@rename "$$stringToList"]
+    | String_is_int [@rename "$$stringIsInt"]
+    | String_is_float [@rename "$$stringIsFloat"]
+    | String_from_list [@rename "$$stringFromList"]
+    | List_map [@rename "$$listMap"]
+    | List_indexed_map [@rename "$$listIndexedMap"]
+    | List_filter [@rename "$$listFilter"]
+    | List_reverse [@rename "$$listReverse"]
+    | List_length [@rename "$$listLength"]
+    | String_split [@rename "$$stringSplit"]
+    | Debug_to_string [@rename "$$debugToString"]
+    | Debug_log [@rename "$$debugLog"]
+    | Debug_todo [@rename "$$debugTodo"]
+    | Show_number [@rename "$$showNumber"]
+    | Show_char [@rename "$$showChar"]
+    | Show_text [@rename "$$showText"]
+    | Show_bool [@rename "$$showBool"]
+    | Show_unit [@rename "$$showUnit"]
+    | Show_function [@rename "$$showFunction"]
+    | Show_internals [@rename "$$showInternals"]
+    | Show_tuple [@rename "$$showTuple"]
+    | Show_record [@rename "$$showRecord"]
+    | Show_list [@rename "$$showList"]
+    | Show_dict [@rename "$$showDict"]
+    | Show_set [@rename "$$showSet"]
+    | Show_array [@rename "$$showArray"]
+    | Show_variant [@rename "$$showVariant"]
+    | Show_logger [@rename "$$showLogger"]
+  [@@deriving enumerate, to_string]
+end
+
+(** What the engine of a bundle defines. *)
+module Engine = struct
+  type t =
+    | Mount [@rename "$$mount"]
+    | Still [@rename "$$still"]
+    | Flag_prim [@rename "$$flagPrim"]
+    | Flag_maybe [@rename "$$flagMaybe"]
+    | Flag_list [@rename "$$flagList"]
+    | Flag_array [@rename "$$flagArray"]
+    | Flag_tuple [@rename "$$flagTuple"]
+    | Flag_record [@rename "$$flagRecord"]
+    | Port_list [@rename "$$portList"]
+    | Port_array [@rename "$$portArray"]
+  [@@deriving to_string]
+end
+
+(** A parameter or a variable of a generated function. *)
+module Local = struct
+  type t =
+    | Block_state [@rename "$$b"]
+    | Put [@rename "$$put"]
+    | Carrier [@rename "$$v"]
+    | Item [@rename "$$i"]
+    | Position [@rename "$$k"]
+    | Raw [@rename "$$raw"]
+    | Element [@rename "$$e"]
+    | Xs [@rename "xs"]
+    | Ys [@rename "ys"]
+    | Left [@rename "left"]
+    | Right [@rename "right"]
+    | Root [@rename "root"]
+    | Last [@rename "last"]
+    | Rest [@rename "rest"]
+    | Copied [@rename "copied"]
+    | Ordering [@rename "ordering"]
+    | A [@rename "a"]
+    | B [@rename "b"]
+    | R [@rename "r"]
+    | X [@rename "x"]
+    | Value [@rename "value"]
+    | Path [@rename "path"]
+    | Given [@rename "given"]
+  [@@deriving to_string]
+end
+
+(** A field of a generated object. *)
+module Field = struct
+  type t =
+    | Tag [@rename "TAG"]
+    | Head [@rename "hd"]
+    | Tail [@rename "tl"]
+    | Deps [@rename "deps"]
+  [@@deriving to_string]
+end
+
+(** What the name of a function made for one type begins with. *)
+module Instance = struct
+  type t =
+    | Equality [@rename "$eq$"]
+    | List_equality [@rename "$eq$List$"]
+    | Order [@rename "$cmp$"]
+    | List_order [@rename "$cmp$List$"]
+    | Append [@rename "$append$"]
+    | Show [@rename "$show$"]
+  [@@deriving to_string]
+end
+
+(** Names that differ by a number. *)
+module Family = struct
+  type t =
+    | Form [@rename "$$form"]
+    | Refresher [@rename "$$r"]
+    | Aim [@rename "$$aim"]
+    | Carried [@rename "a"]
+    | Payload [@rename "_"]
+    | Printer [@rename "show"]
+    | Order [@rename "ordering"]
+    | Apply [@rename "$$apply"]
+  [@@deriving to_string]
+
+  let member family index = to_string family ^ string_of_int index
+end
+
+(** A colour of [Dict], named as Elm names it and stored as its spelling here. *)
+module Colour = struct
+  type t = Red_elm_builtin [@rename "$R"] | Black_elm_builtin [@rename "$B"]
+  [@@deriving enumerate, show { with_path = false }, to_string]
+end
+
 let block = "block"
-let head = "hd"
-let tail = "tl"
-let payload index = "_" ^ string_of_int index
-
-let form index = "$$form" ^ string_of_int index
-let refresher index = "$$r" ^ string_of_int index
-let aim index = "$$aim" ^ string_of_int index
-let carried index = "a" ^ string_of_int index
-let block_state = "$$b"
-let put = "$$put"
-let carrier = "$$v"
-let item = "$$i"
-let position = "$$k"
-let deps = "deps"
-
-let flag_prim = "$$flagPrim"
-let flag_maybe = "$$flagMaybe"
-let flag_list = "$$flagList"
-let flag_array = "$$flagArray"
-let flag_tuple = "$$flagTuple"
-let flag_record = "$$flagRecord"
-let port_list = "$$portList"
-let port_array = "$$portArray"
-let raw = "$$raw"
 let port_label = "port"
 let port_where name = port_label ^ " " ^ name
-
-let engine_source = Runtime_source.dartea_engine
-let curry = "$$curry"
 let widest_apply = 9
-let apply index = "$$apply" ^ string_of_int index
-let apply1 = apply 1
-let apply2 = apply 2
-let append = "$$append"
-let equal = "$$eq"
-let compare = "$$cmp"
-let mod_by = "$$modBy"
-let char_to_code = "$$charToCode"
-let char_from_code = "$$charFromCode"
-let string_to_list = "$$stringToList"
-let string_is_int = "$$stringIsInt"
-let string_is_float = "$$stringIsFloat"
-let string_from_list = "$$stringFromList"
-let list_map = "$$listMap"
-let list_indexed_map = "$$listIndexedMap"
-let list_filter = "$$listFilter"
-let list_reverse = "$$listReverse"
-let list_length = "$$listLength"
-let string_split = "$$stringSplit"
-let debug_to_string = "$$debugToString"
-let debug_log = "$$debugLog"
+let files = List.map (fun file -> (File.to_string file, File.source file)) File.all
 
-(** A printer of the runtime, one for each way a value is stored. *)
-type debug =
-  | Number | Char | Text | Bool | Unit | Function | Internals
-  | Tuple | Record | List | Dict | Set | Array | Variant | Logger
-[@@deriving enumerate, to_string]
-
-let debug printer = "$$show" ^ string_of_debug printer
-let debug_todo = "$$debugTodo"
-
-let files =
-  [
-    (module_name, source);
-    (browser_module_name, browser_source);
-    (json_module_name, json_source);
-    (parser_module_name, parser_source);
-    (regex_module_name, regex_source);
-    (array_module_name, array_source);
-    (bytes_module_name, bytes_source);
-    (linear_module_name, linear_source);
-    (webgl_module_name, webgl_source);
-  ]
-
-let all =
-  (curry :: List.init widest_apply (fun index -> apply (index + 1)))
-  @ [
-      append; equal; compare; mod_by; char_to_code; char_from_code;
-      string_to_list; string_is_int; string_is_float; string_from_list; string_split; list_map; list_indexed_map; list_filter; list_reverse; list_length;
-      debug_to_string; debug_log; debug_todo;
-    ]
-  @ List.map debug all_of_debug
+let exports =
+  List.init widest_apply (fun index -> Family.member Apply (index + 1)) @ List.map Helper.to_string Helper.all

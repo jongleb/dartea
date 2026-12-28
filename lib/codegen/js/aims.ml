@@ -1,23 +1,14 @@
-type key = Item | Field of string | Index
+open Ppx_compare_lib.Builtin
 
-type held = Bare | Inside_just
+type key = Item | Field of string | Index [@@deriving equal]
+
+type held = Bare | Inside_just [@@deriving equal]
 
 type t = { at : int; param : Data.Name.t; picker : Optimized.Expr.t; key : key; held : held }
 
 let just = Data.Library.Constructor.name Just
 
 let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Declaration.t) =
-  let equal_key one other =
-    match (one, other) with
-    | Item, Item | Index, Index -> true
-    | Field field, Field other_field -> String.equal field other_field
-    | (Item | Field _ | Index), _ -> false
-  in
-  let equal_held one other =
-    match (one, other) with
-    | Bare, Bare | Inside_just, Inside_just -> true
-    | (Bare | Inside_just), _ -> false
-  in
   let rec same_picker (one : Optimized.Expr.t) (other : Optimized.Expr.t) =
     match (one.expr, other.expr) with
     | Expr_ident name, Expr_ident other_name -> Data.Name.equal name other_name
@@ -211,16 +202,16 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
   Option.fold ~none:[] ~some:found keys
 
 let expression ~emit env aim =
-  let item = Ast.Identifier Runtime.item in
+  let item = Names.local Item in
   let get =
     match aim.key with
-    | Item -> Ast.Arrow { params = [ Runtime.item ]; body = Ast.ArrowExpr item }
-    | Field field -> Ast.Arrow { params = [ Runtime.item ]; body = Ast.ArrowExpr (Ast.member item field) }
+    | Item -> Ast.Arrow { params = [ Runtime.Local.to_string Item ]; body = Ast.ArrowExpr item }
+    | Field field -> Ast.Arrow { params = [ Runtime.Local.to_string Item ]; body = Ast.ArrowExpr (Ast.member item field) }
     | Index ->
         Ast.Arrow
           {
-            params = [ Runtime.item; Runtime.position ];
-            body = Ast.ArrowExpr (Ast.Identifier Runtime.position);
+            params = [ Runtime.Local.to_string Item; Runtime.Local.to_string Position ];
+            body = Ast.ArrowExpr (Names.local Position);
           }
   in
   let pick =
@@ -244,7 +235,7 @@ let expression ~emit env aim =
                           test = Decisions.test_expr inner subject (After_typed.Exhaustive.Decision_tree.Test_tag just);
                           consequent =
                             Decisions.occ_expr subject [ After_typed.Exhaustive.Occurrence.Payload 0 ];
-                          alternate = Ast.Identifier "undefined";
+                          alternate = Ast.global Undefined;
                         }));
               ]
         in

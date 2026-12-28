@@ -1,8 +1,9 @@
+open Ppx_compare_lib.Builtin
 module P = Optimized.Pattern
 
 module Occurrence = struct
-  type step = Payload of int | Index of int | Field of string | Hd | Tl
-  type t = step list
+  type step = Payload of int | Index of int | Field of string | Hd | Tl [@@deriving compare]
+  type t = step list [@@deriving compare]
 
   let root : t = []
   let child o s = o @ [ s ]
@@ -38,6 +39,7 @@ type head =
   | H_chr of string
   | H_nil
   | H_cons
+[@@deriving equal]
 
 type shape =
   | Wild
@@ -146,8 +148,8 @@ let complete siblings sigs =
       match h with
       | H_int _ | H_str _ | H_chr _ -> false
       | H_nil | H_cons ->
-          List.exists (fun (x, _) -> x = H_nil) sigs
-          && List.exists (fun (x, _) -> x = H_cons) sigs
+          List.exists (fun (x, _) -> equal_head x H_nil) sigs
+          && List.exists (fun (x, _) -> equal_head x H_cons) sigs
       | H_ctor n -> begin
           match siblings n with
           | Some sibs -> List.length sigs = List.length sibs
@@ -163,7 +165,7 @@ let specialize_ctor ~head:want ~arity rows =
       | front :: rest -> begin
           match head_of front with
           | None -> Some (wildcards arity @ rest)
-          | Some h -> if h = want then Some (subpats front @ rest) else None
+          | Some h -> if equal_head h want then Some (subpats front @ rest) else None
         end)
     rows
 
@@ -182,7 +184,7 @@ let specialize_tuple ~arity rows =
 
 let default_pats rows =
   List.filter_map
-    (function front :: rest when head_of front = None -> Some rest | _ -> None)
+    (function front :: rest when Option.is_none (head_of front) -> Some rest | _ -> None)
     rows
 
 let integer_heads = Seq.map (fun value -> H_int value) (Seq.ints 0)
@@ -202,7 +204,7 @@ let character_heads =
   |> Seq.map (fun code -> H_chr (utf_8 code))
 
 let missing_witness siblings sigs =
-  let has h = List.exists (fun (x, _) -> x = h) sigs in
+  let has h = List.exists (fun (x, _) -> equal_head x h) sigs in
   let unused_head among =
     among
     |> Seq.filter (fun candidate -> not (has candidate))
@@ -229,7 +231,7 @@ let missing_witness siblings sigs =
 
 let rec useful siblings rows q =
   match q with
-  | [] -> if rows = [] then Some [] else None
+  | [] -> if List.is_empty rows then Some [] else None
   | q1 :: qrest -> begin
       match shape_of q1 with
       | Head (h, subs) -> useful_ctor rows ~siblings ~qrest ~head:h ~fields:subs
@@ -239,7 +241,7 @@ let rec useful siblings rows q =
           | Some n -> useful_tuple rows ~siblings ~qrest ~fields:(wildcards n)
           | None ->
               let sigs = signatures (column rows) in
-              if sigs <> [] && complete siblings sigs then
+              if (not (List.is_empty sigs)) && complete siblings sigs then
                 List.find_map
                   (fun (h, subs) ->
                     useful_ctor rows ~siblings ~qrest ~head:h
@@ -279,7 +281,7 @@ let redundant_clauses siblings_env patterns =
     | [] -> []
     | p :: rest ->
         let below = go (index + 1) ([ p ] :: above) rest in
-        if useful siblings above [ p ] = None then index :: below else below
+        if Option.is_none (useful siblings above [ p ]) then index :: below else below
   in
   go 0 [] patterns
 
@@ -293,7 +295,7 @@ type matrix = { occs : Occurrence.t list; rows : row list }
 
 let test_of h subs =
   match h with
-  | H_ctor n -> if subs = [] then Test_ctor n else Test_tag n
+  | H_ctor n -> if List.is_empty subs then Test_ctor n else Test_tag n
   | H_int i -> Test_int i
   | H_str s -> Test_str s
   | H_chr c -> Test_chr c
@@ -388,7 +390,7 @@ let best_column siblings m =
           let cell = List.nth row.pats i in
           let without_column = List.filteri (fun k _ -> k <> i) row.pats in
           let is_useful =
-            head_of cell <> None || useful siblings above without_column = None
+            Option.is_some (head_of cell) || Option.is_none (useful siblings above without_column)
           in
           if is_useful then prefix (j + 1) (without_column :: above) rest else j
     in
@@ -426,7 +428,7 @@ let specialization ~head ~arity m =
                     binds = bind_front front occ0 row.binds;
                   }
             | Some h ->
-                if h = head then
+                if equal_head h head then
                   Some
                     {
                       row with
@@ -445,7 +447,7 @@ let default_matrix m =
     List.filter_map
       (fun row ->
         match row.pats with
-        | front :: rest when head_of front = None ->
+        | front :: rest when Option.is_none (head_of front) ->
             Some { row with pats = rest; binds = bind_front front occ0 row.binds }
         | _ -> None)
       m.rows

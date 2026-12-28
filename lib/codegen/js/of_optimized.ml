@@ -8,7 +8,7 @@ module Scope = Data.Name.Map
 type env = Env.t
 type arity = Lower.arity = Exactly of int | At_least of int
 
-let runtime_module_name = Names.runtime_module
+let runtime_module_name = Runtime.File.to_string Runtime
 let module_ident = Names.module_ident
 let js_of_name = Names.of_name
 let extension = "mjs"
@@ -40,7 +40,7 @@ let applied_spine ~fn ~arg =
 let rec list_to_cons_cells = function
   | [] -> J.int 0
   | hd :: tl ->
-      J.Object [ J.Field (Runtime.head, hd); J.Field (Runtime.tail, list_to_cons_cells tl) ]
+      J.Object [ J.Field (Runtime.Field.to_string Head, hd); J.Field (Runtime.Field.to_string Tail, list_to_cons_cells tl) ]
 
 let fold_emit (f : 'a -> J.stmt list * 'b) (items : 'a list) :
     J.stmt list * 'b list =
@@ -63,8 +63,8 @@ type tctx = {
 let accessor_arrow field =
   J.Arrow
     {
-      params = [ "r" ];
-      body = J.ArrowExpr (J.member (J.Identifier "r") (Data.Located.unwrap field));
+      params = [ Runtime.Local.to_string R ];
+      body = J.ArrowExpr (J.member (Names.local R) (Data.Located.unwrap field));
     }
 
 
@@ -179,7 +179,7 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
   | O.Expr.Expr_cons { head; tail } ->
       let sh, eh = emit_value env head in
       let st, et = emit_value env tail in
-      (sh @ st, J.Object [ J.Field (Runtime.head, eh); J.Field (Runtime.tail, et) ])
+      (sh @ st, J.Object [ J.Field (Runtime.Field.to_string Head, eh); J.Field (Runtime.Field.to_string Tail, et) ])
   | O.Expr.Expr_tuple items ->
       let ss, vs = emit_values env items in
       (ss, J.Array vs)
@@ -330,8 +330,8 @@ and emit_port env (port : Data.Kernel.port) port_name (payload : O.Expr.t) =
           | O.Expr.Expr_string name -> Runtime.port_where name
           | _ -> Runtime.port_label
         in
-        Flags.arrow [ Runtime.raw ]
-          (J.call ep [ J.call (Flags.decoder port.carried) [ J.Identifier Runtime.raw; J.string where ] ])
+        Flags.arrow [ Raw ]
+          (J.call ep [ J.call (Flags.decoder port.carried) [ Names.local Raw; J.string where ] ])
   in
   (sn @ sp, J.call (Of_kernel.value (Port port)) [ en; crossing ])
 
@@ -657,7 +657,7 @@ let constructor_decls names (constructors : (Data.Name.t * int) list) :
            J.ConstDecl
              { name = Names.of_name name; init = Names.constructor_to_object names name [] }
          else
-           let params = List.init arity Runtime.payload in
+           let params = List.init arity (Runtime.Family.member Payload) in
            let args = List.map (fun p -> J.Identifier p) params in
            J.ConstDecl
              {

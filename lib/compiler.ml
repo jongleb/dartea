@@ -74,23 +74,15 @@ type outcome = {
   entry : Entry.t option;
 }
 
-module Reached = Set.Make (struct
-  type t = string * string
+(** A definition, by its module and its name there. *)
+module Address = struct
+  open Ppx_compare_lib.Builtin
 
-  let compare (one_home, one_name) (other_home, other_name) =
-    match String.compare one_home other_home with
-    | 0 -> String.compare one_name other_name
-    | ordering -> ordering
-end)
+  type t = string * string [@@deriving compare]
+end
 
-module Bodies = Map.Make (struct
-  type t = string * string
-
-  let compare (one_home, one_name) (other_home, other_name) =
-    match String.compare one_home other_home with
-    | 0 -> String.compare one_name other_name
-    | ordering -> ordering
-end)
+module Reached = Set.Make (Address)
+module Bodies = Map.Make (Address)
 
 let address ~home (name : Data.Name.t) =
   match name with
@@ -454,9 +446,8 @@ module Make (B : BACKEND) = struct
   let link_split ~roots outcome =
     let point (e : Optimized.Expr.t) =
       match Optimized.Expr.spine e with
-      | ( { expr = Expr_ident (Data.Name.Global { module_name; exported_name = "view" }); _ },
-          [ placeholder; screen; argument ] )
-        when String.equal module_name (Prelude.name Prelude.Html_split) ->
+      | { expr = Expr_ident name; _ }, [ placeholder; screen; argument ]
+        when Data.Name.equal name (Data.Library.Function.name View) ->
           Some (placeholder, screen, argument)
       | _ -> None
     in

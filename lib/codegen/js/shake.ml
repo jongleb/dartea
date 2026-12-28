@@ -65,7 +65,7 @@ let parse source =
   let unexport = function
     | [] -> []
     | preamble_of :: rest ->
-        let keyword = "export" in
+        let keyword = Vocabulary.Keyword.to_string Export in
         let body_line =
           if String.starts_with ~prefix:keyword preamble_of then
             String.sub preamble_of (String.length keyword)

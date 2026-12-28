@@ -8,16 +8,6 @@
 
   let stored storage input =
     Option.bind storage (fun storage -> Option.map (fun input -> (storage, input)) input)
-
-  let input_of = function
-    | "int" -> Some Data.Shader.Int
-    | "float" -> Some Data.Shader.Float
-    | "vec2" -> Some Data.Shader.Vec2
-    | "vec3" -> Some Data.Shader.Vec3
-    | "vec4" -> Some Data.Shader.Vec4
-    | "mat4" -> Some Data.Shader.Mat4
-    | "sampler2D" -> Some Data.Shader.Texture
-    | _ -> None
 %}
 
 %token <string> IDENT
@@ -186,7 +176,7 @@ type_unnamed_no_precision:
 
 nonarray_unnamed:
   | VOID { None }
-  | written=BUILTIN { input_of written }
+  | written=BUILTIN { Data.Shader.input_of_string written }
   | struct_specifier { None }
 
 array_suffix:

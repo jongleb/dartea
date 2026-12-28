@@ -74,23 +74,22 @@ let test_runtimes_survive_a_total_shake _ =
 let helpers source = names (Codegen_js.Shake.parse source).blocks
 
 let test_every_declared_kernel_exists _ =
-  let language = helpers Codegen_js.Runtime.source in
+  let language = helpers (Codegen_js.Runtime.File.source Runtime) in
   List.iter
     (fun helper ->
       assert_bool
         (helper ^ " is declared in Runtime but missing from the runtime file")
         (List.mem helper language))
-    Codegen_js.Runtime.all;
+    Codegen_js.Runtime.exports;
+  let ports = List.map Data.Kernel.port_name Data.Kernel.all_of_direction in
   List.iter
-    (fun (home, module_name, exported_name, _) ->
-      let spelled =
-        "$$" ^ Codegen_js.Platform_kernel.Kernel_module.to_string module_name ^ "$" ^ exported_name
-      in
+    (fun name ->
+      let home = Option.get (Codegen_js.Platform_kernel.home name) in
+      let spelled = Codegen_js.Platform_kernel.runtime_name name in
       assert_bool
         (spelled ^ " is in the kernel table but missing from its runtime file")
-        (List.mem spelled
-           (helpers (snd (Codegen_js.Platform_kernel.module_of home)))))
-    Codegen_js.Platform_kernel.table
+        (List.mem spelled (helpers (Codegen_js.Runtime.File.source home))))
+    (ports @ List.map Codegen_js.Platform_kernel.name Codegen_js.Platform_kernel.all)
 
 let suite =
   [

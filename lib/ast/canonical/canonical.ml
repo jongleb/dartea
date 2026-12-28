@@ -324,7 +324,10 @@ module Expr = struct
 
   and expr_access = { expr : t; field : string Data.Located.t } [@@deriving show]
 
-  let unary_function = function "-" -> "negate" | operator -> operator
+  let unary_function operator =
+    match Data.Operator.of_string operator with
+    | Some Subtract -> Data.Library.Function.to_string Negate
+    | Some _ | None -> operator
 
   let of_frontend (expr : Frontend.Expr.t) : t =
     let rec go (written : Frontend.Expr.t) =

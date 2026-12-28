@@ -6,7 +6,7 @@ let licence path = { path; content = Licence_text.notice }
 let carries_derived (modules : Compiler.artifact list) =
   List.exists
     (fun (module_ : Compiler.artifact) ->
-      Option.fold ~none:false ~some:Prelude.is_derived (Prelude.of_name module_.module_name))
+      Option.fold ~none:false ~some:Prelude.is_derived (Prelude.of_string module_.module_name))
     modules
 
 let licence_files ~at modules = if carries_derived modules then [ licence at ] else []

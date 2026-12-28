@@ -9,29 +9,29 @@ type literal =
 [@@deriving show]
 
 type binop =
-  | Plus
-  | Minus
-  | Multiply
-  | Divide
-  | Modulo
-  | Exponent
-  | BitOr
-  | BitAnd
-  | BitXor
-  | ShiftLeft
-  | ShiftRight
-  | ShiftRightZf
-  | Equal
-  | NotEqual
-  | StrictEqual
-  | StrictNotEqual
-  | LessThan
-  | LessThanOrEqual
-  | GreaterThan
-  | GreaterThanOrEqual
-  | And
-  | Or
-[@@deriving show]
+  | Plus [@rename "+"]
+  | Minus [@rename "-"]
+  | Multiply [@rename "*"]
+  | Divide [@rename "/"]
+  | Modulo [@rename "%"]
+  | Exponent [@rename "**"]
+  | BitOr [@rename "|"]
+  | BitAnd [@rename "&"]
+  | BitXor [@rename "^"]
+  | ShiftLeft [@rename "<<"]
+  | ShiftRight [@rename ">>"]
+  | ShiftRightZf [@rename ">>>"]
+  | Equal [@rename "=="]
+  | NotEqual [@rename "!="]
+  | StrictEqual [@rename "==="]
+  | StrictNotEqual [@rename "!=="]
+  | LessThan [@rename "<"]
+  | LessThanOrEqual [@rename "<="]
+  | GreaterThan [@rename ">"]
+  | GreaterThanOrEqual [@rename ">="]
+  | And [@rename "&&"]
+  | Or [@rename "||"]
+[@@deriving show, to_string]
 
 (** What [typeof] answers. *)
 module Kind = struct
@@ -43,7 +43,12 @@ module Kind = struct
   [@@deriving to_string]
 end
 
-type unop = Not | Negative | Typeof | BitNot [@@deriving show]
+type unop =
+  | Not [@rename "!"]
+  | Negative [@rename "-"]
+  | Typeof [@rename "typeof "]
+  | BitNot [@rename "~"]
+[@@deriving show, to_string]
 
 type expr =
   | Literal of literal
@@ -253,6 +258,9 @@ let call callee args = Call { callee; args }
 
 let member object_ property =
   Member { object_; property = Identifier property; computed = false }
+
+let global name = Identifier (Vocabulary.Global.to_string name)
+let read object_ name = member object_ (Vocabulary.Member.to_string name)
 
 let at_index object_ index =
   Member { object_; property = Literal (Int index); computed = true }

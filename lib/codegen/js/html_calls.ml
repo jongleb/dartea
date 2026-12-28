@@ -1,103 +1,107 @@
 module Expr = Optimized.Expr
 
 module Known = struct
-  type t =
-    | Node [@rename "node"]
-    | Keyed_node [@rename "keyedNode"]
-    | Node_ns [@rename "nodeNS"]
-    | Keyed_node_ns [@rename "keyedNodeNS"]
-    | Text [@rename "text"]
-    | Attribute [@rename "attribute"]
-    | Property [@rename "property"]
-    | Style [@rename "style"]
-    | On [@rename "on"]
-    | Normal [@rename "Normal"]
-    | Decode_succeed [@rename "succeed"]
-    | Encode_string [@rename "string"]
-    | Json_identity [@rename "identity"]
-    | List_map [@rename "map"]
-    | List_indexed_map [@rename "indexedMap"]
-  [@@deriving enumerate, to_string]
+  module Written = struct
+    type t =
+      | Node [@rename "VirtualDom.node"]
+      | Keyed_node [@rename "VirtualDom.keyedNode"]
+      | Node_ns [@rename "VirtualDom.nodeNS"]
+      | Keyed_node_ns [@rename "VirtualDom.keyedNodeNS"]
+      | Text [@rename "VirtualDom.text"]
+      | Attribute [@rename "VirtualDom.attribute"]
+      | Property [@rename "VirtualDom.property"]
+      | Style [@rename "VirtualDom.style"]
+      | On [@rename "VirtualDom.on"]
+      | Normal [@rename "VirtualDom.Normal"]
+      | Map [@rename "VirtualDom.map"]
+      | Map_attribute [@rename "VirtualDom.mapAttribute"]
+      | Attribute_map [@rename "Html.Attributes.map"]
+      | Class_list [@rename "Html.Attributes.classList"]
+      | On_input [@rename "Html.Events.onInput"]
+      | On_check [@rename "Html.Events.onCheck"]
+      | On_submit [@rename "Html.Events.onSubmit"]
+      | Decode_succeed [@rename "Json.Decode.succeed"]
+      | Encode_string [@rename "Json.Encode.string"]
+      | Json_identity [@rename "Json.identity"]
+      | List_map [@rename "List.map"]
+      | List_indexed_map [@rename "List.indexedMap"]
+    [@@deriving enumerate, to_string]
+  end
 
-  let home = function
-    | Node | Keyed_node | Node_ns | Keyed_node_ns | Text | Attribute | Property
-    | Style | On | Normal ->
-        Prelude.name Prelude.VirtualDom
-    | Decode_succeed -> Prelude.name Prelude.Json_decode
-    | Encode_string -> Prelude.name Prelude.Json_encode
-    | List_map | List_indexed_map -> Prelude.name Prelude.List
-    | Json_identity -> Platform_kernel.Kernel_module.to_string Json
-
-  let of_name ~module_name ~exported_name =
-    List.find_opt
-      (fun known ->
-        String.equal (home known) module_name
-        && String.equal (to_string known) exported_name)
-      all
+  include Written
+  include Data.Library.Catalogue (Written)
 end
 
 module Reflected = struct
-  type t =
-    | Class_name [@rename "className"]
-    | Html_for [@rename "htmlFor"]
-    | Id [@rename "id"]
-    | Title [@rename "title"]
-    | Lang [@rename "lang"]
-    | Dir [@rename "dir"]
-    | Type [@rename "type"]
-    | Name [@rename "name"]
-    | Placeholder [@rename "placeholder"]
-    | Href [@rename "href"]
-    | Src [@rename "src"]
-    | Alt [@rename "alt"]
-    | Target [@rename "target"]
-    | Rel [@rename "rel"]
-    | Accept [@rename "accept"]
-    | Action [@rename "action"]
-    | Method [@rename "method"]
-    | Enctype [@rename "enctype"]
-    | Pattern [@rename "pattern"]
-    | Min [@rename "min"]
-    | Max [@rename "max"]
-    | Step [@rename "step"]
-    | Cols [@rename "cols"]
-    | Rows [@rename "rows"]
-    | Wrap [@rename "wrap"]
-    | Autocomplete [@rename "autocomplete"]
-    | Download [@rename "download"]
-    | Media [@rename "media"]
-    | Kind [@rename "kind"]
-    | Srclang [@rename "srclang"]
-    | Poster [@rename "poster"]
-    | Preload [@rename "preload"]
-    | Label [@rename "label"]
-    | Scope [@rename "scope"]
-    | Headers [@rename "headers"]
-    | Cite [@rename "cite"]
-    | Hreflang [@rename "hreflang"]
-  [@@deriving enumerate, to_string]
+  module Written = struct
+    type t =
+      | Class_name [@rename "className"]
+      | Html_for [@rename "htmlFor"]
+      | Id [@rename "id"]
+      | Title [@rename "title"]
+      | Lang [@rename "lang"]
+      | Dir [@rename "dir"]
+      | Type [@rename "type"]
+      | Name [@rename "name"]
+      | Placeholder [@rename "placeholder"]
+      | Href [@rename "href"]
+      | Src [@rename "src"]
+      | Alt [@rename "alt"]
+      | Target [@rename "target"]
+      | Rel [@rename "rel"]
+      | Accept [@rename "accept"]
+      | Action [@rename "action"]
+      | Method [@rename "method"]
+      | Enctype [@rename "enctype"]
+      | Pattern [@rename "pattern"]
+      | Min [@rename "min"]
+      | Max [@rename "max"]
+      | Step [@rename "step"]
+      | Cols [@rename "cols"]
+      | Rows [@rename "rows"]
+      | Wrap [@rename "wrap"]
+      | Autocomplete [@rename "autocomplete"]
+      | Download [@rename "download"]
+      | Media [@rename "media"]
+      | Kind [@rename "kind"]
+      | Srclang [@rename "srclang"]
+      | Poster [@rename "poster"]
+      | Preload [@rename "preload"]
+      | Label [@rename "label"]
+      | Scope [@rename "scope"]
+      | Headers [@rename "headers"]
+      | Cite [@rename "cite"]
+      | Hreflang [@rename "hreflang"]
+    [@@deriving enumerate, to_string]
+  end
 
-  let holds key = List.exists (fun reflected -> String.equal (to_string reflected) key) all
+  include Written
+  include Data.Spelling.Make (Written)
 end
 
 module Live = struct
-  type t = Value [@rename "value"] | Checked [@rename "checked"] | Selected [@rename "selected"]
-  [@@deriving enumerate, to_string]
+  module Written = struct
+    type t = Value [@rename "value"] | Checked [@rename "checked"] | Selected [@rename "selected"]
+    [@@deriving enumerate, to_string]
+  end
 
-  let holds key = List.exists (fun live -> String.equal (to_string live) key) all
+  include Written
+  include Data.Spelling.Make (Written)
 end
 
 module Guarded_tag = struct
-  type t = Script [@rename "script"] [@@deriving enumerate, to_string]
+  module Written = struct
+    type t = Script [@rename "script"] [@@deriving enumerate, to_string]
+  end
 
-  let holds tag = List.exists (fun guarded -> String.equal (to_string guarded) tag) all
+  include Written
+  include Data.Spelling.Make (Written)
 end
 
 let global_name (e : Expr.t) =
   match e.expr with
-  | Expr_kernel (Kernel_value (Platform { name = Global { module_name; exported_name }; _ }))
-  | Expr_ident (Global { module_name; exported_name }) ->
-      Some (module_name, exported_name)
+  | Expr_kernel (Kernel_value (Platform { name = Global _ as name; _ })) | Expr_ident (Global _ as name) ->
+      Some name
   | Expr_kernel _ | Expr_ident _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
   | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
@@ -107,8 +111,7 @@ let global_name (e : Expr.t) =
       None
 
 let known (e : Expr.t) =
-  Option.bind (global_name e) (fun (module_name, exported_name) ->
-      Known.of_name ~module_name ~exported_name)
+  Option.bind (global_name e) Known.of_name
 
 let call (e : Expr.t) =
   let head, arguments = Expr.spine e in
