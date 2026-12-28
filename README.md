@@ -19,7 +19,7 @@
 - **Your packages come along.** dartea reads `elm.json` and installs what it names.
 - **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## Delete your lazy
+## Type a letter, change a letter
 
 You type a name into a text box. With a virtual DOM, every letter makes the whole view again, even the list below that did not change. So you wrap the list in `lazy` or `memo`, and keep an eye on it from then on.
 
