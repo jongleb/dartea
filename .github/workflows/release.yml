@@ -96,7 +96,7 @@ jobs:
           done
           for platform in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
             for turn in $(seq 60); do
-              npm view "@dartea/$platform@${GITHUB_REF_NAME#v}" version --prefer-online 2>/dev/null | grep -q . && continue 2
+              npm pack "@dartea/$platform@${GITHUB_REF_NAME#v}" --prefer-online --pack-destination "$RUNNER_TEMP" && continue 2
               sleep 15
             done
             echo "npm does not serve @dartea/$platform@${GITHUB_REF_NAME#v} yet"
