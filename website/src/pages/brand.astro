@@ -1,4 +1,7 @@
 ---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/outfit';
+
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const files = [
 	['dartea-on-light.svg', 'Name, for light backgrounds', 'light'],
@@ -24,8 +27,6 @@ const files = [
 		<title>dartea brand</title>
 		<link rel="icon" href={`${base}favicon.svg`} />
 		<style is:global>
-			@import '@fontsource-variable/inter';
-			@import '@fontsource-variable/outfit';
 			:root { color-scheme: dark; }
 			* { box-sizing: border-box; }
 			body { margin: 0; background: #0b211b; color: #fbf4e6; font-family: 'Inter Variable', system-ui, sans-serif; }
