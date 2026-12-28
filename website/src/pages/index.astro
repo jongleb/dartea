@@ -91,18 +91,18 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>Type a letter, change a letter</h2>
+			<h2>Type a letter, fill a hole</h2>
 			<p class="lead">
 				You type a name into a text box. With a virtual DOM, every letter makes the whole view again, even the list below that did not
 				change. So you wrap the list in <code>lazy</code> or <code>memo</code>, and keep an eye on it from then on.
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1034" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1112" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
-					height="700"
-					alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: each letter goes from model.name straight to its hole."
+					height="716"
+					alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: model.name has its own hole in the page, and each letter goes straight in."
 				/>
 			</picture>
 			<p class="lead">

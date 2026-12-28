@@ -19,14 +19,14 @@
 - **Your packages come along.** dartea reads `elm.json` and installs what it names.
 - **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## Type a letter, change a letter
+## Type a letter, fill a hole
 
 You type a name into a text box. With a virtual DOM, every letter makes the whole view again, even the list below that did not change. So you wrap the list in `lazy` or `memo`, and keep an eye on it from then on.
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: each letter goes from model.name straight to its hole." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: model.name has its own hole in the page, and each letter goes straight in." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
