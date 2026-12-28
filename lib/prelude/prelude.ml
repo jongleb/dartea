@@ -92,6 +92,7 @@ let derived module_ =
       derived_from "elm/bytes" "Copyright (c) 2018-present, Evan Czaplicki"
   | File | File_download | File_select ->
       derived_from "elm/file" "Copyright (c) 2018-present, Evan Czaplicki"
+  | Time -> derived_from "elm/time" "Copyright (c) 2018-present, Evan Czaplicki"
   | Regex -> derived_from "elm/regex" "Copyright (c) 2017-present, Evan Czaplicki"
   | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 ->
       derived_from "elm-explorations/linear-algebra" "Copyright (c) 2014, John P Mayer, Jr"
@@ -106,7 +107,7 @@ let derived module_ =
   | Result | Set | Tuple ->
       derived_from "elm/core" "Copyright 2014-present Evan Czaplicki"
   | VirtualDom | Html | Html_events | Html_keyed | Html_lazy | Html_split
-  | Json_decode | Json_encode | Time | Platform | Platform_cmd | Platform_sub
+  | Json_decode | Json_encode | Platform | Platform_cmd | Platform_sub
   | String | Task ->
       []
 

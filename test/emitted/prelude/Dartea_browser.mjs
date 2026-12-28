@@ -170,6 +170,15 @@ const $$Time$every = (interval, tagger) => ({
   _3: "Given",
 });
 
+const $$Time$now = async () => Date.now();
+
+const $$Time$offset = async () => -new Date().getTimezoneOffset();
+
+const $$Time$getZoneName = (named, offset) => async () => {
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  return timeZone === undefined ? offset(await $$Time$offset()) : named(timeZone);
+};
+
 const $$nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 const $$withNode = (id, doStuff) => async () => {
@@ -665,6 +674,9 @@ export {
   $$Browser$setViewportOf,
   $$Browser$getElement,
   $$Time$every,
+  $$Time$now,
+  $$Time$offset,
+  $$Time$getZoneName,
   $$Port$wiring,
   $$VirtualDom$on,
   $$VirtualDom$map,

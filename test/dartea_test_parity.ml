@@ -26,7 +26,7 @@ let expected =
     "Bytes 4/4";
     "Bytes.Decode 22/22";
     "Bytes.Encode 14/14";
-    "Char 11/14";
+    "Char 13/14";
     "Debug 3/3";
     "Dict 23/23";
     "Elm.JsArray 15/15";
@@ -64,7 +64,7 @@ let expected =
     "Svg.Keyed 1/1";
     "Svg.Lazy 8/8";
     "Task 14/14";
-    "Time 4/21";
+    "Time 21/21";
     "Tuple 6/6";
     "Url 6/6";
     "Url.Builder 9/9";

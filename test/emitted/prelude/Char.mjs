@@ -24,5 +24,7 @@ const isHexDigit = $$char$6 => {
 };
 const toUpper = x => x.toUpperCase();
 const toLower = x => x.toLowerCase();
+const toLocaleUpper = x => x.toLocaleUpperCase();
+const toLocaleLower = x => x.toLocaleLowerCase();
 const fromCode = x => Dartea_runtime.$$charFromCode(x);
-export { fromCode, isAlpha, isAlphaNum, isDigit, isHexDigit, isLower, isOctDigit, isUpper, toCode, toLower, toUpper };
+export { fromCode, isAlpha, isAlphaNum, isDigit, isHexDigit, isLower, isOctDigit, isUpper, toCode, toLocaleLower, toLocaleUpper, toLower, toUpper };

@@ -32,7 +32,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Third-party material
 
 
-This software contains material derived from eleven projects by Evan
+This software contains material derived from twelve projects by Evan
 Czaplicki, two projects by John P Mayer, Jr and one by Vo Minh Thu, all licensed
 under the same BSD 3-Clause License reproduced above, and one file derived from code under the MIT
 License, reproduced in full below. Their copyright notices are retained here,
@@ -102,6 +102,17 @@ Copyright 2017-present Evan Czaplicki
 These modules are reproduced nearly verbatim. A program that imports them is
 compiled alongside the matching .mjs files, and redistributing that output
 redistributes material derived from elm/url.
+
+
+elm/time -- https://github.com/elm/time
+Copyright (c) 2018-present, Evan Czaplicki
+
+    lib/prelude/packages/time/Time.elm
+
+The module is reproduced nearly verbatim, without its documentation comments;
+its subscription and its kernel are dartea's own. A program that imports Time
+is compiled alongside Time.mjs, and redistributing that output redistributes
+material derived from elm/time.
 
 
 elm/http -- https://github.com/elm/http

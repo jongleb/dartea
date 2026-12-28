@@ -33,6 +33,8 @@ type unary =
   | Char_to_code
   | Char_from_code
   | Char_to_upper
+  | Char_to_locale_upper
+  | Char_to_locale_lower
   | Char_to_lower
   | List_reverse
   | List_length
@@ -118,6 +120,8 @@ let origin = function
   | Unary Char_to_code -> char "toCode"
   | Unary Char_from_code -> char "fromCode"
   | Unary Char_to_upper -> char "toUpper"
+  | Unary Char_to_locale_upper -> char "toLocaleUpper"
+  | Unary Char_to_locale_lower -> char "toLocaleLower"
   | Unary Char_to_lower -> char "toLower"
   | Unary List_reverse -> written_as "List" "reverse"
   | Unary List_length -> written_as "List" "length"

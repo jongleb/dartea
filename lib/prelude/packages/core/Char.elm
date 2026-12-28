@@ -10,7 +10,7 @@
 module Char exposing
     ( isUpper, isLower, isAlpha, isAlphaNum
     , isDigit, isOctDigit, isHexDigit
-    , toUpper, toLower
+    , toUpper, toLower, toLocaleUpper, toLocaleLower
     , toCode, fromCode
     )
 
@@ -80,6 +80,16 @@ toUpper =
 toLower : Char -> Char
 toLower =
     Elm.Kernel.Char.toLower
+
+
+toLocaleUpper : Char -> Char
+toLocaleUpper =
+    Elm.Kernel.Char.toLocaleUpper
+
+
+toLocaleLower : Char -> Char
+toLocaleLower =
+    Elm.Kernel.Char.toLocaleLower
 
 
 toCode : Char -> Int

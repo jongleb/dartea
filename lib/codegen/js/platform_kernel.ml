@@ -97,6 +97,9 @@ let table =
     (Browser, Kernel_module.Browser, "setViewportOf", 3);
     (Browser, Kernel_module.Browser, "getElement", 1);
     (Browser, Kernel_module.Time, "every", 2);
+    (Browser, Kernel_module.Time, "now", 0);
+    (Browser, Kernel_module.Time, "offset", 0);
+    (Browser, Kernel_module.Time, "getZoneName", 2);
     (Browser, Kernel_module.Port, Data.Kernel.Port.string_of_direction Outgoing, 2);
     (Browser, Kernel_module.Port, Data.Kernel.Port.string_of_direction Incoming, 2);
     (Json, Kernel_module.Json, "isString", 1);
