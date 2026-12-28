@@ -179,9 +179,8 @@ main =
       })
     (Gen.pair gen_program (Gen.int_range 1 80))
 
-let suite =
-  let opening =
-    {|const setTimeout = globalThis.setTimeout;
+let clock =
+  {|const setTimeout = globalThis.setTimeout;
 const print = console.log;
 const clock = (() => {
   let now = 0;
@@ -201,10 +200,12 @@ const clock = (() => {
     timers.push({ id: count, due: now + wait, run: () => run(...given) });
     return count;
   };
+  globalThis.requestAnimationFrame = (run) => globalThis.setTimeout(() => run(now - 3), 16 - (now % 16));
+  globalThis.cancelAnimationFrame = (id) => globalThis.clearTimeout(id);
   globalThis.clearTimeout = (id) => {
     timers = timers.filter((timer) => timer.id !== id);
   };
-  Date.now = () => 1700000000000 + now;
+  Date.now = () => 1700000000000 + Math.floor(now);
   console.log = (line) => {
     if (line.startsWith(name + " ")) instant.push(line.slice(name.length + 1));
     else if (!/^W\d+ /.test(line)) print(line);
@@ -232,15 +233,17 @@ const clock = (() => {
       close();
       now = end;
     },
+    say: (line) => instant.push(line),
     told: () => lines.join("  "),
   };
 })();|}
-  in
+
+let suite =
   let ground =
     {
       Dartea_test_worker_laws.packages = [ ("elm/random", "1.0.0"); ("elm/time", "1.0.0") ];
       indirect = [];
-      opening;
+      opening = clock;
       pause = 1;
     }
   in
