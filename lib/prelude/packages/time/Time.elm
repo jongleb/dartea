@@ -21,5 +21,5 @@ posixToMillis stamp =
 
 
 every : Float -> (Posix -> msg) -> Sub msg
-every =
-    Elm.Kernel.Time.every
+every interval toMsg =
+    Elm.Kernel.Time.every interval (\millis -> toMsg (millisToPosix millis))

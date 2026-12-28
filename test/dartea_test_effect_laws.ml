@@ -178,6 +178,48 @@ console.log([one, two].map(shown).join("|") + ".");
       in
       agrees ~wanted:(shown ^ "|" ^ shown ^ ".") ~program:(program listeners) ~stub)
 
+let law_a_clock_tells_the_time =
+  let program routes =
+    heard_by ~init:[]
+      ~subscriptions:
+        (List.map
+           (fun route ->
+             let heard = "Time.every 5 (\\at -> Heard (String.fromInt (Time.posixToMillis at)))" in
+             match route with
+             | `Direct -> heard
+             | `Mapped -> Printf.sprintf "Sub.map (\\(Heard word) -> Heard (word ++ \"m\")) (%s)" heard)
+           routes)
+  in
+  Test.make ~name:"every tick of a clock tells the time it rang at" ~count:40
+    ~print:(fun (routes, times) -> program routes ^ String.concat " " (List.map string_of_int times))
+    Gen.(
+      pair
+        (list_size (int_range 1 4) (oneof_list [ `Direct; `Mapped ]))
+        (list_size (int_range 1 4) (int_range 0 4_000_000_000_000)))
+    (fun (routes, times) ->
+      let wanted =
+        List.concat_map
+          (fun time -> List.map (fun route -> string_of_int time ^ match route with `Direct -> "," | `Mapped -> "m,") routes)
+          times
+        |> String.concat ""
+      in
+      let stub =
+        Sample.dom
+        ^ Printf.sprintf
+            {|const clocks = [];
+globalThis.setInterval = (ring) => clocks.push(ring);
+const host = await mounted();
+for (const time of [%s]) {
+  Date.now = () => time;
+  for (const ring of clocks) ring();
+}
+await new Promise((settle) => setTimeout(settle, 40));
+console.log(shown(host) + ".");
+|}
+            (String.concat ", " (List.map string_of_int times))
+      in
+      agrees ~wanted:(wanted ^ ".") ~program:(program routes) ~stub)
+
 let law_a_batch_waits_for_nobody =
   let program commands =
     heard_by ~subscriptions:[]
@@ -226,5 +268,5 @@ let suite =
       ("an application hears what Elm's application hears", `Paced, gen_scenario);
       ("two applications on a page hear what Elm's two hear", `Twice, gen_scenario);
     ]
-  |> List.append [ law_every_subscription_hears; law_a_batch_waits_for_nobody ]
+  |> List.append [ law_every_subscription_hears; law_a_clock_tells_the_time; law_a_batch_waits_for_nobody ]
   |> QCheck_ounit.to_ounit2_test_list
