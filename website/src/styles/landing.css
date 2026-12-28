@@ -216,16 +216,11 @@ body:has(.landing) footer {
 	font-variant-numeric: tabular-nums;
 }
 
-.landing .updates {
-	display: grid;
-	gap: 1rem;
-	margin-bottom: 1.5rem;
-}
-
-.landing .updates img {
+.landing .strings img {
 	display: block;
 	width: 100%;
 	height: auto;
+	margin-bottom: 1.5rem;
 }
 
 .landing .apps {
@@ -339,10 +334,6 @@ body:has(.landing) footer {
 	}
 
 	.landing .tasks {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	.landing .updates {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 

@@ -91,15 +91,24 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>Only the number changes</h2>
+			<h2>Every value knows its place</h2>
 			<p class="lead">
-				A counter goes from 12 to 13. The compiler has read your <code>view</code>, kept the fixed part as a template and
-				remembered where the number goes. So there is no tree to build and nothing to compare it with.
+				The compiler reads your <code>view</code> and tells the fixed parts from the values. The fixed parts are built once.
+				Each value is tied to its own place on the page.
 			</p>
-			<div class="updates">
-				<img src={`${base}brand/update-virtual-dom.svg`} width="600" height="560" alt="With a virtual DOM: 6 nodes built, 6 compared, 1 text written" />
-				<img src={`${base}brand/update-dartea.svg`} width="600" height="560" alt="With dartea: 0 nodes built, 1 text written" />
-			</div>
+			<picture class="strings">
+				<source media="(max-width: 45rem)" srcset={`${base}brand/how-it-updates-narrow.svg`} width="720" height="1130" />
+				<img
+					src={`${base}brand/how-it-updates.svg`}
+					width="1240"
+					height="570"
+					alt="The fixed part of a view is built once. The number is tied to its place on the page, so a new number goes straight there."
+				/>
+			</picture>
+			<p class="lead">
+				When 12 becomes 13, dartea writes one text and touches nothing else. A virtual DOM would build 6 nodes and compare 6
+				to find that same number.
+			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>
 

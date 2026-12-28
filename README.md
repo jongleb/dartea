@@ -19,16 +19,16 @@
 - **Your packages come along.** dartea reads `elm.json` and installs what it names.
 - **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## Only the number changes
-
-A counter goes from 12 to 13. This is what the browser has to do:
+## Every value knows its place
 
 <p align="center">
-  <img alt="With a virtual DOM: 6 nodes built, 6 compared, 1 text written" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/update-virtual-dom.svg" width="49%">
-  <img alt="With dartea: 0 nodes built, 1 text written" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/update-dartea.svg" width="49%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates-narrow.svg">
+    <img alt="The fixed part of a view is built once. The number is tied to its place on the page, so a new number goes straight there." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates.svg" width="100%">
+  </picture>
 </p>
 
-The compiler reads your `view`, keeps the fixed part as a template and remembers where the values go. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+The compiler reads your `view` and tells the fixed parts from the values. The fixed parts are built once. Each value is tied to its own place on the page, so when 12 becomes 13, dartea writes one text and touches nothing else. A virtual DOM would build 6 nodes and compare 6 to find that same number. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
