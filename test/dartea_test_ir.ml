@@ -125,7 +125,7 @@ module Ir_backend : Dartea.Compiler.BACKEND = struct
   let through _ = None
 
   let emit_module ~blocks:_ ~arities ~constructors ~built:_ ~siblings
-      ~typedecls:_ ~imports:_ ~exports:_ declarations =
+      ~typedecls:_ ~shapes:_ ~imports:_ ~exports:_ declarations =
     ( Ir.Of_optimized.convert ~arities ~constructors ~siblings declarations
       |> Ir.To_string.program,
       [] )
@@ -138,7 +138,7 @@ module Checked_backend : Dartea.Compiler.BACKEND = struct
   let runtime_modules _ = []
 
   let emit_module ~blocks:_ ~arities ~constructors ~built:_ ~siblings
-      ~typedecls:_ ~imports:_ ~exports:_ declarations =
+      ~typedecls:_ ~shapes:_ ~imports:_ ~exports:_ declarations =
     ( Ir.Of_optimized.convert ~arities ~constructors ~siblings declarations
       |> List.concat_map scope_problems
       |> String.concat "\n",

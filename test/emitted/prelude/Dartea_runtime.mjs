@@ -144,7 +144,7 @@ const $$stringFromList = (chars) => {
 const $$stringSplit = (separator, text) => $$listOf(text.split(separator));
 
 const $$charFromCode = (code) =>
-  code < 0 || 0x10ffff < code ? "\ufffd" : String.fromCodePoint(code);
+  0 <= code && code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
 
 const $$debugSlashes = (text, quote) =>
   text
@@ -185,7 +185,6 @@ const $$debugToString = (value) => {
   if ("TAG" in value) return value.TAG + $$debugPayload(value);
   if ("_0" in value) return "<ctor>" + $$debugPayload(value);
   const fields = Object.keys(value)
-    .sort()
     .map((key) => key + " = " + $$debugToString(value[key]));
   return fields.length === 0 ? "{}" : "{ " + fields.join(", ") + " }";
 };

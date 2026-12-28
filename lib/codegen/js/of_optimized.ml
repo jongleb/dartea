@@ -138,7 +138,11 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
   | O.Expr.Expr_char c -> ([], J.string c)
   | O.Expr.Expr_ident name when Names.is_inline_constructor name ->
       ([], Names.constructor_to_object env.Env.names name [])
-  | O.Expr.Expr_ident name -> ([], Env.jid_env env name)
+  | O.Expr.Expr_ident name ->
+      ( [],
+        Option.value
+          (Shown.callee env.Env.instances ~shapes:env.Env.shapes e [])
+          ~default:(Env.jid_env env name) )
   | O.Expr.Expr_record_empty -> ([], J.Object [])
   | O.Expr.Expr_unit -> ([], J.Literal J.Null)
   | O.Expr.Expr_kernel (Kernel_value kernel) -> ([], Of_kernel.value kernel)
@@ -413,7 +417,12 @@ and emit_call env (callee : O.Expr.t) args =
   | O.Expr.Expr_ident name, _ -> begin
       match Env.call_arity env name with
       | Some (Exactly n) when n >= 1 ->
-          emit_known_call env (Env.jid_env env name) ~arity:n
+          let target =
+            Option.value
+              (Shown.callee env.Env.instances ~shapes:env.Env.shapes callee args)
+              ~default:(Env.jid_env env name)
+          in
+          emit_known_call env target ~arity:n
             ~result_type:
               (O.Type.result_after ~applied:n callee.O.Expr.typ)
             args
@@ -703,7 +712,7 @@ let constructor_decls names (constructors : (Data.Name.t * int) list) :
                    };
              })
 
-let prepare ~blocks ~arities ~constructors ~siblings ~typedecls decls =
+let prepare ~blocks ~arities ~constructors ~siblings ~typedecls ~shapes decls =
   let names = Names.create () in
   List.iter (fun (name, arity) -> Names.note_arity names name arity) arities;
   List.iter
@@ -724,12 +733,12 @@ let prepare ~blocks ~arities ~constructors ~siblings ~typedecls decls =
       (fun declared (decl : O.Declaration.t) -> Scope.add (O.Declaration.name_of decl) decl declared)
       Scope.empty decls
   in
-  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create typedecls; forms; declared }
+  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create typedecls; shapes; forms; declared }
 
 let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
-    ~typedecls ~exports (decls : O.Declaration.t list) : J.program =
+    ~typedecls ~shapes ~exports (decls : O.Declaration.t list) : J.program =
   let decls = if blocks then Lift.declarations decls else decls in
-  let env = prepare ~blocks ~arities ~constructors ~siblings ~typedecls decls in
+  let env = prepare ~blocks ~arities ~constructors ~siblings ~typedecls ~shapes decls in
   let export_stmts =
     match exports with
     | [] -> []
@@ -742,11 +751,11 @@ let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
   @ forms @ body @ export_stmts
 
 let emit_module ~blocks ~arities ~constructors ~built ~siblings
-    ~typedecls ~imports ~exports (decls : O.Declaration.t list) :
+    ~typedecls ~shapes ~imports ~exports (decls : O.Declaration.t list) :
     string * (string * string list) list =
   let program =
     program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
-      ~typedecls ~exports decls
+      ~typedecls ~shapes ~exports decls
   in
   let declared =
     List.filter_map

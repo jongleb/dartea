@@ -6,6 +6,7 @@ type infer_result = {
   values : Value_env.t;
   declarations : Typed.Declaration.t list;
   typedecls : Canonical.Typedecl.t list;
+  declared_types : Type_env.declared list;
   errors : Reporting.Error.t list;
 }
 
@@ -177,6 +178,7 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
       values;
       declarations = in_source_order;
       typedecls = Type_env.typedecls type_env;
+      declared_types = Type_env.declared_types type_env module_;
       errors = List.rev found;
     }
 

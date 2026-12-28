@@ -12,6 +12,7 @@ module type BACKEND = sig
     built:(Data.Name.t * int) list ->
     siblings:(Data.Name.t * (Data.Name.t * int) list) list ->
     typedecls:Optimized.Typedecl.t list ->
+    shapes:(Data.Name.t -> Optimized.Typedecl.t option) ->
     imports:string list ->
     exports:Data.Name.t list ->
     Optimized.Declaration.t list ->
@@ -39,9 +40,9 @@ module Js_backend : BACKEND = struct
       (Codegen_js.Blocks.of_expression ~declared:(Fun.const None) expression)
 
   let emit_module ~blocks ~arities ~constructors ~built ~siblings
-      ~typedecls ~imports ~exports decls =
+      ~typedecls ~shapes ~imports ~exports decls =
     Codegen_js.Of_optimized.emit_module ~blocks ~arities ~constructors
-      ~built ~siblings ~typedecls ~imports ~exports decls
+      ~built ~siblings ~typedecls ~shapes ~imports ~exports decls
 end
 
 type artifact = {
@@ -57,6 +58,7 @@ type linkable = {
   constructors : (Data.Name.t * int) list;
   siblings : (Data.Name.t * (Data.Name.t * int) list) list;
   typedecls : Optimized.Typedecl.t list;
+  shapes : Optimized.Typedecl.t list;  (** Every type declared here, down to its hidden constructors. *)
   exports : Data.Name.t list;
   declarations : Optimized.Declaration.t list;
   warnings : Reporting.Warning.t list;
@@ -235,6 +237,23 @@ module Make (B : BACKEND) = struct
         })
       typed.typedecls
 
+  let shapes_in (module_ : Canonical.Module.t) (typed : Infer.Declarations.infer_result) =
+    let qualify =
+      Interface.qualify ~module_name:module_.name ~declared_types:(Canonical.Exports.declared_types module_)
+    in
+    List.map
+      (fun (declared : Infer.Type_env.declared) ->
+        {
+          Optimized.Typedecl.name = qualify declared.name;
+          params = declared.params;
+          ctors =
+            List.map
+              (fun (id, payload) ->
+                { Optimized.Typedecl.id; payload = List.map (Interface.inferred_type ~qualify) payload })
+              declared.ctors;
+        })
+      typed.declared_types
+
   let prelude_modules =
     lazy
       (List.map
@@ -353,7 +372,20 @@ module Make (B : BACKEND) = struct
         | Data.Name.Global _ -> None)
       module_.constructors
 
-  let link_module ~alive module_ =
+  let shapes_of modules =
+    let known =
+      List.concat_map (fun (module_ : linkable) -> module_.shapes) modules
+      |> List.map (fun (shape : Optimized.Typedecl.t) -> (shape.name, shape))
+      |> Data.Name.Map.of_list
+    in
+    fun (home : linkable) name ->
+      Data.Name.Map.find_opt
+        (match name with
+        | Data.Name.Local base -> Data.Name.global ~module_name:home.module_name ~exported_name:base
+        | Data.Name.Global _ -> name)
+        known
+
+  let link_module ~shapes ~alive module_ =
     let survives name = Reached.mem (module_.module_name, name) alive in
     let own =
       List.map name_of_declaration module_.declarations
@@ -386,7 +418,7 @@ module Make (B : BACKEND) = struct
         B.emit_module ~blocks:(blocks_for module_.module_name)
           ~arities:module_.arities
           ~constructors:module_.constructors ~built ~siblings:module_.siblings
-          ~typedecls:module_.typedecls
+          ~typedecls:module_.typedecls ~shapes:(shapes module_)
           ~imports:(providing_modules ~module_name:module_.module_name declarations)
           ~exports declarations
       in
@@ -416,7 +448,7 @@ module Make (B : BACKEND) = struct
 
   let link ~roots outcome =
     let alive = reach ~roots outcome.modules in
-    let pieces = List.filter_map (link_module ~alive) outcome.modules in
+    let pieces = List.filter_map (link_module ~shapes:(shapes_of outcome.modules) ~alive) outcome.modules in
     let gather found (_, used) = merge found used in
     let usage = List.fold_left gather [] pieces in
     List.map
@@ -583,6 +615,7 @@ module Make (B : BACKEND) = struct
               else None)
             module_.declarations
         in
+        let shapes = shapes_of outcome.modules in
         let chunk_part module_ set =
           let held =
             List.filter
@@ -628,7 +661,7 @@ module Make (B : BACKEND) = struct
                 B.emit_module ~blocks:(blocks_for module_.module_name)
                   ~arities:(module_.arities @ arities_of module_ ~kept:in_main)
                   ~constructors:module_.constructors ~built ~siblings:module_.siblings
-                  ~typedecls:module_.typedecls
+                  ~typedecls:module_.typedecls ~shapes:(shapes module_)
                   ~imports:(providing_modules ~module_name:module_.module_name declarations)
                   ~exports:(List.map Optimized.Declaration.name_of held @ List.map Data.Name.local carried)
                   declarations
@@ -678,7 +711,7 @@ module Make (B : BACKEND) = struct
             arities = module_.arities @ arities_of module_ ~kept:in_chunk;
           }
         in
-        let pieces = List.filter_map (fun module_ -> link_module ~alive:main (main_module module_)) outcome.modules in
+        let pieces = List.filter_map (fun module_ -> link_module ~shapes ~alive:main (main_module module_)) outcome.modules in
         let usage =
           List.fold_left
             (fun found (_, used) -> merge found used)
@@ -778,6 +811,7 @@ module Make (B : BACKEND) = struct
                     constructors;
                     siblings;
                     typedecls = shaped_types typed;
+                    shapes = shapes_in resolved typed;
                     exports;
                     declarations;
                     warnings =

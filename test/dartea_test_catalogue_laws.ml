@@ -183,19 +183,19 @@ let ends =
        (List.concat_map suffixes (Lazy.force catalogue));
      found)
 
+let literal state ~texts = function
+  | Named ("Int", []) ->
+      let number = pick state [ Random.State.int state 6; Random.State.int state 6; Random.State.int state 14 - 4; 31; 32; 63 ] in
+      Some (if number < 0 then Printf.sprintf "(%d)" number else string_of_int number)
+  | Named ("Float", []) ->
+      Some (pick state [ "0.0"; "1.0"; "0.5"; "(-1.5)"; "2.75"; "(-0.1)"; "10.0"; "1.0e-3"; "1234.5678"; "(-3.0)" ])
+  | Named ("Bool", []) -> Some (pick state [ "True"; "False" ])
+  | Named ("Char", []) -> Some (pick state [ "'a'"; "'Z'"; "'0'"; "' '"; "'\\n'"; "'é'"; "'ß'"; "'\\u{00A0}'"; "'😀'"; "'-'"; "'/'" ])
+  | Named ("String", []) -> Some (pick state texts)
+  | Tuple [] -> Some "()"
+  | Named _ | Arrow _ | Tuple _ | Record _ | Variable _ -> None
+
 let rec made state ~texts ~scope ~fuel goal =
-  let literal = function
-    | Named ("Int", []) ->
-        let number = pick state [ Random.State.int state 6; Random.State.int state 6; Random.State.int state 14 - 4; 31; 32; 63 ] in
-        Some (if number < 0 then Printf.sprintf "(%d)" number else string_of_int number)
-    | Named ("Float", []) ->
-        Some (pick state [ "0.0"; "1.0"; "0.5"; "(-1.5)"; "2.75"; "(-0.1)"; "10.0"; "1.0e-3"; "1234.5678"; "(-3.0)" ])
-    | Named ("Bool", []) -> Some (pick state [ "True"; "False" ])
-    | Named ("Char", []) -> Some (pick state [ "'a'"; "'Z'"; "'0'"; "' '"; "'\\n'"; "'é'"; "'ß'"; "'\\u{00A0}'"; "'😀'"; "'-'"; "'/'" ])
-    | Named ("String", []) -> Some (pick state texts)
-    | Tuple [] -> Some "()"
-    | Named _ | Arrow _ | Tuple _ | Record _ | Variable _ -> None
-  in
   let inside goal = made state ~texts ~scope ~fuel:(fuel - 1) goal in
   let from_scope () = match List.filter (fun (_, typ) -> typ = goal) scope with [] -> None | held -> Some (fst (pick state held)) in
   let plain () =
@@ -212,7 +212,7 @@ let rec made state ~texts ~scope ~fuel goal =
     | Named ("List", [ item ]) ->
         every inside (List.init (Random.State.int state 4) (Fun.const item))
         |> Option.map (fun items -> Printf.sprintf "[ %s ]" (String.concat ", " items))
-    | Named _ | Tuple [] | Variable _ -> literal goal
+    | Named _ | Tuple [] | Variable _ -> literal state ~texts goal
   in
   let called () =
     if fuel < -2 then None
@@ -366,28 +366,137 @@ let imports_of written =
   |> List.map (( ^ ) "import ")
   |> String.concat "\n"
 
-let source questions =
+(** The types a program declares and the expressions it is asked for. *)
+type program = { declared : string; questions : (string * typ) list }
+
+let source { declared; questions } =
   let helpers = printers_of (List.map snd questions) in
   let asked = String.concat "\n" (List.map fst questions @ helpers) in
   Printf.sprintf
-    "module Answers exposing (answers)\n\n%s\n\n\n%s\n\nanswers : Int -> String\nanswers asked =\n    case asked of\n%s        _ ->\n            \"\"\n"
-    (imports_of asked)
+    "module Answers exposing (answers)\n\n%s\n\n\n%s\n\n%s\n\nanswers : Int -> String\nanswers asked =\n    case asked of\n%s        _ ->\n            \"\"\n"
+    (imports_of (declared ^ asked)) declared
     (String.concat "\n\n" helpers)
     (String.concat ""
        (List.mapi (fun at (written, typ) -> Printf.sprintf "        %d ->\n            %s %s\n\n" at (printer typ) written) questions))
 
-let gen_questions =
+let gen_questions ~seen =
+  let rec private_inside = function
+    | Named (name, inside) ->
+        List.exists (fun prefix -> String.starts_with ~prefix name) [ "VirtualDom."; "Math."; "WebGL." ]
+        || List.exists private_inside inside
+    | Tuple inside -> List.exists private_inside inside
+    | Arrow _ | Variable _ -> false
+    | Record fields -> List.exists (fun (_, field) -> private_inside field) fields
+  in
   let question state ({ takes; gives; _ } as candidate) =
     let held = List.fold_left (grounded state) Held.empty (gives :: takes) in
     Option.bind (call state ~texts:any_text ~scope:[] ~fuel:(1 + Random.State.int state 3) held candidate) (fun written ->
-        observed state ~steps:4 (written, apply held gives))
+        match seen with
+        | `Consumed -> observed state ~steps:4 (written, apply held gives)
+        | `Written when private_inside (apply held gives) -> None
+        | `Written -> Some (Printf.sprintf "(Debug.toString %s)" written, text))
   in
   let rec asked state =
     Option.fold ~none:(fun () -> asked state) ~some:(fun asked () -> asked) (question state (pick state (Lazy.force functions))) ()
   in
-  Gen.make_primitive ~gen:(fun state -> List.init 40 (fun _ -> asked state)) ~shrink:(Fun.const Seq.empty)
+  Gen.make_primitive ~gen:(fun state -> { declared = ""; questions = List.init 40 (fun _ -> asked state) }) ~shrink:(Fun.const Seq.empty)
 
-let answered ~folder ~prepare ~asked questions =
+let gen_own_types =
+  let rec written = function
+    | Named (name, []) -> name
+    | Named (name, inside) -> Printf.sprintf "(%s %s)" name (String.concat " " (List.map written inside))
+    | Tuple [] -> "()"
+    | Tuple inside -> Printf.sprintf "( %s )" (String.concat ", " (List.map written inside))
+    | Record fields ->
+        Printf.sprintf "{ %s }" (String.concat ", " (List.map (fun (label, field) -> label ^ " : " ^ written field) fields))
+    | Arrow (taken, given) -> Printf.sprintf "(%s -> %s)" (written taken) (written given)
+    | Variable { identity; _ } -> Printf.sprintf "a%d" identity
+  in
+  let rec typ state ~own ~params ~depth =
+    let inside () = typ state ~own ~params ~depth:(depth - 1) in
+    let leaf () =
+      pick state
+        ([ integer; text; Named ("Float", []); Named ("Char", []); Named ("Bool", []); Tuple [] ]
+        @ List.init params (fun identity -> Variable { identity; constrained = None }))
+    in
+    let nested =
+      [
+        (fun () -> list (inside ()));
+        (fun () -> Named ("Maybe.Maybe", [ inside () ]));
+        (fun () -> Named ("Result.Result", [ inside (); inside () ]));
+        (fun () -> Named ("Dict.Dict", [ pick state [ integer; text; Named ("Char", []) ]; inside () ]));
+        (fun () -> Named ("Set.Set", [ pick state [ integer; text ] ]));
+        (fun () -> Named ("Array.Array", [ inside () ]));
+        (fun () -> Tuple [ inside (); inside () ]);
+        (fun () -> Tuple [ inside (); inside (); inside () ]);
+        (fun () -> Record (List.init (Random.State.int state 4) (fun at -> ([| "z"; "b"; "type_"; "a1" |].(at), inside ()))));
+        (fun () -> Arrow (inside (), inside ()));
+        (fun () ->
+          let name, count = pick state own in
+          Named (name, List.init count (fun _ -> inside ())));
+      ]
+    in
+    if depth <= 0 || Random.State.int state 3 = 0 then leaf () else pick state nested ()
+  in
+  let rec value state ~shapes ~depth goal =
+    let inside = value state ~shapes ~depth:(depth - 1) in
+    let several item = List.init (if depth <= 0 then 0 else Random.State.int state 4) (fun _ -> inside item) in
+    let from_list name items = Printf.sprintf "(%s.fromList [ %s ])" name (String.concat ", " items) in
+    match goal with
+    | Named ("List", [ item ]) -> Printf.sprintf "[ %s ]" (String.concat ", " (several item))
+    | Named ("Dict.Dict", [ key; item ]) -> from_list "Dict" (several (Tuple [ key; item ]))
+    | Named ((("Set.Set" | "Array.Array") as name), [ item ]) -> from_list (Filename.remove_extension name) (several item)
+    | Named ("Maybe.Maybe", [ item ]) -> pick state [ "Nothing"; Printf.sprintf "(Just %s)" (inside item) ]
+    | Named ("Result.Result", [ error; item ]) ->
+        pick state [ Printf.sprintf "(Err %s)" (inside error); Printf.sprintf "(Ok %s)" (inside item) ]
+    | Named (name, arguments) when List.mem_assoc name shapes ->
+        let constructors = List.assoc name shapes in
+        let constructor, payload = if depth <= 0 then List.hd constructors else pick state constructors in
+        let held = List.mapi (fun identity argument -> (identity, argument)) arguments |> Held.of_list in
+        applied constructor (List.map (fun part -> inside (apply held part)) payload)
+    | Tuple (_ :: _ as items) -> Printf.sprintf "( %s )" (String.concat ", " (List.map inside items))
+    | Record fields ->
+        Printf.sprintf "{ %s }" (String.concat ", " (List.map (fun (label, field) -> label ^ " = " ^ inside field) fields))
+    | Arrow (_, given) -> Printf.sprintf "(\\_ -> %s)" (inside given)
+    | Named _ | Tuple [] | Variable _ -> Option.value ~default:"()" (literal state ~texts:any_text goal)
+  in
+  let generated state =
+    let own = List.init (1 + Random.State.int state 4) (fun at -> (Printf.sprintf "Own%d" at, Random.State.int state 3)) in
+    let shapes =
+      List.map
+        (fun (name, params) ->
+          let constructor at =
+            let size = if at = 0 then 0 else Random.State.int state 4 in
+            (Printf.sprintf "%s_%d" name at, List.init size (fun _ -> typ state ~own ~params ~depth:2))
+          in
+          (name, List.init (1 + Random.State.int state 4) constructor))
+        own
+    in
+    let declaration (name, params) =
+      Printf.sprintf "type %s\n    = %s\n"
+        (String.concat " " (name :: List.init params (Printf.sprintf "a%d")))
+        (String.concat "\n    | "
+           (List.map
+              (fun (constructor, payload) -> String.concat " " (constructor :: List.map written payload))
+              (List.assoc name shapes)))
+    in
+    let question () =
+      let goal = typ state ~own ~params:0 ~depth:3 in
+      let shown = value state ~shapes ~depth:4 goal in
+      ( pick state
+          [
+            Printf.sprintf "(Debug.toString %s)" shown;
+            Printf.sprintf "(String.concat (List.map Debug.toString [ %s ]))" shown;
+            Printf.sprintf "(%s |> Debug.toString)" shown;
+            Printf.sprintf "(let held = %s in Debug.toString ( held, 1 ))" shown;
+          ],
+        text )
+    in
+    { declared = String.concat "\n\n" (List.map declaration own); questions = List.init 40 (fun _ -> question ()) }
+  in
+  Gen.make_primitive ~gen:generated ~shrink:(Fun.const Seq.empty)
+
+let answered ~folder ~prepare ~asked { questions; _ } =
   Sample.written ~folder ~path:"ask.cjs"
     (Printf.sprintf
        {|const vm = require("node:vm");
@@ -467,11 +576,11 @@ let by_dartea ~size questions =
           (Printf.sprintf "const { answers: told } = await import(\"./%s\");\n  globalThis.ask = (at) => { answers[at] = told(at); };"
              (Codegen_js.Of_optimized.module_file "Answers"))
 
-let agree ~name one other =
+let agree ~name ~gen one other =
   let count = Option.fold ~none:5 ~some:int_of_string (Sys.getenv_opt "DARTEA_CATALOGUE_LAWS") in
-  Test.make ~name ~count ~print:source gen_questions (fun questions ->
+  Test.make ~name ~count ~print:source gen (fun ({ questions; _ } as program) ->
       let answers by =
-        Result.bind (by questions) (fun answers ->
+        Result.bind (by program) (fun answers ->
             if List.compare_lengths answers questions = 0 then Ok answers else Error (String.concat "\n" answers))
       in
       let apart answer = String.equal answer "\"late\"" || Node_runner.contains ~needle:"NaN" answer in
@@ -562,9 +671,15 @@ screen model =
 
 let suite =
   let seed = Option.fold ~none:0 ~some:int_of_string (Sys.getenv_opt "DARTEA_SEED") in
-  agree ~name:"every function of the library answers the same when minified" (by_dartea ~size:Readable) (by_dartea ~size:Minified)
+  agree ~name:"every function of the library answers the same when minified" ~gen:(gen_questions ~seen:`Consumed) (by_dartea ~size:Readable) (by_dartea ~size:Minified)
+  :: agree ~name:"a value of any declared type is written the same when minified" ~gen:gen_own_types (by_dartea ~size:Readable) (by_dartea ~size:Minified)
   :: Option.fold ~none:[]
-       ~some:(fun elm -> [ agree ~name:"every function of the library answers as Elm's does" (by_elm ~elm) (by_dartea ~size:Readable) ])
+       ~some:(fun elm ->
+         [
+           agree ~name:"every function of the library answers as Elm's does" ~gen:(gen_questions ~seen:`Consumed) (by_elm ~elm) (by_dartea ~size:Readable);
+           agree ~name:"every value of the library is written as Elm writes it" ~gen:(gen_questions ~seen:`Written) (by_elm ~elm) (by_dartea ~size:Readable);
+           agree ~name:"a value of any declared type is written as Elm writes it" ~gen:gen_own_types (by_elm ~elm) (by_dartea ~size:Readable);
+         ])
        (Sys.getenv_opt "DARTEA_ELM")
   @ Dartea_test_page_laws.against_elm [ ("a page of any nodes and attributes shows what Elm's shows", `Worn, gen_page) ]
   |> QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| seed |])

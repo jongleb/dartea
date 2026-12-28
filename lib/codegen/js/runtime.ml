@@ -70,6 +70,14 @@ let list_length = "$$listLength"
 let string_split = "$$stringSplit"
 let debug_to_string = "$$debugToString"
 let debug_log = "$$debugLog"
+
+(** A printer of the runtime, one for each way a value is stored. *)
+type debug =
+  | Number | Char | Text | Bool | Unit | Function | Internals
+  | Tuple | Record | List | Dict | Set | Array | Variant | Logger
+[@@deriving enumerate, to_string]
+
+let debug printer = "$$show" ^ string_of_debug printer
 let debug_todo = "$$debugTodo"
 
 let files =
@@ -92,3 +100,4 @@ let all =
       string_to_list; string_is_int; string_is_float; string_from_list; string_split; list_map; list_indexed_map; list_filter; list_reverse; list_length;
       debug_to_string; debug_log; debug_todo;
     ]
+  @ List.map debug all_of_debug

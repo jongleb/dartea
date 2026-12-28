@@ -141,6 +141,19 @@ let read_annotation ~region type_env impl =
   let typ = expand ~region type_env written in
   ({ type_env with rigid = !known }, typ)
 
+type declared = {
+  name : Data.Name.t;
+  params : Typed.Type.t Typed.Variable.t list;
+  ctors : (Data.Name.t * Typed.Type.t list) list;
+}
+
+let declared_types type_env (module_ : Canonical.Module.t) =
+  Canonical.Module.String_map.bindings module_.type_declarations
+  |> List.map (fun (_, (typedef : Canonical.Typedecl.t)) ->
+         let params, ctors = typedecl_payloads typedef in
+         let expanded (id, payload) = (id, List.map (expand ~region:typedef.region type_env) payload) in
+         { name = typedef.name; params; ctors = List.map expanded ctors })
+
 let constructor_scheme type_env (typedef : Canonical.Typedecl.t)
     (ctor : Canonical.Typedecl.type_ctor) =
   let variables = source_variables () in

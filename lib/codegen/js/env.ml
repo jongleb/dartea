@@ -6,6 +6,7 @@ type t = {
   local_arities : Optimized.Type.arity Scope.t;
   names : Names.t;
   instances : Instances.t;
+  shapes : Shown.shapes;
   forms : Forms.t option;
   declared : Optimized.Declaration.t Scope.t;
 }

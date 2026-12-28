@@ -14,6 +14,14 @@ val constructor_scheme :
   t -> Canonical.Typedecl.t -> Canonical.Typedecl.type_ctor -> Typed.Type.scheme
 
 val constructor_values : t -> Value_env.t
+(** A type written in a module, its payloads free of aliases. *)
+type declared = {
+  name : Data.Name.t;
+  params : Typed.Type.t Typed.Variable.t list;
+  ctors : (Data.Name.t * Typed.Type.t list) list;
+}
+
+val declared_types : t -> Canonical.Module.t -> declared list
 val typedecls : t -> Canonical.Typedecl.t list
 
 val typedecl_payloads :
