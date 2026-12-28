@@ -130,6 +130,7 @@ module type VISITOR = sig
   val constructor : scope -> Data.Name.t Data.Located.t -> Data.Name.t t
   val type_reference :
     scope -> parameters:Canonical.Typedef.Impl.t list -> Data.Name.t Data.Located.t -> Data.Name.t t
+  val within_lambda : 'a t -> 'a t
   val definition :
     pending:Names.t -> written:Canonical.Expr.t -> Canonical.Expr.t t -> Canonical.Expr.t t
   val arrange : Canonical.Expr.t -> Canonical.Expr.t
@@ -231,7 +232,7 @@ module Traversal (V : VISITOR) = struct
         same (Expr_pattern { expr; pattern_data_items })
     | Expr_lambda { params; body } ->
         V.bind_scope scope (bound_by_parameters params) (fun inner ->
-            let+ body = expression inner body in
+            let+ body = V.within_lambda (expression inner body) in
             same (Expr_lambda { params; body }))
     | Expr_access { expr; field } ->
         let+ expr = expression scope expr in
@@ -327,11 +328,19 @@ module Mentions = struct
   let reference = mention
   let constructor = mention
   let type_reference _ ~parameters:_ _ = Names.empty
+  let within_lambda mentioned = mentioned
   let definition ~pending:_ ~written:_ mentioned = mentioned
   let arrange expr = expr
 end
 
 module Mentioned = Traversal (Mentions)
+
+(** What an expression needs as soon as it is evaluated. *)
+module Needed = Traversal (struct
+  include Mentions
+
+  let within_lambda _ = Names.empty
+end)
 
 module Arrangement = struct
   type 'a t = 'a
@@ -347,6 +356,7 @@ module Arrangement = struct
 
   let constructor () (name : Data.Name.t Data.Located.t) = name.thing
   let type_reference () ~parameters:_ (name : Data.Name.t Data.Located.t) = name.thing
+  let within_lambda value = value
   let definition ~pending:_ ~written:_ value = value
 
   let arrange written =

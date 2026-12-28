@@ -189,22 +189,36 @@ let misused_type_variables (m : Canonical.Module.t) =
   List.concat_map in_declaration (Canonical.Module.String_map.bindings m.type_declarations)
   @ List.concat_map in_alias (Canonical.Module.String_map.bindings m.type_aliases)
 
+let cycles items ~name ~region ~depends_on ~problem =
+  Data.Components.of_graph items ~name ~depends_on
+  |> List.filter_map (function
+       | Data.Components.Acyclic _ | Cyclic [] -> None
+       | Cyclic ((first :: _) as members) ->
+           let names = List.map (fun member -> Data.Name.base (name member)) members in
+           Some (Reporting.Error.name ~region:(region first) (problem names)))
+
 let recursive_aliases aliases =
   let expands_to (alias : Canonical.Typealias.t) =
     mentions alias.typedef
     |> List.filter_map (function Named name -> Some name | Variable _ -> None)
     |> Data.Name.Set.of_list
   in
-  Canonical.Module.String_map.bindings aliases
-  |> List.map snd
-  |> Data.Components.of_graph
-       ~name:(fun (alias : Canonical.Typealias.t) -> alias.name)
-       ~depends_on:expands_to
-  |> List.filter_map (function
-       | Data.Components.Acyclic _ | Cyclic [] -> None
-       | Cyclic ((first :: _) as members) ->
-           let names = List.map (fun (alias : Canonical.Typealias.t) -> Data.Name.base alias.name) members in
-           Some (Reporting.Error.name ~region:first.region (Problem.Recursive_alias { names })))
+  cycles
+    (List.map snd (Canonical.Module.String_map.bindings aliases))
+    ~name:(fun (alias : Canonical.Typealias.t) -> alias.name)
+    ~region:(fun (alias : Canonical.Typealias.t) -> alias.region)
+    ~depends_on:expands_to
+    ~problem:(fun names -> Problem.Recursive_alias { names })
+
+let recursive_values declarations =
+  cycles declarations
+    ~name:(fun (d : Canonical.Declaration.t) -> Data.Name.local d.body_part.name.thing)
+    ~region:(fun (d : Canonical.Declaration.t) -> d.body_part.name.region)
+    ~depends_on:(fun (d : Canonical.Declaration.t) ->
+      match d.body_part.params with
+      | [] -> Scope.Needed.expression Scope.Names.empty d.body_part.expr
+      | _ :: _ -> Scope.Names.empty)
+    ~problem:(fun names -> Problem.Recursive_value { names })
 
 let exposed_names (exports : Exports.t) =
   Names.elements exports.terms @ Names.elements (Exports.type_names exports)
@@ -579,6 +593,8 @@ module Resolution = struct
         Reported.map (resolve env Terms name) ~f:(fun resolve ->
             same (Canonical.Expr.Expr_ident resolve))
 
+  let within_lambda value = value
+
   let definition ~pending ~(written : Canonical.Expr.t) resolved =
     let ahead =
       if Scope.Names.is_empty pending then pending
@@ -695,6 +711,7 @@ let in_module ~platform_kernel ~(dependencies : Canonical.Module.t list)
   let errors =
     misused_exports m @ import_errors @ duplicate_declarations m @ misused_type_variables m @ declaration_errors
     @ type_errors @ alias_errors @ recursive_aliases type_aliases
+    @ recursive_values top_declarations
   in
   match errors with
   | [] -> Ok { m with top_declarations; type_declarations; type_aliases }

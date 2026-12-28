@@ -249,6 +249,39 @@ let gen_scopes =
   in
   Gen.map (fun written -> "module M exposing (..)\n\n\nx =\n    " ^ written ^ "\n") (gen (2, 4, []))
 
+let gen_cycles =
+  let values = [ "a"; "b"; "c"; "d" ] and functions = [ "f"; "g" ] in
+  let gen_at_once =
+    Gen.map2
+      (fun shape name -> shape name)
+      (Gen.oneof_list
+         [
+           Printf.sprintf "always 1 %s";
+           Printf.sprintf "let n = %s in 1";
+           Printf.sprintf "let n = 1 in always n %s";
+           Printf.sprintf "let ( n, _ ) = ( %s, 1 ) in 1";
+           Printf.sprintf "let n = let k = %s in 1 in 1";
+           Printf.sprintf "case %s of _ -> 1";
+           Printf.sprintf "always 1 [ { n = ( 1, %s ) } ]";
+           Printf.sprintf "%s |> always 1";
+         ])
+      (Gen.oneof_weighted [ (5, Gen.return "1"); (3, Gen.oneof_list values); (2, Gen.oneof_list functions) ])
+  in
+  let gen_later =
+    Gen.map2
+      (fun shape name -> shape name)
+      (Gen.oneof_list [ Printf.sprintf "always 1 (\\_ -> %s)"; Printf.sprintf "let n _ = %s in 1" ])
+      (Gen.oneof_list functions)
+  in
+  let define gen_body name = Gen.map (fun body -> Printf.sprintf "%s =\n    %s\n" name body) gen_body in
+  let gen_function name =
+    Gen.map (fun called -> Printf.sprintf "%s _ =\n    always 1 %s\n" name called) (Gen.oneof_list ("1" :: functions))
+  in
+  Gen.map2
+    (fun written called -> lines ("module M exposing (..)\n\n" :: (written @ called)))
+    (Gen.flatten_list (List.map (define (Gen.oneof_weighted [ (4, gen_at_once); (1, gen_later) ])) values))
+    (Gen.flatten_list (List.map gen_function functions))
+
 (** [Opens] is a piece whose column the next [Aligned] piece is written near. *)
 type piece = Flows of string | Opens of string | Aligned of string
 
@@ -320,6 +353,7 @@ let laws ~elm =
     law "ports are refused exactly when Elm refuses them" gen_port;
     law "expressions are refused exactly when Elm refuses them" gen_values;
     law "names of a let are seen exactly where Elm sees them" gen_scopes;
+    law "values that need themselves are refused exactly when Elm refuses them" gen_cycles;
     law "line breaks are refused exactly when Elm refuses them" gen_layout;
   ]
 
