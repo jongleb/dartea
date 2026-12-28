@@ -93,21 +93,20 @@ const tasks = [
 		<section>
 			<h2>What changed? dartea already knows</h2>
 			<p class="lead">
-				You press <code>+</code> and 12 becomes 13. Something has to find that number on the page.
+				A <strong>hole</strong> is a spot on the page that can change. The compiler finds the holes in your <code>view</code> before
+				the app runs.
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="620" height="1080" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1300" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
-					height="540"
-					alt="After one click a virtual DOM builds 6 pieces and compares 6 to find the number that changed. dartea found the hole for that number at compile time and writes it there."
+					height="680"
+					alt="You add Mint to the cart. A virtual DOM checks all 20 pieces of the page to find the 2 that changed. dartea fills 2 holes, which the compiler marked in advance."
 				/>
 			</picture>
 			<p class="lead">
-				A <strong>hole</strong> is a spot on the page that can change. dartea finds every hole while it compiles, so the browser never
-				has to look for them. On a bigger page a virtual DOM builds and compares more. dartea looks only at
-				the holes.
+				After a click there is nothing to search for: new values go into their holes, the rest of the page stays as it is.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>

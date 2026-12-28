@@ -21,16 +21,14 @@
 
 ## What changed? dartea already knows
 
-You press `+` and 12 becomes 13. Something has to find that number on the page.
-
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="After one click a virtual DOM builds 6 pieces and compares 6 to find the number that changed. dartea found the hole for that number at compile time and writes it there." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="You add Mint to the cart. A virtual DOM checks all 20 pieces of the page to find the 2 that changed. dartea fills 2 holes, which the compiler marked in advance." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-A **hole** is a spot on the page that can change. dartea finds every hole while it compiles, so the browser never has to look for them. On a bigger page a virtual DOM builds and compares more. dartea looks only at the holes. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+A **hole** is a spot on the page that can change. The compiler finds the holes in your `view` before the app runs. After a click there is nothing to search for: new values go into their holes, the rest of the page stays as it is. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
