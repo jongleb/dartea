@@ -8,3 +8,12 @@ let region { region; _ } = region
 let line { region; _ } = region.Region.start.line
 let unwrap { thing; _ } = thing
 let map f { region; thing } = { region; thing = f thing }
+
+module Names = Set.Make (String)
+
+let repeated names =
+  List.fold_left
+    (fun (seen, again) name ->
+      if Names.mem name.thing seen then (seen, name :: again) else (Names.add name.thing seen, again))
+    (Names.empty, []) names
+  |> snd |> List.rev

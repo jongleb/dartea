@@ -55,8 +55,9 @@ let builtin_name builtin =
   | List -> list_name
   | Unit -> Data.Name.local written
 
-let builtin_of_name name =
-  List.find_opt (fun builtin -> Data.Name.equal (builtin_name builtin) name) builtin_types
+let builtin_of_name =
+  let named = Data.Name.Map.of_list (List.map (fun builtin -> (builtin_name builtin, builtin)) builtin_types) in
+  fun name -> Data.Name.Map.find_opt name named
 
 module Known_type = struct
   type t = Maybe | List | Array | Value [@@deriving enumerate, to_string, equal]
@@ -70,8 +71,69 @@ module Known_type = struct
 
   let of_name name = List.find_opt (fun known -> Data.Name.equal (name_of known) name) all
 
-  let fits known name =
-    match of_name name with Some found -> equal found known | None -> false
+  let fits known name = Option.equal equal (of_name name) (Some known)
+end
+
+(** A type whose values cross to JavaScript and back. *)
+module Carried = struct
+  type t =
+    | Int
+    | Float
+    | Bool
+    | String
+    | Unit
+    | Json
+    | Maybe of t
+    | List of t
+    | Array of t
+    | Tuple of t list
+    | Record of (string * t) list
+
+  type refusal = Unspecified | Extended_record | Unknown_value of Typed.Type.t [@@deriving show]
+
+  let rec of_type typ =
+    let ( let* ) = Result.bind and ( let+ ) held wrap = Result.map wrap held in
+    let every parse items =
+      List.fold_right
+        (fun item rest ->
+          let* item = parse item in
+          let+ rest = rest in
+          item :: rest)
+        items (Ok [])
+    in
+    match head typ with
+    | TInt -> Ok Int
+    | TFloat -> Ok Float
+    | TBool -> Ok Bool
+    | TStr -> Ok String
+    | TUnit -> Ok Unit
+    | TTup parts ->
+        let+ parts = every of_type parts in
+        Tuple parts
+    | TRecord row ->
+        let* fields = Option.to_result ~none:Extended_record (Row.closed row) in
+        let field (label, typ) =
+          let+ carried = of_type typ in
+          (label, carried)
+        in
+        let+ fields = every field fields in
+        Record fields
+    | TCustom (name, arguments) -> begin
+        match (Known_type.of_name name, arguments) with
+        | Some Value, [] -> Ok Json
+        | Some Maybe, [ held ] ->
+            let+ held = of_type held in
+            Maybe held
+        | Some List, [ item ] ->
+            let+ item = of_type item in
+            List item
+        | Some Array, [ item ] ->
+            let+ item = of_type item in
+            Array item
+        | (Some (Maybe | List | Array | Value) | None), _ -> Error (Unknown_value typ)
+      end
+    | TVar _ -> Error Unspecified
+    | TChar | TFun _ | TRowExtend _ | TRowEmpty -> Error (Unknown_value typ)
 end
 
 let negate = Data.Name.local "negate"
@@ -114,36 +176,32 @@ let types : Canonical.Typedecl.t list =
       };
     ]
 
-type operator =
-  | Built_in of string
-  | Function of { operator : string; function_ : string }
-      (** The function that means it, which no other module can name. *)
-
 (** What a module exposes besides the declarations written in it. *)
-type natives = { type_names : string list; operators : operator list }
+type natives = {
+  types : (string * string list) list;  (** Each with its constructors. *)
+  operators : (string * Data.Name.t) list;  (** Each with the name it means. *)
+}
 
 let natives_of module_name =
-  let function_ (operator, function_) = Function { operator; function_ } in
+  let meaning (operator, exported_name) = (operator, Data.Name.global ~module_name ~exported_name) in
+  let type_ builtin =
+    let declared (typedecl : Canonical.Typedecl.t) = Data.Name.equal typedecl.name (builtin_name builtin) in
+    ( name_of_builtin builtin,
+      List.find_opt declared types
+      |> Option.fold ~none:[] ~some:Canonical.Typedecl.arities
+      |> List.map (fun (constructor, _) -> Data.Name.base constructor) )
+  in
   match module_name with
   | "Basics" ->
       {
-        type_names = List.map name_of_builtin [ Int; Float; Bool ];
+        types = List.map type_ [ Int; Float; Bool ];
         operators =
-          List.map function_ [ ("|>", "apR"); ("<|", "apL"); (">>", "composeR"); ("<<", "composeL") ]
-          @ List.map (fun operator -> Built_in (Data.Operator.lexeme operator)) Data.Operator.all;
+          List.map meaning [ ("|>", "apR"); ("<|", "apL"); (">>", "composeR"); ("<<", "composeL") ]
+          @ List.map (fun (operator, _) -> (operator, Data.Name.local operator)) values;
       }
-  | "Char" -> { type_names = [ name_of_builtin Char ]; operators = [] }
-  | "String" -> { type_names = [ name_of_builtin String ]; operators = [] }
-  | "List" -> { type_names = []; operators = [ function_ ("::", "cons") ] }
-  | _ -> { type_names = []; operators = [] }
+  | "Char" -> { types = [ type_ Char ]; operators = [] }
+  | "String" -> { types = [ type_ String ]; operators = [] }
+  | "List" -> { types = []; operators = [ meaning ("::", "cons") ] }
+  | _ -> { types = []; operators = [] }
 
-let constructors_of type_name =
-  List.find_opt (fun (declared : Canonical.Typedecl.t) -> String.equal (Data.Name.base declared.name) type_name) types
-  |> Option.fold ~none:[] ~some:(fun (declared : Canonical.Typedecl.t) ->
-         List.map (fun (ctor : Canonical.Typedecl.type_ctor) -> Data.Name.base ctor.id) declared.ctors)
-
-let constructors =
-  List.concat_map
-    (fun (declared : Canonical.Typedecl.t) ->
-      List.map (fun (ctor : Canonical.Typedecl.type_ctor) -> ctor.id) declared.ctors)
-    types
+let constructors = List.concat_map Canonical.Typedecl.arities types |> List.map fst

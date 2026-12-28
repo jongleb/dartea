@@ -1,8 +1,8 @@
 type t =
-  | Outgoing of Typed.Type.t
-  | Incoming of Typed.Type.t
+  | Outgoing of Primitives.Carried.t
+  | Incoming of Primitives.Carried.t
 
-let of_type ~name (typ : Typed.Type.t) =
+let check ~name (typ : Typed.Type.t) =
   let variable typ =
     match Typed.Type.head typ with
     | TVar variable -> Some variable
@@ -21,15 +21,19 @@ let of_type ~name (typ : Typed.Type.t) =
     | TRowExtend _ | TRowEmpty ->
         `Neither
   in
+  let carried typ =
+    Primitives.Carried.of_type typ
+    |> Result.map_error (fun part -> Reporting.Type_error.Uncarried { name; part })
+  in
   let misshapen fault = Error (Reporting.Type_error.Bad_port { name; fault }) in
   match Typed.Type.head typ with
   | TFun (taken, produced) -> begin
       match (effect_of produced, Typed.Type.head taken) with
-      | `Command (Some _), _ -> Ok (Outgoing taken)
+      | `Command (Some _), _ -> Result.map (fun carried -> Outgoing carried) (carried taken)
       | `Command None, _ -> misshapen Silent_message
-      | `Subscription (Some message), TFun (carried, into)
+      | `Subscription (Some message), TFun (received, into)
         when Option.fold ~none:false ~some:(Typed.Variable.equal Typed.Type.equal message) (variable into) ->
-          Ok (Incoming carried)
+          Result.map (fun carried -> Incoming carried) (carried received)
       | `Subscription _, _ -> misshapen Crooked_subscription
       | `More, _ -> misshapen Several_values
       | `Neither, _ -> misshapen Neither_effect
@@ -38,24 +42,13 @@ let of_type ~name (typ : Typed.Type.t) =
   | TRowExtend _ | TRowEmpty ->
       misshapen Neither_effect
 
-let rec refused_part (typ : Typed.Type.t) : Reporting.Type_error.uncarried option =
-  match Typed.Type.head typ with
-  | TInt | TFloat | TBool | TStr | TUnit -> None
-  | TTup parts -> List.find_map refused_part parts
-  | TRecord row ->
-      Option.fold ~none:(Some Reporting.Type_error.Extended_record)
-        ~some:(List.find_map (fun (_, part) -> refused_part part))
-        (Typed.Type.Row.closed row)
-  | TCustom (name, arguments) ->
-      Primitives.Known_type.of_name name
-      |> Option.fold ~none:(Some (Reporting.Type_error.Unknown_value typ)) ~some:(fun _ ->
-             List.find_map refused_part arguments)
-  | TVar _ -> Some Unspecified
-  | TChar | TFun _ | TRowExtend _ | TRowEmpty -> Some (Unknown_value typ)
-
-let check ~name typ =
-  Result.bind (of_type ~name typ) (fun port ->
-      let (Outgoing carried | Incoming carried) = port in
-      Option.fold ~none:(Ok port)
-        ~some:(fun part -> Error (Reporting.Type_error.Uncarried { name; part }))
-        (refused_part carried))
+let wire port (declaration : Canonical.Declaration.t) =
+  let body_part = declaration.body_part in
+  let at expr = Data.Located.at body_part.name.region expr in
+  let call fn arg = at (Canonical.Expr.Expr_apply { fn; arg }) in
+  let direction =
+    match port with Outgoing _ -> Data.Kernel.Port.Outgoing | Incoming _ -> Data.Kernel.Port.Incoming
+  in
+  let kernel = at (Canonical.Expr.Expr_kernel (Data.Kernel.Port.kernel direction)) in
+  let name = at (Canonical.Expr.Expr_string body_part.name.thing) in
+  { declaration with body_part = { body_part with expr = call (call kernel name) body_part.expr } }

@@ -100,7 +100,7 @@ let by_dartea source =
                  (Printf.sprintf "cd %s && perl -e 'alarm 5; exec @ARGV' node run.mjs 2>&1"
                     (Filename.quote folder)))))
 
-let count = Option.fold ~none:40 ~some:int_of_string (Sys.getenv_opt "DARTEA_ELM_LAWS")
+let count = Sample.setting "DARTEA_ELM_LAWS" ~default:40
 
 let agree ~elm ~name gen =
   let by_elm = by_elm ~elm in

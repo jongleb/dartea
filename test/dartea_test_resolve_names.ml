@@ -562,6 +562,7 @@ x =
                };
            };
          body = Data.Located.dummy(Canonical.Expr.Expr_ident (Data.Name.local "map"));
+          block = Data.Region.nowhere;
        }))
     (expr_of module_ "x")
 

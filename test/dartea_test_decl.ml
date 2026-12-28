@@ -972,6 +972,7 @@ let test_apply _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1006,6 +1007,7 @@ let test_apply_long _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1272,6 +1274,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1316,6 +1319,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1324,6 +1328,7 @@ let let_name_equal_expr _ =
                        body =
                          ~?(Expr.Expr_let
                            {
+                             block = Data.Region.nowhere;
                              binding =
                                {
                                  bind_type = None;
@@ -1332,6 +1337,7 @@ let let_name_equal_expr _ =
                              body =
                                ~?(Expr.Expr_let
                                  {
+                                   block = Data.Region.nowhere;
                                    binding =
                                      {
                                        bind_type = None;
@@ -1381,6 +1387,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1405,6 +1412,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1413,6 +1421,7 @@ let let_name_equal_expr _ =
                        body =
                          ~?(Expr.Expr_let
                            {
+                             block = Data.Region.nowhere;
                              binding =
                                {
                                  bind_type = None;
@@ -1439,6 +1448,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1447,6 +1457,7 @@ let let_name_equal_expr _ =
                        body =
                          ~?(Expr.Expr_let
                            {
+                             block = Data.Region.nowhere;
                              binding =
                                {
                                  bind_type = None;
@@ -1512,6 +1523,7 @@ let let_name_equal_expr _ =
                                                  expr =
                                                    ~?(Expr.Expr_let
                                                      {
+                                                       block = Data.Region.nowhere;
                                                        binding =
                                                          {
                                                            bind_type = None;
@@ -1534,6 +1546,7 @@ let let_name_equal_expr _ =
                                                        body =
                                                          ~?(Expr.Expr_let
                                                            {
+                                                             block = Data.Region.nowhere;
                                                              binding =
                                                                {
                                                                  bind_type =
@@ -1550,6 +1563,7 @@ let let_name_equal_expr _ =
                                                              body =
                                                                ~?(Expr.Expr_let
                                                                  {
+                                                                   block = Data.Region.nowhere;
                                                                    binding =
                                                                      {
                                                                        bind_type =
@@ -1561,6 +1575,7 @@ let let_name_equal_expr _ =
                                                                            body =
                                                                              ~?(Expr.Expr_let
                                                                                {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -1593,6 +1608,7 @@ let let_name_equal_expr _ =
                                                                    body =
                                                                      ~?(Expr.Expr_let
                                                                        {
+                                                                         block = Data.Region.nowhere;
                                                                          binding =
                                                                            {
                                                                              bind_type =
@@ -1623,6 +1639,7 @@ let let_name_equal_expr _ =
                                                                                 expr =
                                                                                 ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -1651,6 +1668,7 @@ let let_name_equal_expr _ =
                                                                                 expr =
                                                                                 ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -1740,6 +1758,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1748,6 +1767,7 @@ let let_name_equal_expr _ =
                        body =
                          ~?(Expr.Expr_let
                            {
+                             block = Data.Region.nowhere;
                              binding =
                                {
                                  bind_type = None;
@@ -1756,6 +1776,7 @@ let let_name_equal_expr _ =
                              body =
                                ~?(Expr.Expr_let
                                  {
+                                   block = Data.Region.nowhere;
                                    binding =
                                      {
                                        bind_type = None;
@@ -1778,6 +1799,7 @@ let let_name_equal_expr _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -1786,6 +1808,7 @@ let let_name_equal_expr _ =
                        body =
                          ~?(Expr.Expr_let
                            {
+                             block = Data.Region.nowhere;
                              binding =
                                {
                                  bind_type = None;
@@ -1804,6 +1827,7 @@ let let_name_equal_expr _ =
                              body =
                                ~?(Expr.Expr_let
                                  {
+                                   block = Data.Region.nowhere;
                                    binding =
                                      {
                                        bind_type = None;
@@ -1813,6 +1837,7 @@ let let_name_equal_expr _ =
                                            body =
                                              ~?(Expr.Expr_let
                                                {
+                                                 block = Data.Region.nowhere;
                                                  binding =
                                                    {
                                                      bind_type = None;
@@ -2018,6 +2043,7 @@ let giant_merged_test _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -2026,6 +2052,7 @@ let giant_merged_test _ =
                        body =
                          ~?(Expr.Expr_let
                            {
+                             block = Data.Region.nowhere;
                              binding =
                                {
                                  bind_type = None;
@@ -2060,6 +2087,7 @@ let giant_merged_test _ =
                                                        then_exp =
                                                          ~?(Expr.Expr_let
                                                            {
+                                                             block = Data.Region.nowhere;
                                                              binding =
                                                                {
                                                                  bind_type =
@@ -2088,6 +2116,7 @@ let giant_merged_test _ =
                                                                          expr =
                                                                            ~?(Expr.Expr_let
                                                                              {
+                                                                               block = Data.Region.nowhere;
                                                                                binding =
                                                                                 {
                                                                                 bind_type =
@@ -2136,6 +2165,7 @@ let giant_merged_test _ =
                                                  expr =
                                                    ~?(Expr.Expr_let
                                                      {
+                                                       block = Data.Region.nowhere;
                                                        binding =
                                                          {
                                                            bind_type = None;
@@ -2173,6 +2203,7 @@ let giant_merged_test _ =
                                                                                 then_exp =
                                                                                 ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -2235,6 +2266,7 @@ let giant_merged_test _ =
                              body =
                                ~?(Expr.Expr_let
                                  {
+                                   block = Data.Region.nowhere;
                                    binding =
                                      {
                                        bind_type = None;
@@ -2265,6 +2297,7 @@ let giant_merged_test _ =
                                                              expr =
                                                                ~?(Expr.Expr_let
                                                                  {
+                                                                   block = Data.Region.nowhere;
                                                                    binding =
                                                                      {
                                                                        bind_type =
@@ -2324,6 +2357,7 @@ let giant_merged_test _ =
                                                  else_exp =
                                                    ~?(Expr.Expr_let
                                                      {
+                                                       block = Data.Region.nowhere;
                                                        binding =
                                                          {
                                                            bind_type = None;
@@ -2432,6 +2466,7 @@ let giant_merged_test2 _ =
               expr =
                 ~?(Expr.Expr_let
                      {
+                       block = Data.Region.nowhere;
                        binding =
                          {
                            bind_type = None;
@@ -2478,6 +2513,7 @@ let giant_merged_test2 _ =
                                                      expr =
                                                        ~?(Expr.Expr_let
                                                          {
+                                                           block = Data.Region.nowhere;
                                                            binding =
                                                              {
                                                                bind_type = None;
@@ -2504,6 +2540,7 @@ let giant_merged_test2 _ =
                                                                        expr =
                                                                          ~?(Expr.Expr_let
                                                                            {
+                                                                             block = Data.Region.nowhere;
                                                                              binding =
                                                                                {
                                                                                 bind_type =
@@ -2520,6 +2557,7 @@ let giant_merged_test2 _ =
                                                                              body =
                                                                                ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -2589,6 +2627,7 @@ let giant_merged_test2 _ =
                                                                                 expr =
                                                                                 ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -2656,6 +2695,7 @@ let giant_merged_test2 _ =
                                                      expr =
                                                        ~?(Expr.Expr_let
                                                          {
+                                                           block = Data.Region.nowhere;
                                                            binding =
                                                              {
                                                                bind_type = None;
@@ -2670,6 +2710,7 @@ let giant_merged_test2 _ =
                                                            body =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =
@@ -2708,6 +2749,7 @@ let giant_merged_test2 _ =
                                                                              expr =
                                                                                ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -2742,6 +2784,7 @@ let giant_merged_test2 _ =
                                                                              expr =
                                                                                ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -2797,6 +2840,7 @@ let giant_merged_test2 _ =
                                                expr =
                                                  ~?(Expr.Expr_let
                                                    {
+                                                     block = Data.Region.nowhere;
                                                      binding =
                                                        {
                                                          bind_type = None;
@@ -2822,6 +2866,7 @@ let giant_merged_test2 _ =
                                                            then_exp =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =
@@ -2860,6 +2905,7 @@ let giant_merged_test2 _ =
                                                                              expr =
                                                                                ~?(Expr.Expr_let
                                                                                 {
+                                                                                block = Data.Region.nowhere;
                                                                                 binding =
                                                                                 {
                                                                                 bind_type =
@@ -2901,6 +2947,7 @@ let giant_merged_test2 _ =
                                                            else_exp =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =
@@ -2935,6 +2982,7 @@ let giant_merged_test2 _ =
                                                expr =
                                                  ~?(Expr.Expr_let
                                                    {
+                                                     block = Data.Region.nowhere;
                                                      binding =
                                                        {
                                                          bind_type = None;
@@ -2975,6 +3023,7 @@ let giant_merged_test2 _ =
                                          then_exp =
                                            ~?(Expr.Expr_let
                                              {
+                                               block = Data.Region.nowhere;
                                                binding =
                                                  {
                                                    bind_type = None;
@@ -2997,6 +3046,7 @@ let giant_merged_test2 _ =
                                                            expr =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =
@@ -3039,6 +3089,7 @@ let giant_merged_test2 _ =
                                                                        then_exp =
                                                                          ~?(Expr.Expr_let
                                                                            {
+                                                                             block = Data.Region.nowhere;
                                                                              binding =
                                                                                {
                                                                                 bind_type =
@@ -3078,6 +3129,7 @@ let giant_merged_test2 _ =
                                                            expr =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =
@@ -3111,6 +3163,7 @@ let giant_merged_test2 _ =
                                          else_exp =
                                            ~?(Expr.Expr_let
                                              {
+                                               block = Data.Region.nowhere;
                                                binding =
                                                  {
                                                    bind_type = None;
@@ -3133,6 +3186,7 @@ let giant_merged_test2 _ =
                                                            expr =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =
@@ -3176,6 +3230,7 @@ let giant_merged_test2 _ =
                                                            expr =
                                                              ~?(Expr.Expr_let
                                                                {
+                                                                 block = Data.Region.nowhere;
                                                                  binding =
                                                                    {
                                                                      bind_type =

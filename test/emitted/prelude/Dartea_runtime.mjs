@@ -156,41 +156,54 @@ const $$debugSlashes = (text, quote) =>
     .replace(/\0/g, "\\0")
     .replaceAll(quote, "\\" + quote);
 
-const $$debugArgument = (value) => {
-  const shown = $$debugToString(value);
-  return !shown.includes(" ") || ("{([\"".includes(shown[0]) && !shown.startsWith("<ctor>"))
+const $$showArgument = (shown) =>
+  !shown.includes(" ") || ("{([<\"".includes(shown[0]) && !shown.startsWith("<ctor>"))
     ? shown
     : "(" + shown + ")";
-};
 
 const $$debugPayload = (value) =>
   Object.keys(value)
     .filter((key) => /^_\d+$/.test(key))
     .sort((one, other) => Number(one.slice(1)) - Number(other.slice(1)))
-    .map((key) => " " + $$debugArgument(value[key]))
+    .map((key) => " " + $$showArgument($$debugToString(value[key])))
     .join("");
 
 const $$debugToString = (value) => {
-  if (typeof value === "function") return "<function>";
-  if (typeof value === "boolean") return value ? "True" : "False";
-  if (typeof value === "number") return String(value);
-  if (typeof value === "string") return '"' + $$debugSlashes(value, '"') + '"';
+  if (typeof value === "function") return $$showFunction();
+  if (typeof value === "boolean") return $$showBool(value);
+  if (typeof value === "number") return $$showNumber(value);
+  if (typeof value === "string") return $$showText(value);
   if (Array.isArray(value)) return "(" + value.map($$debugToString).join(",") + ")";
-  if (typeof value !== "object" || value === null) return "<internals>";
-  if ("hd" in value && "tl" in value) {
-    const items = [];
-    for (let rest = value; rest !== 0; rest = rest.tl) items.push($$debugToString(rest.hd));
-    return "[" + items.join(",") + "]";
-  }
+  if (typeof value !== "object" || value === null) return $$showInternals();
+  if ("hd" in value && "tl" in value) return $$showList($$debugToString)(value);
   if ("TAG" in value) return value.TAG + $$debugPayload(value);
   if ("_0" in value) return "<ctor>" + $$debugPayload(value);
+  return $$showRecord({})(value);
+};
+
+const $$debugLog = (tag, value) => $$showLogger($$debugToString)(tag, value);
+
+const $$showNumber = (value) => String(value);
+const $$showText = (value) => '"' + $$debugSlashes(value, '"') + '"';
+const $$showBool = (value) => (value ? "True" : "False");
+const $$showFunction = () => "<function>";
+const $$showInternals = () => "<internals>";
+const $$showItems = (items, show) => "[" + items.map((item) => show(item)).join(",") + "]";
+
+const $$showList = (show) => (value) => {
+  const items = [];
+  for (let rest = value; rest !== 0; rest = rest.tl) items.push(rest.hd);
+  return $$showItems(items, show);
+};
+
+const $$showRecord = (shows) => (value) => {
   const fields = Object.keys(value)
-    .map((key) => key + " = " + $$debugToString(value[key]));
+    .map((label) => label + " = " + (shows[label] ?? $$debugToString)(value[label]));
   return fields.length === 0 ? "{}" : "{ " + fields.join(", ") + " }";
 };
 
-const $$debugLog = (tag, value) => {
-  console.log(tag + ": " + $$debugToString(value));
+const $$showLogger = (show) => (tag, value) => {
+  console.log(tag + ": " + show(value));
   return value;
 };
 
@@ -226,4 +239,12 @@ export {
   $$debugToString,
   $$debugLog,
   $$debugTodo,
+  $$showNumber,
+  $$showText,
+  $$showBool,
+  $$showFunction,
+  $$showInternals,
+  $$showRecord,
+  $$showList,
+  $$showLogger,
 };

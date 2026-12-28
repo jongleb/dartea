@@ -3,16 +3,17 @@ module O = Optimized
 
 type t = {
   types : (Data.Name.t, O.Typedecl.t) Hashtbl.t;
+  shapes : Data.Name.t -> O.Typedecl.t option;  (** Every type of the program, down to its hidden constructors. *)
   claimed : (string, unit) Hashtbl.t;
   mutable define : J.stmt list;
 }
 
-let create typedecls =
+let create ~shapes typedecls =
   let types = Hashtbl.create 16 in
   List.iter
     (fun (decl : O.Typedecl.t) -> Hashtbl.replace types decl.name decl)
     typedecls;
-  { types; claimed = Hashtbl.create 16; define = [] }
+  { types; shapes; claimed = Hashtbl.create 16; define = [] }
 
 let declarations instances = List.rev instances.define
 

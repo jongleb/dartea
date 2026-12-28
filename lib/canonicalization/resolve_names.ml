@@ -27,6 +27,8 @@ module Reported = struct
   let both left right =
     bind left ~f:(fun left -> map right ~f:(fun right -> (left, right)))
 
+  let report reported error = { reported with problems = reported.problems @ [ error ] }
+
   let recover ~fallback ~region = function
     | Ok value -> return value
     | Error problem -> reject fallback ~region problem
@@ -107,40 +109,30 @@ let brings_into_scope env brought (dependency : dependency) =
     (fun env (namespace, names) -> Names.fold (expose namespace) names env)
     env brought
 
-let duplicates (declarations : (Data.Region.t * string) list) : error list =
-  List.fold_left
-    (fun (written_arity, errors) (region, name) ->
-      if Names.mem name written_arity then
-        ( written_arity,
-          Reporting.Error.name ~region (Problem.Duplicate_declaration { name })
-          :: errors )
-      else (Names.add name written_arity, errors))
-    (Names.empty, []) declarations
-  |> snd |> List.rev
+let nearest ~target candidates =
+  Reporting.Suggest.nearest ~target candidates
+  |> List.filteri (fun index _ -> index < 4)
+
+let duplicates ~problem names =
+  List.map
+    (fun { Data.Located.thing = name; region } -> Reporting.Error.name ~region (problem name))
+    (Data.Located.repeated names)
 
 let duplicate_declarations (m : Canonical.Module.t) : error list =
-  let values =
-    List.map
-      (fun (d : Canonical.Declaration.t) ->
-        (d.body_part.name.region, Data.Located.unwrap d.body_part.name))
-      m.top_declarations
-  in
+  let values = List.map (fun (d : Canonical.Declaration.t) -> d.body_part.name) m.top_declarations in
   let constructors =
     Canonical.Module.String_map.bindings m.type_declarations
     |> List.concat_map (fun (_, (td : Canonical.Typedecl.t)) ->
            List.map
-             (fun (ctor : Canonical.Typedecl.type_ctor) ->
-               (ctor.region, Data.Name.base ctor.id))
+             (fun (ctor : Canonical.Typedecl.type_ctor) -> Data.Located.at ctor.region (Data.Name.base ctor.id))
              td.ctors)
   in
   let in_source_order =
-    List.stable_sort (fun ((one : Data.Region.t), _) ((other : Data.Region.t), _) ->
-        Int.compare one.start.offset other.start.offset)
+    List.stable_sort (fun (one : string Data.Located.t) (other : string Data.Located.t) ->
+        Int.compare one.region.start.offset other.region.start.offset)
   in
-  let type_names =
-    List.map (fun (name : string Data.Located.t) -> (name.region, name.thing)) m.type_names
-  in
-  duplicates (in_source_order (values @ constructors)) @ duplicates type_names
+  let duplicates = duplicates ~problem:(fun name -> Problem.Duplicate_declaration { name }) in
+  duplicates (in_source_order (values @ constructors)) @ duplicates m.type_names
 
 type mention = Variable of string Data.Located.t | Named of Data.Name.t
 
@@ -271,37 +263,22 @@ let environment_of ~(dependencies : Canonical.Module.t list)
       source.type_aliases By_name.empty
   in
   let with_natives (exports : Exports.t) (natives : Primitives.natives) =
-    List.fold_left
-      (fun (exports : Exports.t) name ->
-        let constructors = Names.of_list (Primitives.constructors_of name) in
-        {
-          Exports.terms = Names.union constructors exports.terms;
-          types =
+    {
+      Exports.terms =
+        List.fold_left
+          (fun terms (operator, meaning) ->
+            Names.add operator (Names.remove (Data.Name.base meaning) terms))
+          exports.terms natives.operators
+        |> Names.union (Names.of_list (List.concat_map snd natives.types));
+      types =
+        List.fold_left
+          (fun types (name, constructors) ->
             By_name.add name
-              (if Names.is_empty constructors then Exports.Ctors_hidden else Exports.Ctors_exposed constructors)
-              exports.types;
-        })
-      {
-        exports with
-        terms =
-          List.fold_left
-            (fun terms (operator : Primitives.operator) ->
-              match operator with
-              | Built_in operator -> Names.add operator terms
-              | Function { operator; function_ } -> Names.add operator (Names.remove function_ terms))
-            exports.terms natives.operators;
-      }
-      natives.type_names
-  in
-  let meanings ~module_name (natives : Primitives.natives) =
-    List.map
-      (fun (operator : Primitives.operator) ->
-        match operator with
-        | Built_in operator -> (operator, Data.Name.local operator)
-        | Function { operator; function_ } ->
-            (operator, Data.Name.global ~module_name ~exported_name:function_))
-      natives.operators
-    |> By_name.of_list
+              (if List.is_empty constructors then Exports.Ctors_hidden
+               else Exports.Ctors_exposed (Names.of_list constructors))
+              types)
+          exports.types natives.types;
+    }
   in
   let known =
     List.fold_left
@@ -311,7 +288,7 @@ let environment_of ~(dependencies : Canonical.Module.t list)
           {
             module_name = source.name;
             exports = with_natives (Exports.of_module source) natives;
-            natives = meanings ~module_name:source.name natives;
+            natives = By_name.of_list natives.operators;
             homes = homes_of source;
           }
           acc)
@@ -327,9 +304,8 @@ let environment_of ~(dependencies : Canonical.Module.t list)
              {
                qualifier = module_name;
                near =
-                 Reporting.Suggest.nearest ~target:module_name
-                   (By_name.fold (fun known _ found -> known :: found) known [])
-                 |> List.filteri (fun index _ -> index < 4);
+                 nearest ~target:module_name
+                   (By_name.fold (fun known _ found -> known :: found) known []);
              })
     | Some dependency ->
         let with_qualifier =
@@ -419,82 +395,49 @@ let environment_of ~(dependencies : Canonical.Module.t list)
       type_parameters;
     }
   in
-  let misused_exports =
-    let opened (item : Canonical.Exposed.item Data.Located.t) =
-      match item.thing with
-      | Type { name; ctors_exposed = true }
-        when Canonical.Module.String_map.mem name m.type_aliases ->
-          Some
-            (Reporting.Error.name ~region:item.region
-               (Problem.Alias_opened { place = In_export; type_name = name }))
-      | Type _ | Value _ -> None
-    in
-    let written (item : Canonical.Exposed.item Data.Located.t) =
-      match item.thing with Value name | Type { name; _ } -> Data.Located.at item.region name
-    in
-    let repeated names =
-      let _, repeated =
-        List.fold_left
-          (fun (seen, repeated) (name : string Data.Located.t) ->
-            if Names.mem name.thing seen then
-              ( seen,
-                Reporting.Error.name ~region:name.region
-                  (Problem.Duplicate_export { name = name.thing })
-                :: repeated )
-            else (Names.add name.thing seen, repeated))
-          (Names.empty, []) names
-      in
-      List.rev repeated
-    in
-    match m.exports with
-    | Canonical.Exposed.All -> []
-    | Only items -> List.filter_map opened items @ repeated (List.map written items)
-  in
-  let unknown_exports =
-    let missing kind ~known ~own name =
-      if Names.mem name known then None
-      else
-        Some
-          (Problem.Unknown_export
-             {
-               kind;
-               name;
-               near =
-                 Reporting.Suggest.nearest ~target:name (Names.elements own)
-                 |> List.filteri (fun index _ -> index < 4);
-             })
-    in
-    match m.exports with
-    | Canonical.Exposed.All -> []
-    | Only items ->
-        List.filter_map
-          (fun (item : Canonical.Exposed.item Data.Located.t) ->
-            Option.map
-              (Reporting.Error.name ~region:item.region)
-              begin
-                match item.thing with
-                | Value name ->
-                    missing Problem.Value
-                      ~known:(Exports.declared_terms m)
-                      ~own:(Exports.declared_values m) name
-                | Type { name; ctors_exposed = _ } ->
-                    missing Problem.Type ~known:(Exports.declared_types m)
-                      ~own:(Exports.declared_types m) name
-              end)
-          items
-  in
   let env, errors =
     List.fold_left
       (fun (env, errors) (import : Canonical.Import.t) ->
         let env, problems = Reported.collect (from_import env import) in
         (env, List.rev_append problems errors))
-      (start, List.rev (misused_exports @ unknown_exports)) m.imports
+      (start, []) m.imports
   in
   (env, List.rev errors)
 
-let nearest ~target candidates =
-  Reporting.Suggest.nearest ~target candidates
-  |> List.filteri (fun index _ -> index < 4)
+let misused_exports (m : Canonical.Module.t) : error list =
+  let items =
+    match m.exports with Canonical.Exposed.All -> [] | Only items -> items
+  in
+  let opened (item : Canonical.Exposed.item Data.Located.t) =
+    match item.thing with
+    | Type { name; ctors_exposed = true } when Canonical.Module.String_map.mem name m.type_aliases ->
+        Some (Problem.Alias_opened { place = In_export; type_name = name })
+    | Type _ | Value _ -> None
+  in
+  let written (item : Canonical.Exposed.item Data.Located.t) =
+    match item.thing with Value name | Type { name; _ } -> Data.Located.at item.region name
+  in
+  let terms = Exports.declared_terms m in
+  let values = Exports.declared_values m in
+  let types = Exports.declared_types m in
+  let unknown (item : Canonical.Exposed.item Data.Located.t) =
+    let missing kind ~known ~own name =
+      if Names.mem name known then None
+      else Some (Problem.Unknown_export { kind; name; near = nearest ~target:name (Names.elements own) })
+    in
+    match item.thing with
+    | Value name -> missing Problem.Value ~known:terms ~own:values name
+    | Type { name; ctors_exposed = _ } -> missing Problem.Type ~known:types ~own:types name
+  in
+  let refused_by check =
+    List.filter_map
+      (fun (item : Canonical.Exposed.item Data.Located.t) ->
+        Option.map (Reporting.Error.name ~region:item.region) (check item))
+      items
+  in
+  refused_by opened
+  @ duplicates ~problem:(fun name -> Problem.Duplicate_export { name }) (List.map written items)
+  @ refused_by unknown
 
 let visible_names env namespace =
   let scope = scope_of env namespace in
@@ -623,7 +566,7 @@ module Resolution = struct
     |> complain binders.repeated ~about:(fun name -> Problem.Duplicate_binder { name })
     |> complain
          (Scope.Binders.filter
-            (fun name _ -> Names.mem name scope.visible && not (String.starts_with ~prefix:"$" name))
+            (fun name _ -> Names.mem name scope.visible && not (Data.Name.is_generated name))
             binders.names)
          ~about:(fun name -> Problem.Shadow { name })
 
@@ -648,30 +591,25 @@ module Resolution = struct
         Reported.map (resolve env Terms name) ~f:(fun resolve ->
             same (Canonical.Expr.Expr_ident resolve))
 
-  let definition _ (name : string Data.Located.t) ~(written : Canonical.Expr.t) resolved =
-    match written.thing with
-    | Expr_lambda _ -> resolved
-    | _ when Scope.Names.mem (Data.Name.local name.thing) (Scope.Mentioned.expression Scope.Names.empty written) ->
-        Reported.bind resolved ~f:(fun value ->
-            Reported.reject value ~region:name.region (Problem.Recursive_value { names = [ name.thing ] }))
-    | _ -> resolved
+  let definition ~pending ~(written : Canonical.Expr.t) resolved =
+    let ahead = Scope.Names.inter pending (Scope.Mentioned.expression Scope.Names.empty written) in
+    if Scope.Names.is_empty ahead then resolved
+    else
+      Problem.Recursive_value { names = List.map Data.Name.base (Scope.Names.elements ahead) }
+      |> Reporting.Error.name ~region:written.region
+      |> Reported.report resolved
 
   let constructor env name = resolve env Terms name
   let type_reference env ~parameters name =
     Reported.bind (resolve env Types name) ~f:(fun resolved ->
         let given = List.length parameters in
-        Data.Name.Map.find_opt resolved env.type_parameters
-        |> Option.fold ~none:(Reported.return resolved) ~some:(fun expects ->
-               if Int.equal expects given then Reported.return resolved
-               else
-                 {
-                   Reported.value = resolved;
-                   problems =
-                     [
-                       Reporting.Error.type_ ~region:name.region
-                         (Reporting.Type_error.Bad_arity { thing = A_type; name = resolved; expects; given });
-                     ];
-                 }))
+        let answer = Reported.return resolved in
+        match Data.Name.Map.find_opt resolved env.type_parameters with
+        | Some expects when not (Int.equal expects given) ->
+            Reporting.Type_error.Bad_arity { thing = A_type; name = resolved; expects; given }
+            |> Reporting.Error.type_ ~region:name.region
+            |> Reported.report answer
+        | Some _ | None -> answer)
 end
 
 module Resolving = Scope.Traversal (Resolution)
@@ -764,7 +702,7 @@ let in_module ~platform_kernel ~(dependencies : Canonical.Module.t list)
            { ta with typedef }))
   in
   let errors =
-    import_errors @ duplicate_declarations m @ misused_type_variables m @ declaration_errors
+    misused_exports m @ import_errors @ duplicate_declarations m @ misused_type_variables m @ declaration_errors
     @ type_errors @ alias_errors @ recursive_aliases type_aliases
   in
   match errors with

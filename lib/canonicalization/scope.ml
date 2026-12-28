@@ -50,6 +50,78 @@ let bound_by_parameters (params : string Data.Located.t list) : binders =
       bound_by_name ~region:param.region param.thing)
     params
 
+(** The definitions of one [let], which all see each other. *)
+module Block = struct
+  type step =
+    | Named of Canonical.Expr.expr_let_binding
+    | Together of Canonical.Expr.expr_let_binding Non_empty_list.t
+    | Destructured of { pattern : Canonical.Pattern.t; value : Canonical.Expr.t }
+
+  type link = { region : Data.Region.t; step : step }
+  type t = { block : Data.Region.t; links : link list; result : Canonical.Expr.t }
+
+  let of_expression (written : Canonical.Expr.t) =
+    let step_of (e : Canonical.Expr.t) =
+      match e.thing with
+      | Canonical.Expr.Expr_let { binding; body; block } -> Some (block, Named binding, body)
+      | Expr_let_group { bindings; body; block } -> Some (block, Together bindings, body)
+      | Expr_let_pattern { pattern; value; body; block } -> Some (block, Destructured { pattern; value }, body)
+      | _ -> None
+    in
+    let rec links_within within (e : Canonical.Expr.t) =
+      match step_of e with
+      | Some (block, step, body) when Data.Region.equal block within ->
+          let links, result = links_within within body in
+          ({ region = e.region; step } :: links, result)
+      | Some _ | None -> ([], e)
+    in
+    Option.map
+      (fun (block, _, _) ->
+        let links, result = links_within block written in
+        { block; links; result })
+      (step_of written)
+
+  let expression { block; links; result } =
+    List.fold_right
+      (fun { region; step } body ->
+        Data.Located.at region
+          begin
+            match step with
+            | Named binding -> Canonical.Expr.Expr_let { binding; body; block }
+            | Together bindings -> Expr_let_group { bindings; body; block }
+            | Destructured { pattern; value } -> Expr_let_pattern { pattern; value; body; block }
+          end)
+      links result
+
+  let bound { step; _ } =
+    let named (binding : Canonical.Expr.expr_let_binding) =
+      let name = binding.bind_body.name in
+      bound_by_name ~region:name.region name.thing
+    in
+    match step with
+    | Named binding -> named binding
+    | Together bindings -> union_map named (Non_empty_list.to_list bindings)
+    | Destructured { pattern; _ } -> bound_by_pattern pattern
+
+  let names link =
+    Binders.bindings (bound link).names |> List.map (fun (name, _) -> Data.Name.local name) |> Names.of_list
+
+  let values { step; _ } =
+    match step with
+    | Named binding -> [ binding.bind_body.body ]
+    | Together bindings ->
+        List.map
+          (fun (binding : Canonical.Expr.expr_let_binding) -> binding.bind_body.body)
+          (Non_empty_list.to_list bindings)
+    | Destructured { value; _ } -> [ value ]
+
+  let functions { step; _ } =
+    match step with
+    | Named ({ bind_body = { body = { thing = Expr_lambda _; _ }; _ }; _ } as binding) -> Some [ binding ]
+    | Together bindings -> Some (Non_empty_list.to_list bindings)
+    | Named _ | Destructured _ -> None
+end
+
 module type VISITOR = sig
   type 'a t
   type scope
@@ -63,7 +135,7 @@ module type VISITOR = sig
   val type_reference :
     scope -> parameters:Canonical.Typedef.Impl.t list -> Data.Name.t Data.Located.t -> Data.Name.t t
   val definition :
-    scope -> string Data.Located.t -> written:Canonical.Expr.t -> Canonical.Expr.t t -> Canonical.Expr.t t
+    pending:Names.t -> written:Canonical.Expr.t -> Canonical.Expr.t t -> Canonical.Expr.t t
   val arrange : Canonical.Expr.t -> Canonical.Expr.t
 end
 
@@ -129,45 +201,25 @@ module Traversal (V : VISITOR) = struct
     in
     { Impl.parameters; body }
 
-  let rec expression scope (e : Canonical.Expr.t) : Canonical.Expr.t V.t =
+  let rec expression scope (written : Canonical.Expr.t) : Canonical.Expr.t V.t =
+    let arranged = V.arrange written in
+    match Block.of_expression arranged with
+    | Some block -> block_expression scope block
+    | None -> plain_expression scope arranged
+
+  and plain_expression scope (e : Canonical.Expr.t) =
     let open Canonical.Expr in
-    let e = V.arrange e in
     let same expr = Data.Located.at e.region expr in
     match e.thing with
     | Expr_ident name -> V.reference scope (Data.Located.at e.region name)
     | Expr_apply { fn; arg } ->
         let+ fn = expression scope fn and+ arg = expression scope arg in
         same (Expr_apply { fn; arg })
-    | Expr_let { binding; body } ->
-        let name = binding.bind_body.name in
-        V.bind_scope scope (bound_by_name ~region:name.region name.thing) (fun inner ->
-            let+ binding = definition ~outer:scope ~inner binding
-            and+ body = expression inner body in
-            same (Expr_let { binding; body }))
     | Expr_if_then_else { if_exp; then_exp; else_exp } ->
         let+ if_exp = expression scope if_exp
         and+ then_exp = expression scope then_exp
         and+ else_exp = expression scope else_exp in
         same (Expr_if_then_else { if_exp; then_exp; else_exp })
-    | Expr_let_group { bindings; body } ->
-        let named (binding : expr_let_binding) =
-          bound_by_name ~region:binding.bind_body.name.region binding.bind_body.name.thing
-        in
-        V.bind_scope scope (union_map named (Non_empty_list.to_list bindings)) (fun inner ->
-            let member = definition ~outer:scope ~inner in
-            let (first :: others) = bindings in
-            let+ first = member first
-            and+ others = each others ~f:member
-            and+ body = expression inner body in
-            same (Expr_let_group { bindings = first :: others; body }))
-    | Expr_let_pattern { pattern = written; value; body } ->
-        let+ value = expression scope value
-        and+ pattern, body =
-          V.bind_scope scope (bound_by_pattern written) (fun inner ->
-              let+ pattern = pattern scope written and+ body = expression inner body in
-              (pattern, body))
-        in
-        same (Expr_let_pattern { pattern; value; body })
     | Expr_pattern { expr; pattern_data_items } ->
         let case (item : expr_pattern_case) =
           V.bind_scope scope (bound_by_pattern item.pattern) (fun inner ->
@@ -202,22 +254,48 @@ module Traversal (V : VISITOR) = struct
         let+ record = expression scope record
         and+ fields = each fields ~f:row in
         same (Expr_record_update { record; fields })
-    | ( Expr_accessor _ | Expr_record_extend _ | Expr_record_select _
+    | ( Expr_let _ | Expr_let_group _ | Expr_let_pattern _
+      | Expr_accessor _ | Expr_record_extend _ | Expr_record_select _
       | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _
       | Expr_shader _ | Expr_string _ | Expr_int _ | Expr_float _ ) as leaf ->
         V.return (same leaf)
 
-  and definition ~outer ~inner (binding : Canonical.Expr.expr_let_binding) =
-    let { Canonical.Expr.bind_type; bind_body = { name; body = written } } = binding in
-    let+ body = V.definition inner name ~written (expression inner written)
-    and+ bind_type =
-      match bind_type with
-      | None -> V.return None
-      | Some annotation ->
-          let+ content = type_expression outer annotation.content in
-          Some { annotation with content }
-    in
-    { Canonical.Expr.bind_type; bind_body = { name; body } }
+  and block_expression scope (block : Block.t) =
+    V.bind_scope scope (union_map Block.bound block.links) (fun inner ->
+        let link pending (link : Block.link) =
+          let later = Names.diff pending (Block.names link) in
+          let binding (binding : Canonical.Expr.expr_let_binding) =
+            let { Canonical.Expr.bind_type; bind_body = { name; body = written } } = binding in
+            let pending = if Option.is_some (Block.functions link) then later else pending in
+            let annotation (annotation : Canonical.Expr.expr_let_binding_type) =
+              let+ content = type_expression scope annotation.content in
+              { annotation with content }
+            in
+            let+ body = V.definition ~pending ~written (expression inner written)
+            and+ bind_type = each (Option.to_list bind_type) ~f:annotation in
+            { Canonical.Expr.bind_type = List.nth_opt bind_type 0; bind_body = { name; body } }
+          in
+          let step =
+            match link.step with
+            | Named written ->
+                let+ binding = binding written in
+                Block.Named binding
+            | Together (first :: others) ->
+                let+ first = binding first and+ others = each others ~f:binding in
+                Block.Together (first :: others)
+            | Destructured { pattern = written; value } ->
+                let+ pattern = pattern scope written
+                and+ value = V.definition ~pending ~written:value (expression inner value) in
+                Block.Destructured { pattern; value }
+          in
+          ( later,
+            let+ step = step in
+            { link with step } )
+        in
+        let named = List.fold_left (fun known link -> Names.union known (Block.names link)) Names.empty block.links in
+        let _, links = List.fold_left_map link named block.links in
+        let+ links = each links ~f:Fun.id and+ result = expression inner block.result in
+        Block.expression { block with links; result })
 
   let declaration scope (d : Canonical.Declaration.t) :
       Canonical.Declaration.t V.t =
@@ -256,7 +334,7 @@ module Mentions = struct
   let reference = mention
   let constructor = mention
   let type_reference _ ~parameters:_ _ = Names.empty
-  let definition _ _ ~written:_ mentioned = mentioned
+  let definition ~pending:_ ~written:_ mentioned = mentioned
   let arrange expr = expr
 end
 
@@ -276,110 +354,51 @@ module Arrangement = struct
 
   let constructor () (name : Data.Name.t Data.Located.t) = name.thing
   let type_reference () ~parameters:_ (name : Data.Name.t Data.Located.t) = name.thing
-  let definition () _ ~written:_ value = value
+  let definition ~pending:_ ~written:_ value = value
 
-  let arrange (e : Canonical.Expr.t) =
-    let rec chain (e : Canonical.Expr.t) =
-      match e.thing with
-      | Canonical.Expr.Expr_let { binding; body } ->
-          let links, rest = chain body in
-          (`Named (e.region, binding) :: links, rest)
-      | Canonical.Expr.Expr_let_pattern { pattern; value; body } ->
-          let links, rest = chain body in
-          (`Destructured (e.region, pattern, value) :: links, rest)
-      | _ -> ([], e)
-    in
-    let links, rest = chain e in
-    let numbered = List.mapi (fun index link -> (index, link)) links in
-    let id (index, _) = Data.Name.local ("$link" ^ string_of_int index) in
-    let defined (_, link) =
-      match link with
-      | `Named (_, (binding : Canonical.Expr.expr_let_binding)) ->
-          [ Data.Located.unwrap binding.bind_body.name ]
-      | `Destructured (_, pattern, _) -> List.map fst (Binders.bindings (bound_by_pattern pattern).names)
-    in
+  let in_dependency_order (block : Block.t) =
+    let numbered = List.mapi (fun index link -> (index, link)) block.links in
     let owners =
       List.fold_left
-        (fun owners numbered_link ->
-          List.fold_left
-            (fun owners name -> Data.Name.Map.add (Data.Name.local name) (fst numbered_link) owners)
-            owners (defined numbered_link))
+        (fun owners (index, link) ->
+          Names.fold (fun name owners -> Data.Name.Map.add name index owners) (Block.names link) owners)
         Data.Name.Map.empty numbered
     in
-    let value (_, link) =
-      match link with
-      | `Named (_, (binding : Canonical.Expr.expr_let_binding)) -> binding.bind_body.body
-      | `Destructured (_, _, value) -> value
+    let depends_on (_, link) =
+      List.fold_left
+        (fun mentioned value -> Names.union mentioned (Mentioned.expression Names.empty value))
+        Names.empty (Block.values link)
+      |> Names.elements
+      |> List.filter_map (fun name -> Data.Name.Map.find_opt name owners)
     in
-    let depends_on numbered_link =
-      Names.fold
-        (fun mentioned found ->
-          Option.fold ~none:found
-            ~some:(fun owner -> owner :: found)
-            (Data.Name.Map.find_opt mentioned owners))
-        (Mentioned.expression Names.empty (value numbered_link))
-        []
-    in
-    let forward =
-      List.exists
-        (fun numbered_link ->
-          List.exists (fun owner -> owner > fst numbered_link) (depends_on numbered_link))
-        numbered
-    in
-    let components =
-      Data.Components.of_graph ~name:id
-        ~depends_on:(fun numbered_link ->
-          Names.of_list
-            (List.map (fun owner -> id (owner, ())) (depends_on numbered_link)))
-        numbered
-    in
-    let grouped = function
-      | Data.Components.Acyclic link | Data.Components.Cyclic [ link ] -> Some (`Single link)
+    let looks_ahead (index, link) = List.exists (fun owner -> owner > index) (depends_on (index, link)) in
+    let grouped component =
+      match component with
+      | Data.Components.Acyclic (_, link) | Data.Components.Cyclic [ (_, link) ] -> Some link
       | Data.Components.Cyclic links ->
-          let functions =
-            List.filter_map
-              (fun (_, link) ->
-                match link with
-                | `Named (region, (binding : Canonical.Expr.expr_let_binding)) -> begin
-                    match binding.bind_body.body.thing with
-                    | Canonical.Expr.Expr_lambda _ -> Some (region, binding)
-                    | _ -> None
-                  end
-                | `Destructured _ -> None)
-              links
-          in
-          Option.bind (Non_empty_list.of_list functions) (fun group ->
-              if List.length functions = List.length links then Some (`Group group) else None)
+          let functions = List.map (fun (_, link) -> Block.functions link) links in
+          if List.for_all Option.is_some functions then
+            List.concat_map (Option.value ~default:[]) functions
+            |> Non_empty_list.of_list
+            |> Option.map (fun group ->
+                   let first = (Non_empty_list.hd group : Canonical.Expr.expr_let_binding) in
+                   { Block.region = first.bind_body.name.region; step = Together group })
+          else None
     in
     let ordered =
-      List.fold_right
-        (fun component rest ->
-          Option.bind (grouped component) (fun step -> Option.map (List.cons step) rest))
-        components (Some [])
+      let id index = Data.Name.local (Data.Name.generated ("link" ^ string_of_int index)) in
+      Data.Components.of_graph numbered
+        ~name:(fun (index, _) -> id index)
+        ~depends_on:(fun link -> Names.of_list (List.map id (depends_on link)))
+      |> List.map grouped
     in
-    let cyclic =
-      List.exists
-        (function
-          | Data.Components.Cyclic (_ :: _ :: _) -> true
-          | Data.Components.Acyclic _ | Data.Components.Cyclic ([] | [ _ ]) -> false)
-        components
-    in
-    match ordered with
-    | Some ordered when forward || cyclic ->
-        List.fold_right
-          (fun step body ->
-            match step with
-            | `Single (_, `Named (region, binding)) ->
-                Data.Located.at region (Canonical.Expr.Expr_let { binding; body })
-            | `Single (_, `Destructured (region, pattern, value)) ->
-                Data.Located.at region (Canonical.Expr.Expr_let_pattern { pattern; value; body })
-            | `Group group ->
-                let region = fst (Non_empty_list.hd group) in
-                Data.Located.at region
-                  (Canonical.Expr.Expr_let_group
-                     { bindings = Non_empty_list.map group ~f:snd; body }))
-          ordered rest
-    | Some _ | None -> e
+    if List.exists looks_ahead numbered && List.for_all Option.is_some ordered then
+      { block with links = List.filter_map Fun.id ordered }
+    else block
+
+  let arrange written =
+    Option.fold (Block.of_expression written) ~none:written ~some:(fun block ->
+        Block.expression (in_dependency_order block))
 end
 
 module Arranged = Traversal (Arrangement)

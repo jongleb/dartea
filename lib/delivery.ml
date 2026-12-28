@@ -108,18 +108,25 @@ module Browser_program = struct
         let taken =
           Option.value ~default:Typed.Type.TUnit (List.nth_opt arguments 0)
         in
+        let described (refusal : Primitives.Carried.refusal) =
+          match refusal with
+          | Unspecified -> "a type variable"
+          | Extended_record -> "a record"
+          | Unknown_value (TFun _) -> "a function"
+          | Unknown_value typ -> Reporting.Message.of_type typ
+        in
         Result.fold
-          ~ok:(fun flags -> Codegen_js.Bundle.Program { flags })
-          ~error:(fun found ->
+          ~ok:(fun carried -> Codegen_js.Bundle.Program { flags = Codegen_js.Flags.decoder carried })
+          ~error:(fun refusal ->
             Diagnostic.Failure.raise_project_at ~region:entry.region
               (Bad_flags
                  {
                    delivery = name;
                    module_name = entry.module_name;
                    declaration = entry.declaration;
-                   found;
+                   found = described refusal;
                  }))
-          (Codegen_js.Flags.decoder taken)
+          (Primitives.Carried.of_type taken)
     | Typed.Type.TCustom (found, _) when Data.Name.equal found node ->
         Codegen_js.Bundle.Still
     | found ->

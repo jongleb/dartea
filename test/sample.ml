@@ -1570,3 +1570,7 @@ fired(inner, "keydown");
 seen();
 console.log(steps.join(" | ") + " (heard " + heard + ", escaped " + escaped + ", stopped " + stopped + ")");
 |}
+
+let setting name ~default = Option.fold ~none:default ~some:int_of_string (Sys.getenv_opt name)
+
+let seeded = QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| setting "DARTEA_SEED" ~default:0 |])

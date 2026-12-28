@@ -577,7 +577,7 @@ let by_dartea ~size questions =
              (Codegen_js.Of_optimized.module_file "Answers"))
 
 let agree ~name ~gen one other =
-  let count = Option.fold ~none:5 ~some:int_of_string (Sys.getenv_opt "DARTEA_CATALOGUE_LAWS") in
+  let count = Sample.setting "DARTEA_CATALOGUE_LAWS" ~default:5 in
   Test.make ~name ~count ~print:source gen (fun ({ questions; _ } as program) ->
       let answers by =
         Result.bind (by program) (fun answers ->
@@ -670,7 +670,6 @@ screen model =
           (Gen.oneof_weighted [ (8, Gen.return "click"); (1, Gen.oneof_list [ "input"; "change"; "mousedown"; "submit"; "a"; "abc" ]) ])))
 
 let suite =
-  let seed = Option.fold ~none:0 ~some:int_of_string (Sys.getenv_opt "DARTEA_SEED") in
   agree ~name:"every function of the library answers the same when minified" ~gen:(gen_questions ~seen:`Consumed) (by_dartea ~size:Readable) (by_dartea ~size:Minified)
   :: agree ~name:"a value of any declared type is written the same when minified" ~gen:gen_own_types (by_dartea ~size:Readable) (by_dartea ~size:Minified)
   :: Option.fold ~none:[]
@@ -682,4 +681,4 @@ let suite =
          ])
        (Sys.getenv_opt "DARTEA_ELM")
   @ Dartea_test_page_laws.against_elm [ ("a page of any nodes and attributes shows what Elm's shows", `Worn, gen_page) ]
-  |> QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| seed |])
+  |> Sample.seeded

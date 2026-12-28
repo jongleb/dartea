@@ -287,12 +287,25 @@ module Expr = struct
   }
   [@@deriving show]
 
-  and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
+  and expr_let = {
+    binding : expr_let_binding;
+    body : t;
+    block : Data.Region.t;  (** The whole [let] it is written in. *)
+  } [@@deriving show]
 
-  and expr_let_pattern = { pattern : Pattern.t; value : t; body : t }
+  and expr_let_pattern = {
+    pattern : Pattern.t;
+    value : t;
+    body : t;
+    block : Data.Region.t;  (** The whole [let] it is written in. *)
+  }
   [@@deriving show]
 
-  and expr_let_group = { bindings : expr_let_binding Non_empty_list.t; body : t }
+  and expr_let_group = {
+    bindings : expr_let_binding Non_empty_list.t;
+    body : t;
+    block : Data.Region.t;  (** The whole [let] it is written in. *)
+  }
   [@@deriving show]
 
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
@@ -354,6 +367,7 @@ module Expr = struct
           {
             binding = { bind_body = { name; body = bind_body }; bind_type };
             body;
+            block;
           } ->
           same
             (Expr_let
@@ -371,6 +385,7 @@ module Expr = struct
                      bind_body = { name; body = go bind_body };
                    };
                  body = go body;
+                 block;
                })
       | Expr_apply { fn; arg } -> same (Expr_apply { fn = go fn; arg = go arg })
       | Expr_ident name -> same (Expr_ident (Data.Name.local name))
@@ -378,10 +393,10 @@ module Expr = struct
           same
             (Expr_if_then_else
                { if_exp = go if_exp; then_exp = go then_exp; else_exp = go else_exp })
-      | Expr_let_pattern { pattern; value; body } ->
+      | Expr_let_pattern { pattern; value; body; block } ->
           same
             (Expr_let_pattern
-               { pattern = Pattern.of_frontend pattern; value = go value; body = go body })
+               { pattern = Pattern.of_frontend pattern; value = go value; body = go body; block })
       | Expr_pattern { expr; pattern_data_items } ->
           same
             (Expr_pattern
@@ -485,7 +500,7 @@ module Module = struct
         let at value = { alias.name with Data.Located.thing = value } in
         let rows = record.Typedef.Type_record.values in
         let params =
-          List.mapi (fun index _ -> at ("$a" ^ string_of_int index)) rows
+          List.mapi (fun index _ -> at (Data.Name.generated ("a" ^ string_of_int index))) rows
         in
         let value =
           at

@@ -26,6 +26,11 @@ let merge one other =
   let stop = if one.stop.offset >= other.stop.offset then one.stop else other.stop in
   { one with start; stop }
 
+let equal one other =
+  String.equal one.file other.file
+  && Int.equal one.start.offset other.start.offset
+  && Int.equal one.stop.offset other.stop.offset
+
 let spans_one_line region = region.start.line = region.stop.line
 
 let to_string region =

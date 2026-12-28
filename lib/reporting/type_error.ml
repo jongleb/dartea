@@ -3,9 +3,6 @@ type thing = A_type | A_variant [@@deriving show]
 type port_fault = Neither_effect | Several_values | Silent_message | Crooked_subscription
 [@@deriving show]
 
-type uncarried = Unspecified | Extended_record | Unknown_value of Typed.Type.t
-[@@deriving show]
-
 type t =
   | Bad_expression of {
       category : Category.t;
@@ -25,6 +22,6 @@ type t =
       given : int;
     }
   | Bad_port of { name : string; fault : port_fault }
-  | Uncarried of { name : string; part : uncarried }
+  | Uncarried of { name : string; part : Primitives.Carried.refusal }
   | Case_without_branches
 [@@deriving show]

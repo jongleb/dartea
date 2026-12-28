@@ -83,10 +83,11 @@ let law =
     (Gen.list_size (Gen.return 250) gen_sample)
     (fun samples ->
       let coded { typ; written; spoilt } =
-        match (Codegen_js.Flags.decoder typ, Codegen_js.Flags.encoder typ) with
-        | Error refused, _ | _, Error refused -> Test.fail_reportf "%s does not cross" refused
-        | Ok decode, Ok encode ->
-            let encode = Codegen_js.Flags.encoded encode (Codegen_js.Ast.Identifier "held") in
+        match Primitives.Carried.of_type typ with
+        | Error refusal -> Test.fail_reportf "%s does not cross" (Primitives.Carried.show_refusal refusal)
+        | Ok carried ->
+            let decode = Codegen_js.Flags.decoder carried in
+            let encode = Codegen_js.Flags.encoded (Codegen_js.Flags.encoder carried) (Codegen_js.Ast.Identifier "held") in
             Printf.sprintf "check(%s, (held) => (%s), %s, %s);\n"
               (Codegen_js.To_string.expr_to_string decode)
               (Codegen_js.To_string.expr_to_string encode)
@@ -117,11 +118,7 @@ let array_law =
              (Project.Sources.of_list
                 [ Node_runner.source "Main.elm" "module Main exposing (..)\n\nimport Array\n\n\nbuilt size =\n    Array.fromList (List.range 1 size)\n" ]))
       in
-      let decode =
-        match Codegen_js.Flags.decoder (known Array [ T.TInt ]) with
-        | Ok decode -> Codegen_js.To_string.expr_to_string decode
-        | Error refused -> Test.fail_reportf "%s does not cross" refused
-      in
+      let decode = Codegen_js.To_string.expr_to_string (Codegen_js.Flags.decoder (Array Int)) in
       let expr =
         Printf.sprintf
           "(() => {%s; const decode = %s; return %s.filter((size) => JSON.stringify(decode(Array.from({ length: size }, (_, at) => at + 1), \"flags\")) !== JSON.stringify(Main.built(size))); })()"
@@ -132,4 +129,34 @@ let array_law =
       | "[]" -> true
       | told -> Test.fail_reportf "%s" told)
 
-let suite = QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| 0 |]) [ law; array_law ]
+let direction_law =
+  let gen =
+    Gen.triple Gen.bool Gen.bool (Gen.oneof_list [ "Int"; "List String"; "Maybe Int"; "( Int, Bool )"; "{ x : Int }" ])
+  in
+  Test.make ~name:"a port goes the way its type says, under whatever alias it is written" ~count:20
+    ~print:(fun (incoming, hidden, carried) -> Printf.sprintf "incoming %b, hidden %b, %s" incoming hidden carried)
+    gen
+    (fun (incoming, hidden, carried) ->
+      let handler = Printf.sprintf "%s -> msg" carried in
+      let typ =
+        match (incoming, hidden) with
+        | true, true -> "Handler msg -> Sub msg"
+        | true, false -> Printf.sprintf "(%s) -> Sub msg" handler
+        | false, true -> "Sent -> Cmd msg"
+        | false, false -> Printf.sprintf "%s -> Cmd msg" carried
+      in
+      let compiled =
+        Node_runner.output_of
+          (Dartea.Compiler.compile_modules ~entry:None
+             (Project.Sources.of_list
+                [
+                  Node_runner.source "Main.elm"
+                    (Printf.sprintf
+                       "port module Main exposing (..)\n\n\ntype alias Handler msg =\n    %s\n\n\ntype alias Sent =\n    %s\n\n\nport crossing : %s\n"
+                       handler carried typ);
+                ]))
+      in
+      let calls kernel = Node_runner.contains ~needle:("$$Port$" ^ kernel ^ "(\"crossing\"") (Node_runner.source_of ~module_name:"Main" compiled) in
+      Bool.equal incoming (calls "incoming") && Bool.equal (not incoming) (calls "outgoing"))
+
+let suite = QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| 0 |]) [ law; array_law; direction_law ]

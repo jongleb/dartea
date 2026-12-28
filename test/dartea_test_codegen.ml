@@ -2826,36 +2826,8 @@ shaped = named (Circle 2)
   assert_js ~src ~expr:"Main.shaped" ~expected:"8"
 
 let test_negative_literal_patterns _ =
-  let src =
-    {|
-describe : Int -> Int
-describe n =
-    case n of
-        -1 ->
-            100
-
-        0 ->
-            200
-
-        1 ->
-            300
-
-        _ ->
-            400
-
-negative : Int
-negative = describe (0 - 1)
-
-zero : Int
-zero = describe 0
-
-other : Int
-other = describe 7
-|}
-  in
-  assert_js ~src ~expr:"Main.negative" ~expected:"100";
-  assert_js ~src ~expr:"Main.zero" ~expected:"200";
-  assert_js ~src ~expr:"Main.other" ~expected:"400"
+  assert_rejected ~message:"a pattern has no minus"
+    ~src:"\ndescribe : Int -> Int\ndescribe n =\n    case n of\n        -1 ->\n            100\n\n        _ ->\n            200\n"
 
 let test_char_literal_has_char_type _ =
   let src =
@@ -2954,18 +2926,11 @@ tight = 5-2
 
 field : { x : Int } -> Int
 field point = negate -point.x
-
-pattern : Int -> String
-pattern n =
-    case n of
-        -1 -> "minus one"
-        _ -> "other"
 |} in
   assert_js ~src ~expr:"Main.range" ~expected:{|"-2,-1,0,1"|};
   assert_js ~src ~expr:"Main.spaced" ~expected:"3";
   assert_js ~src ~expr:"Main.tight" ~expected:"3";
-  assert_js ~src ~expr:"Main.field({ x: 4 })" ~expected:"4";
-  assert_js ~src ~expr:"Main.pattern(-1)" ~expected:{|"minus one"|}
+  assert_js ~src ~expr:"Main.field({ x: 4 })" ~expected:"4"
 
 let test_any_expression_is_a_scrutinee _ =
   let src = {|

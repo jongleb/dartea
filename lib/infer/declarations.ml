@@ -157,9 +157,28 @@ let imported_values type_env (imports : Interface.t list) =
 let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) =
   let type_env = Type_env.build ~imports module_ in
   let visible = imported_values type_env imports in
+  let announced = announce type_env visible module_.top_declarations in
+  let misused_ports, declarations =
+    let ports = Canonical.Exports.Names.of_list (List.map Data.Located.unwrap module_.ports) in
+    let port_type (declaration : Canonical.Declaration.t) =
+      if Canonical.Exports.Names.mem declaration.body_part.name.thing ports then
+        Value_env.find (declared_name declaration) announced
+      else None
+    in
+    let wired position (declaration : Canonical.Declaration.t) =
+      let { Data.Located.thing = name; region } = declaration.body_part.name in
+      match port_type declaration with
+      | None -> Either.Right (position, declaration)
+      | Some (Scheme (_, typ)) ->
+          Port.check ~name typ
+          |> Result.fold
+               ~ok:(fun port -> Either.Right (position, Port.wire port declaration))
+               ~error:(fun problem -> Either.Left (Reporting.Error.type_ ~region problem))
+    in
+    List.mapi wired module_.top_declarations |> List.partition_map Fun.id
+  in
   let values, typed_decls, found =
-    List.mapi (fun position declaration -> (position, declaration))
-      module_.top_declarations
+    declarations
     |> Canonicalization.Scope.in_dependency_order ~declaration:snd
     |> List.fold_left
          (fun (visible, collected, found) group ->
@@ -167,25 +186,7 @@ let infer_toplevel ~(imports : Interface.t list) (module_ : Canonical.Module.t) 
            | visible, declaration -> (visible, List.rev_append declaration collected, found)
            | exception Reporting.Error.Found error ->
                (visible, collected, error :: found))
-         (announce type_env visible module_.top_declarations, [], [])
-  in
-  let misused_ports =
-    List.filter_map
-      (fun (port : string Data.Located.t) ->
-        let declared (declaration : Canonical.Declaration.t) =
-          if Data.Located.unwrap declaration.body_part.name = port.thing then declaration.type_part_data
-          else None
-        in
-        Option.bind (List.find_map declared module_.top_declarations)
-          (fun (annotation : Canonical.Declaration.type_part) ->
-            match
-              Type_env.read_annotation ~region:port.region type_env annotation.type_alias
-              |> snd |> Port.check ~name:port.thing
-            with
-            | Ok _ -> None
-            | Error problem -> Some (Reporting.Error.type_ ~region:port.region problem)
-            | exception Reporting.Error.Found error -> Some error))
-      module_.ports
+         (announced, [], [])
   in
   let in_source_order =
     List.sort (fun (left, _) (right, _) -> Int.compare left right) typed_decls

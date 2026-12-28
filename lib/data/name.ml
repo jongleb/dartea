@@ -19,6 +19,9 @@ let of_lexeme lexeme =
                 (Stdlib.String.length lexeme - dot - 1)))
   |> Stdlib.Option.value ~default:(local lexeme)
 
+let generated written = "$" ^ written
+let is_generated = String.starts_with ~prefix:"$"
+
 let base = function Local name -> name | Global { exported_name; _ } -> exported_name
 
 let to_string = function

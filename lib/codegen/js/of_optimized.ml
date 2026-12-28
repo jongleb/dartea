@@ -141,7 +141,7 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
   | O.Expr.Expr_ident name ->
       ( [],
         Option.value
-          (Shown.callee env.Env.instances ~shapes:env.Env.shapes e [])
+          (Shown.callee env.Env.instances e [])
           ~default:(Env.jid_env env name) )
   | O.Expr.Expr_record_empty -> ([], J.Object [])
   | O.Expr.Expr_unit -> ([], J.Literal J.Null)
@@ -318,47 +318,28 @@ and emit_scrutinee env (expr : O.Expr.t) : J.stmt list * J.expr * J.stmt list =
     (s, J.Identifier t, [ J.ConstDecl { name = t; init = e } ])
   else (s, e, [])
 
-and port_kernel (platform : Data.Kernel.platform) direction =
-  Data.Name.equal platform.name
-    (Data.Kernel.written_as Data.Kernel.Port.module_name
-       (Data.Kernel.Port.string_of_direction direction))
-
-and emit_port_outgoing env kernel port_name (payload : O.Expr.t) =
+and emit_port env kernel ~carried port_name (payload : O.Expr.t) =
   let sn, en = emit_value env port_name in
   let sp, ep = emit_value env payload in
-  let ep =
-    match Flags.encoder payload.O.Expr.typ with
-    | Ok enc -> Flags.encoded enc ep
-    | Error _ -> ep
+  let crosses typ =
+    match Primitives.Carried.of_type typ with
+    | Ok carried -> carried
+    | Error refusal -> invalid_arg (Primitives.Carried.show_refusal refusal)
   in
-  (sn @ sp, J.call (Of_kernel.value kernel) [ en; ep ])
-
-and port_where (port_name : O.Expr.t) =
-  match port_name.O.Expr.expr with
-  | O.Expr.Expr_string name -> Runtime.port_where name
-  | _ -> Runtime.port_label
-
-and emit_port_incoming env kernel (port_name : O.Expr.t) (tagger : O.Expr.t) =
-  let sn, en = emit_value env port_name in
-  let st, et = emit_value env tagger in
-  let checked =
-    match O.Type.head tagger.O.Expr.typ with
-    | O.Type.TFun (inside, _) -> Result.to_option (Flags.decoder inside)
-    | _ -> None
+  let crossing =
+    match O.Type.head carried with
+    | TFun (received, _) ->
+        let where =
+          match port_name.O.Expr.expr with
+          | O.Expr.Expr_string name -> Runtime.port_where name
+          | _ -> Runtime.port_label
+        in
+        let decode = Flags.decoder (crosses received) in
+        Flags.arrow [ Runtime.raw ]
+          (J.call ep [ J.call decode [ J.Identifier Runtime.raw; J.string where ] ])
+    | sent -> Flags.encoded (Flags.encoder (crosses sent)) ep
   in
-  let et =
-    match checked with
-    | None -> et
-    | Some decode ->
-        let raw = J.Identifier Runtime.raw in
-        let where = J.string (port_where port_name) in
-        J.Arrow
-          {
-            params = [ Runtime.raw ];
-            body = J.ArrowExpr (J.call et [ J.call decode [ raw; where ] ]);
-          }
-  in
-  (sn @ st, J.call (Of_kernel.value kernel) [ en; et ])
+  (sn @ sp, J.call (Of_kernel.value kernel) [ en; crossing ])
 
 and emit_operator env callee (args : O.Expr.t list) =
   match args with
@@ -376,21 +357,6 @@ and emit_operator env callee (args : O.Expr.t list) =
         lowered
   | _ -> None
 
-and port_call (callee : O.Expr.t) args =
-  match (callee.expr, args) with
-  | ( O.Expr.Expr_kernel (Kernel_value (Data.Kernel.Platform platform as kernel)),
-      [ port_name; carried ] ) ->
-      let directed direction =
-        if port_kernel platform direction then Some (direction, kernel, port_name, carried)
-        else None
-      in
-      begin
-        match directed Data.Kernel.Port.Outgoing with
-        | Some found -> Some found
-        | None -> directed Data.Kernel.Port.Incoming
-      end
-  | _, _ -> None
-
 and emit_apply env fn arg =
   if is_record_construction fn then emit_record_apply env fn arg
   else
@@ -398,12 +364,16 @@ and emit_apply env fn arg =
     match emit_operator env callee args with
     | Some found -> found
     | None -> begin
-        match port_call callee args with
-        | Some (Data.Kernel.Port.Outgoing, kernel, port_name, payload) ->
-            emit_port_outgoing env kernel port_name payload
-        | Some (Data.Kernel.Port.Incoming, kernel, port_name, tagger) ->
-            emit_port_incoming env kernel port_name tagger
-        | None -> emit_call env callee args
+        match (callee.expr, O.Type.head callee.typ, args) with
+        | ( O.Expr.Expr_kernel (Kernel_value (Platform { name = Global { module_name; _ }; _ } as kernel)),
+            TFun (_, applied),
+            [ port_name; payload ] )
+          when String.equal module_name Data.Kernel.Port.module_name -> begin
+            match O.Type.head applied with
+            | TFun (carried, _) -> emit_port env kernel ~carried port_name payload
+            | _ -> emit_call env callee args
+          end
+        | _ -> emit_call env callee args
       end
 
 and emit_call env (callee : O.Expr.t) args =
@@ -419,7 +389,7 @@ and emit_call env (callee : O.Expr.t) args =
       | Some (Exactly n) when n >= 1 ->
           let target =
             Option.value
-              (Shown.callee env.Env.instances ~shapes:env.Env.shapes callee args)
+              (Shown.callee env.Env.instances callee args)
               ~default:(Env.jid_env env name)
           in
           emit_known_call env target ~arity:n
@@ -733,7 +703,7 @@ let prepare ~blocks ~arities ~constructors ~siblings ~typedecls ~shapes decls =
       (fun declared (decl : O.Declaration.t) -> Scope.add (O.Declaration.name_of decl) decl declared)
       Scope.empty decls
   in
-  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create typedecls; shapes; forms; declared }
+  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create ~shapes typedecls; forms; declared }
 
 let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
     ~typedecls ~shapes ~exports (decls : O.Declaration.t list) : J.program =

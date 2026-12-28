@@ -7,16 +7,9 @@
     let at loc value = Located.at (Region.of_lexing loc) value
 
     let distinct ~name ~problem items =
-      let rec go seen items =
-        match items with
-        | [] -> ()
-        | item :: rest ->
-            let { Located.thing; region } = name item in
-            if List.mem thing seen then Reporting.Error.raise_name ~region (problem thing)
-            else go (thing :: seen) rest
-      in
-      go [] items;
-      items
+      match Located.repeated (List.map name items) with
+      | [] -> items
+      | { Located.thing; region } :: _ -> Reporting.Error.raise_name ~region (problem thing)
 
     let distinct_fields ~name fields =
       distinct ~name ~problem:(fun name -> Reporting.Name_error.Duplicate_field { name }) fields
@@ -169,11 +162,17 @@ package_operator:
 
 %inline
 arranged_operator:
-    | PIPE_GT { "|>" }
-    | APPLY_L { "<|" }
-    | COMPOSE_L { "<<" }
-    | COMPOSE_R { ">>" }
-    | CONS { "::" }
+    | PIPE_GT { ("Basics", "|>") }
+    | APPLY_L { ("Basics", "<|") }
+    | COMPOSE_L { ("Basics", "<<") }
+    | COMPOSE_R { ("Basics", ">>") }
+    | CONS { ("List", "::") }
+
+%inline
+operator:
+    | name=package_operator { name }
+    | name=binop { name }
+    | name=arranged_operator { snd name }
 
 upper_possible_dotted:
     | what=UCNAME { what }
@@ -209,9 +208,7 @@ exposing:
 exposing_item:
     | name=loc(UCNAME) { Exposing.Upper { name; privacy=Private } }
     | name=loc(LCNAME) { Exposing.Lower name }
-    | LPAREN name=loc(package_operator) RPAREN { Exposing.Lower name }
-    | LPAREN name=loc(binop) RPAREN { Exposing.Lower name }
-    | LPAREN name=loc(arranged_operator) RPAREN { Exposing.Lower name }
+    | LPAREN name=loc(operator) RPAREN { Exposing.Lower name }
     | name=loc(UCNAME) LPAREN TWO_DOTS RPAREN { Exposing.Upper { name; privacy=Public (Region.of_lexing $loc) } }
 
 
@@ -324,7 +321,7 @@ expr:
     | CASE expr=expr OF pattern_data_items=indented(list(case_arm))
         { at $loc (Expr_pattern { expr; pattern_data_items }) }
     | LET INDENT bindings=expr_let_defs DEDENT IN e=expr
-        { make_expr_let ~bindings e }
+        { make_expr_let ~block:(Region.of_lexing $loc) ~bindings e }
 
 expr_lowered_binop:
     | head=expr CONS tail=expr { at $loc (Expr_cons { head; tail }) }
@@ -387,8 +384,6 @@ pattern_atom:
     | i=STRING { at $loc (P_str i) }
     | i=CHAR { at $loc (P_chr i) }
     | i=INT { at $loc (P_int i) }
-    | MINUS i=INT { at $loc (P_int (-i)) }
-    | NEGATE i=INT { at $loc (P_int (-i)) }
     | WILDCARD { at $loc P_anything }
     | UNIT { at $loc P_unit }
     | i=LCNAME { at $loc (P_var i) }
@@ -420,12 +415,9 @@ expr_postfix:
 expr_applicable:
     | LPAREN e=expr RPAREN { e }
     | LPAREN name=binop RPAREN { make_operator_value ~region:(Region.of_lexing $loc) name }
-    | LPAREN PIPE_GT RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.|>" }
-    | LPAREN CONS RPAREN { make_qualified ~region:(Region.of_lexing $loc) "List.::" }
     | LPAREN op=package_operator RPAREN { at $loc (Expr_ident op) }
-    | LPAREN APPLY_L RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.<|" }
-    | LPAREN COMPOSE_L RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.<<" }
-    | LPAREN COMPOSE_R RPAREN { make_qualified ~region:(Region.of_lexing $loc) "Basics.>>" }
+    | LPAREN op=arranged_operator RPAREN
+        { let home, name = op in make_qualified ~region:(Region.of_lexing $loc) (home ^ "." ^ name) }
     | LPAREN first=expr COMMA rest=separated_nonempty_list(COMMA, expr) RPAREN
         { at $loc (Expr_tuple (within_tuple_size $loc (first :: rest))) }
     | e=LCNAME { at $loc (Expr_ident e) }

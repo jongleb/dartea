@@ -144,7 +144,7 @@ module Expr_util = struct
       | Expr_tuple items -> Expr_tuple (List.map inner items)
       | Expr_binop { name; operands = left, right } ->
           Expr_binop { name; operands = (inner left, inner right) }
-      | Expr_let { binding = { bind_type; bind_body }; body } ->
+      | Expr_let { binding = { bind_type; bind_body }; body; block } ->
           Expr_let
             {
               binding =
@@ -165,6 +165,7 @@ module Expr_util = struct
                     };
                 };
               body = inner body;
+              block = f block;
             }
       | Expr_if_then_else { if_exp; then_exp; else_exp } ->
           Expr_if_then_else
@@ -181,9 +182,9 @@ module Expr_util = struct
       | Expr_constr_fixed name -> Expr_constr_fixed name
       | Expr_ident name -> Expr_ident name
       | Expr_qualified qualified -> Expr_qualified qualified
-      | Expr_let_pattern { pattern; value; body } ->
+      | Expr_let_pattern { pattern; value; body; block } ->
           Expr_let_pattern
-            { pattern = Pattern_util.map_regions ~f pattern; value = inner value; body = inner body }
+            { pattern = Pattern_util.map_regions ~f pattern; value = inner value; body = inner body; block = f block }
       | Expr_pattern { expr = scrutinee; pattern_data_items } ->
           Expr_pattern
             {
@@ -326,7 +327,7 @@ module Canonical_expr_util = struct
       | Expr_lambda { params; body } ->
           Expr_lambda
             { params = List.map anywhere params; body = dummify body }
-      | Expr_let { binding = { bind_type; bind_body }; body } ->
+      | Expr_let { binding = { bind_type; bind_body }; body; _ } ->
           Expr_let
             {
               binding =
@@ -339,8 +340,9 @@ module Canonical_expr_util = struct
                     };
                 };
               body = dummify body;
+              block = Data.Region.nowhere;
             }
-      | Expr_let_group { bindings; body } ->
+      | Expr_let_group { bindings; body; _ } ->
           Expr_let_group
             {
               bindings =
@@ -349,11 +351,12 @@ module Canonical_expr_util = struct
                       bind_type;
                       bind_body = { name = anywhere bind_body.name; body = dummify bind_body.body };
                     });
+              block = Data.Region.nowhere;
               body = dummify body;
             }
-      | Expr_let_pattern { pattern; value; body } ->
+      | Expr_let_pattern { pattern; value; body; _ } ->
           Expr_let_pattern
-            { pattern = Canonical_pattern_util.dummify pattern; value = dummify value; body = dummify body }
+            { pattern = Canonical_pattern_util.dummify pattern; value = dummify value; body = dummify body; block = Data.Region.nowhere }
       | Expr_pattern { expr = scrutinee; pattern_data_items } ->
           Expr_pattern
             {

@@ -216,6 +216,37 @@ let gen_values =
     (Gen.oneof_weighted [ (8, Gen.return "a b c"); (1, Gen.return "a a"); (1, Gen.return "") ])
     gen_expression
 
+let gen_scopes =
+  let names = [ "a"; "b"; "c"; "d"; "e"; "g"; "h"; "k" ] in
+  let gen_name visible = Gen.oneof_weighted [ (12, Gen.oneof_list ("1" :: visible)); (1, Gen.oneof_list names) ] in
+  let gen =
+    Gen.fix (fun self (size, indent, visible) ->
+        if size = 0 then gen_name visible
+        else
+          let line = "\n" ^ String.make indent ' ' in
+          let unseen = List.filter (fun name -> not (List.mem name visible)) names in
+          let gen_own =
+            Gen.bind (Gen.oneof_weighted [ (12, Gen.return unseen); (1, Gen.return names) ]) (fun pool ->
+                Gen.map2 List.take (Gen.int_range 1 3) (Gen.shuffle_list pool))
+          in
+          Gen.bind gen_own (fun own ->
+              let inside = own @ visible in
+              let gen_definition name =
+                Gen.map2
+                  (fun parameter value -> Printf.sprintf "%s%s =%s        %s" name parameter line value)
+                  (Gen.oneof_weighted [ (2, Gen.return ""); (1, Gen.return " _") ])
+                  (Gen.oneof_weighted
+                     [ (2, Gen.return "1"); (3, gen_name inside); (3, self (size - 1, indent + 8, inside)) ])
+              in
+              Gen.map2
+                (fun definitions body ->
+                  let within = line ^ "    " in
+                  Printf.sprintf "let%s%s%sin%s%s" within (String.concat within definitions) line line body)
+                (Gen.flatten_list (List.map gen_definition own))
+                (Gen.oneof_weighted [ (1, gen_name inside); (2, self (size - 1, indent, inside)) ])))
+  in
+  Gen.map (fun written -> "module M exposing (..)\n\n\nx =\n    " ^ written ^ "\n") (gen (2, 4, []))
+
 (** [Opens] is a piece whose column the next [Aligned] piece is written near. *)
 type piece = Flows of string | Opens of string | Aligned of string
 
@@ -273,26 +304,23 @@ let gen_layout =
   Gen.map2 (fun written rest -> lines (written @ rest)) (Gen.flatten_list (List.map gen_documented declarations)) gen_apart
 
 let laws ~elm =
-  let count = Option.fold ~none:2 ~some:int_of_string (Sys.getenv_opt "DARTEA_FORM_LAWS") in
+  let count = Sample.setting "DARTEA_FORM_LAWS" ~default:2 in
   let by_elm = by_elm ~elm in
   let law name gen =
     Test.make ~name ~count
       ~print:(String.concat "\n----\n")
       (Gen.no_shrink (Gen.list_size (Gen.return 60) gen))
-      (fun texts ->
-        match by_elm texts with
-        | Error report -> Test.fail_reportf "elm did not judge:\n%s" report
-        | Ok verdicts -> agree (List.map2 (fun text wanted -> (text, wanted, text)) texts verdicts))
+      (fun texts -> agree ~by_elm (List.map (fun text -> (text, text)) texts))
   in
   [
     law "imports of the library are refused exactly when Elm refuses them" gen_imports;
     law "type declarations are refused exactly when Elm refuses them" gen_types;
     law "ports are refused exactly when Elm refuses them" gen_port;
     law "expressions are refused exactly when Elm refuses them" gen_values;
+    law "names of a let are seen exactly where Elm sees them" gen_scopes;
     law "line breaks are refused exactly when Elm refuses them" gen_layout;
   ]
 
 let suite =
-  let seed = Option.fold ~none:0 ~some:int_of_string (Sys.getenv_opt "DARTEA_SEED") in
   Option.fold ~none:[] ~some:(fun elm -> laws ~elm) (Sys.getenv_opt "DARTEA_ELM")
-  |> QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| seed |])
+  |> Sample.seeded

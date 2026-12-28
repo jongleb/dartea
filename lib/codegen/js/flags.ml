@@ -1,21 +1,4 @@
-module T = Typed.Type
 module J = Ast
-
-
-let rec describe (ty : T.t) =
-  match T.head ty with
-  | T.TInt -> "Int"
-  | T.TFloat -> "Float"
-  | T.TChar -> "Char"
-  | T.TBool -> "Bool"
-  | T.TStr -> "String"
-  | T.TUnit -> "()"
-  | T.TFun _ -> "a function"
-  | T.TTup parts -> "( " ^ String.concat ", " (List.map describe parts) ^ " )"
-  | T.TCustom (name, _) -> Data.Name.base name
-  | T.TRecord _ -> "a record"
-  | T.TVar _ -> "a type variable"
-  | T.TRowExtend _ | T.TRowEmpty -> "a record row"
 
 let arrow params body = J.Arrow { params; body = J.ArrowExpr body }
 let value_param = "value"
@@ -30,137 +13,58 @@ let check_with ~helper arguments =
 
 let primitive ~fits ~wanted =
   check_with ~helper:Runtime.flag_prim [ arrow [ given_param ] fits; J.string wanted ]
-let take_with helper inside = check_with ~helper [ inside ]
-let tuple_of written = check_with ~helper:Runtime.flag_tuple [ J.Array written ]
-
-let record_of rows written =
-  check_with ~helper:Runtime.flag_record
-    [ J.Object (List.map2 (fun (name, _) code -> J.Field (name, code)) rows written) ]
-
 let typeof_is kind = J.binary J.StrictEqual (J.Unary { op = J.Typeof; arg = given }) (J.string kind)
 
-let rec decoder (ty : T.t) =
-  match T.head ty with
-  | T.TInt ->
-      Ok
-        (primitive
-           ~fits:(J.call (J.member (J.Identifier "Number") "isInteger") [ given ])
-           ~wanted:"an INT")
-  | T.TFloat -> Ok (primitive ~fits:(typeof_is "number") ~wanted:"a FLOAT")
-  | T.TBool -> Ok (primitive ~fits:(typeof_is "boolean") ~wanted:"a BOOL")
-  | T.TStr -> Ok (primitive ~fits:(typeof_is "string") ~wanted:"a STRING")
-  | T.TUnit -> Ok (arrow [] (J.Literal J.Null))
-  | T.TCustom (name, arguments) -> custom ty name arguments
-  | T.TTup parts -> tuple ty parts
-  | T.TRecord row -> record ty row
-  | T.TVar _ | T.TChar | T.TFun _ | T.TRowExtend _ | T.TRowEmpty ->
-      Error (describe ty)
-
-and custom ty name arguments =
-  match (Primitives.Known_type.of_name name, arguments) with
-  | Some Primitives.Known_type.Value, _ -> Ok (arrow [ "value" ] value)
-  | Some Primitives.Known_type.Maybe, [ inside ] ->
-      Result.map (take_with Runtime.flag_maybe) (decoder inside)
-  | Some Primitives.Known_type.List, [ inside ] ->
-      Result.map (take_with Runtime.flag_list) (decoder inside)
-  | Some Primitives.Known_type.Array, [ inside ] ->
-      Result.map (take_with Runtime.flag_array) (decoder inside)
-  | (Some _ | None), _ -> Error (describe ty)
-
-and gather wanted =
-  let join ty found =
-    match (decoder ty, found) with
-    | Ok one, Ok rest -> Ok (one :: rest)
-    | Error refused, _ -> Error refused
-    | Ok _, Error refused -> Error refused
-  in
-  List.fold_right join wanted (Ok [])
-
-and tuple ty parts =
-  match gather parts with
-  | Error refused -> Error refused
-  | Ok [] -> Error (describe ty)
-  | Ok written -> Ok (tuple_of written)
-
-and record ty row =
-  Option.to_result ~none:(describe ty) (T.Row.closed row)
-  |> Fun.flip Result.bind (fun rows -> Result.map (record_of rows) (gather (List.map snd rows)))
+let rec decoder (carried : Primitives.Carried.t) =
+  match carried with
+  | Int ->
+      primitive ~fits:(J.call (J.member (J.Identifier "Number") "isInteger") [ given ]) ~wanted:"an INT"
+  | Float -> primitive ~fits:(typeof_is "number") ~wanted:"a FLOAT"
+  | Bool -> primitive ~fits:(typeof_is "boolean") ~wanted:"a BOOL"
+  | String -> primitive ~fits:(typeof_is "string") ~wanted:"a STRING"
+  | Unit -> arrow [] (J.Literal J.Null)
+  | Json -> arrow [ value_param ] value
+  | Maybe held -> check_with ~helper:Runtime.flag_maybe [ decoder held ]
+  | List item -> check_with ~helper:Runtime.flag_list [ decoder item ]
+  | Array item -> check_with ~helper:Runtime.flag_array [ decoder item ]
+  | Tuple parts -> check_with ~helper:Runtime.flag_tuple [ J.Array (List.map decoder parts) ]
+  | Record fields ->
+      check_with ~helper:Runtime.flag_record
+        [ J.Object (List.map (fun (label, field) -> J.Field (label, decoder field)) fields) ]
 
 type encoding = J.expr option
 
 let encoded (enc : encoding) (payload : J.expr) =
   match enc with None -> payload | Some fn -> J.call fn [ payload ]
 
-let convert body = Some (arrow [ value_param ] body)
-
-let rec encoder (ty : T.t) : (encoding, string) result =
-  match T.head ty with
-  | T.TInt | T.TFloat | T.TBool | T.TStr -> Ok None
-  | T.TUnit -> Ok (convert (J.Literal J.Null))
-  | T.TCustom (name, arguments) -> encoder_custom ty name arguments
-  | T.TTup parts -> encoder_tuple parts
-  | T.TRecord row -> encoder_record row
-  | T.TVar _ | T.TChar | T.TFun _ | T.TRowExtend _ | T.TRowEmpty ->
-      Error (describe ty)
-
-and encoder_custom ty name arguments =
-  match (Primitives.Known_type.of_name name, arguments) with
-  | Some Primitives.Known_type.Value, _ -> Ok None
-  | Some Primitives.Known_type.Maybe, [ inside ] ->
-      Result.map
-        (fun enc ->
-          convert
-            (J.Conditional
-               {
-                 test =
-                   J.binary J.StrictEqual
-                     (J.Unary { op = J.Typeof; arg = value })
-                     (J.string "object");
-                 consequent = encoded enc (J.member value "_0");
-                 alternate = J.Literal J.Null;
-               }))
-        (encoder inside)
-  | Some Primitives.Known_type.List, [ inside ] -> encoder_each Runtime.port_list inside
-  | Some Primitives.Known_type.Array, [ inside ] -> encoder_each Runtime.port_array inside
-  | (Some _ | None), _ -> Error (describe ty)
-
-and encoder_each helper inside =
-  Result.map
-    (fun enc ->
+let rec encoder (carried : Primitives.Carried.t) : encoding =
+  let convert body = Some (arrow [ value_param ] body) in
+  let unless_kept encodings body = if List.for_all Option.is_none encodings then None else convert body in
+  let each helper item =
+    let encode = Option.value (encoder item) ~default:(arrow [ given_param ] given) in
+    convert (J.call (J.Identifier helper) [ encode; value ])
+  in
+  match carried with
+  | Int | Float | Bool | String | Json -> None
+  | Unit -> convert (J.Literal J.Null)
+  | Maybe held ->
       convert
-        (J.call (J.Identifier helper)
-           [ Option.value enc ~default:(arrow [ given_param ] given); value ]))
-    (encoder inside)
-
-and encoder_gather (held : (encoding, string) result list) :
-    (encoding list, string) result =
-  List.fold_right
-    (fun one more ->
-      match (one, more) with
-      | Ok enc, Ok rest -> Ok (enc :: rest)
-      | Error refused, _ | _, Error refused -> Error refused)
-    held (Ok [])
-
-and all_identity encs = List.for_all Option.is_none encs
-
-and encoder_tuple parts =
-  Result.map
-    (fun encs ->
-      if all_identity encs then None
-      else
-        convert
-          (J.Array (List.mapi (fun index enc -> encoded enc (J.at_index value index)) encs)))
-    (encoder_gather (List.map encoder parts))
-
-and encoder_record row =
-  let rows = T.Row.by_name (T.Row.flat row) in
-  Result.map
-    (fun encs ->
-      if all_identity encs then None
-      else
-        convert
-          (J.Object
-             (List.map2
-                (fun (name, _) enc -> J.Field (name, encoded enc (J.member value name)))
-                rows encs)))
-    (encoder_gather (List.map (fun (_, ty) -> encoder ty) rows))
+        (J.Conditional
+           {
+             test = J.binary J.StrictEqual (J.Unary { op = J.Typeof; arg = value }) (J.string "object");
+             consequent = encoded (encoder held) (J.member value "_0");
+             alternate = J.Literal J.Null;
+           })
+  | List item -> each Runtime.port_list item
+  | Array item -> each Runtime.port_array item
+  | Tuple parts ->
+      let encodings = List.map encoder parts in
+      unless_kept encodings
+        (J.Array (List.mapi (fun index encoding -> encoded encoding (J.at_index value index)) encodings))
+  | Record fields ->
+      let encodings = List.map (fun (label, field) -> (label, encoder field)) fields in
+      unless_kept (List.map snd encodings)
+        (J.Object
+           (List.map
+              (fun (label, encoding) -> J.Field (label, encoded encoding (J.member value label)))
+              encodings))

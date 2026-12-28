@@ -385,7 +385,7 @@ console.log(seen.join("\n"));
 
 let law_rows_follow_every_message =
   Test.make ~name:"rows show the model after every message, however the row asks about it"
-    ~count:(Option.fold ~none:80 ~some:int_of_string (Sys.getenv_opt "DARTEA_ROW_LAWS"))
+    ~count:(Sample.setting "DARTEA_ROW_LAWS" ~default:80)
     ~print:program gen_scenario
     (fun scenario ->
       let first = { rows = scenario.start; selected = None; mark = 2; word = "ab"; count = 0 } in

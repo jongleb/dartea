@@ -166,7 +166,7 @@ module Port = struct
   [@@deriving to_string]
 
   let module_name = "Port"
-  let home = namespace ^ module_name
+  let kernel direction = Platform { name = written_as module_name (string_of_direction direction); arity = 2 }
 end
 
 let referred_to_by (name : Name.t) : reference =

@@ -490,7 +490,7 @@ process.on("uncaughtException", (error) => { console.log(breaks || `dartea break
 })().catch((error) => console.log(breaks || `dartea breaks ${error.stack}`));
 |}
 
-let count = Option.fold ~none:30 ~some:int_of_string (Sys.getenv_opt "DARTEA_PAGE_LAWS")
+let count = Sample.setting "DARTEA_PAGE_LAWS" ~default:30
 
 let elm_json =
   {|{ "type": "application", "source-directories": ["src"], "elm-version": "0.19.1",

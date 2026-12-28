@@ -801,7 +801,7 @@ let compiled files =
     (Project.Sources.of_list (List.map (fun (path, content) -> Node_runner.source path content) files))
 
 let count =
-  Option.fold ~none:60 ~some:int_of_string (Sys.getenv_opt "DARTEA_PROGRAM_LAWS")
+  Sample.setting "DARTEA_PROGRAM_LAWS" ~default:60
 
 let shown_files files =
   String.concat "\n" (List.map (fun (path, content) -> "-- " ^ path ^ "\n" ^ content) files)

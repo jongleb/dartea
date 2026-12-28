@@ -53,7 +53,7 @@ end
 
 type rewrite = { before : Source.t list; after : Source.t list }
 
-let count = Option.fold ~none:40 ~some:int_of_string (Sys.getenv_opt "DARTEA_REWRITE_LAWS")
+let count = Sample.setting "DARTEA_REWRITE_LAWS" ~default:40
 
 let changes_nothing name gen =
   Test.make ~name ~count

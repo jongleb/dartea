@@ -265,7 +265,7 @@ let observed bodies =
 let law_printed_script_means_its_tree =
   let body value = Codegen_js.Ast.[ Return (Some value) ] in
   Test.make ~name:"printed and minified JavaScript means what its tree means"
-    ~count:(Option.fold ~none:30 ~some:int_of_string (Sys.getenv_opt "DARTEA_JS_LAWS"))
+    ~count:(Sample.setting "DARTEA_JS_LAWS" ~default:30)
     ~print:(fun values ->
       String.concat "\n---\n"
         (List.map

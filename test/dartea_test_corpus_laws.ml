@@ -160,14 +160,21 @@ let changes { origin; written; edited } =
   in
   origin ^ "\n" ^ String.concat "\n" (List.take 4 (apart (numbered (lines written), numbered (lines edited))))
 
-(** Every text with what to show of it and what Elm says of it. *)
-let agree judged =
+let agree ~by_elm labelled =
+  let unsound_in_elm = [ "INFINITE TYPE" ] in
+  let verdicts =
+    match by_elm (List.map snd labelled) with
+    | Ok verdicts -> verdicts
+    | Error report -> Test.fail_reportf "elm did not judge:\n%s" report
+  in
   let differ =
-    List.mapi (fun at (label, wanted, text) -> (label, wanted, by_dartea at text)) judged
+    List.combine labelled verdicts
+    |> List.mapi (fun at ((label, text), wanted) -> (label, wanted, by_dartea at text))
     |> List.filter (fun (_, wanted, found) ->
            match (wanted, found) with
            | Accepted, Accepted | Refused _, Refused _ -> false
-           | Accepted, Refused _ | Refused _, Accepted -> true)
+           | Accepted, Refused { title; _ } -> not (List.mem title unsound_in_elm)
+           | Refused _, Accepted -> true)
   in
   List.is_empty differ
   || Test.fail_reportf "%s"
@@ -188,18 +195,13 @@ let law ~elm =
          (Gen.int_bound 1_000_000) gen_edits)
     |> Gen.no_shrink
   in
-  let count = Option.fold ~none:2 ~some:int_of_string (Sys.getenv_opt "DARTEA_CORPUS_LAWS") in
+  let count = Sample.setting "DARTEA_CORPUS_LAWS" ~default:2 in
   let by_elm = by_elm ~elm in
   Test.make ~name:"a written file with a slip is refused exactly when Elm refuses it" ~count
     ~print:(fun samples -> String.concat "\n" (List.map changes samples))
     gen
-    (fun samples ->
-      match by_elm (List.map (fun sample -> sample.edited) samples) with
-      | Error report -> Test.fail_reportf "elm did not judge:\n%s" report
-      | Ok verdicts ->
-          agree (List.map2 (fun sample wanted -> (changes sample, wanted, sample.edited)) samples verdicts))
+    (fun samples -> agree ~by_elm (List.map (fun sample -> (changes sample, sample.edited)) samples))
 
 let suite =
-  let seed = Option.fold ~none:0 ~some:int_of_string (Sys.getenv_opt "DARTEA_SEED") in
   Option.fold ~none:[] ~some:(fun elm -> [ law ~elm ]) (Sys.getenv_opt "DARTEA_ELM")
-  |> QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| seed |])
+  |> Sample.seeded

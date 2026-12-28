@@ -223,36 +223,28 @@ module Make (B : BACKEND) = struct
       List.concat_map Canonical.Typedecl.arities (List.rev typed.typedecls),
       Data.Name.Map.bindings (Canonical.Typedecl.siblings typed.typedecls) )
 
-  let shaped_types (typed : Infer.Declarations.infer_result) :
-      Optimized.Typedecl.t list =
+  let shape ~name ~params constructors =
+    {
+      Optimized.Typedecl.name;
+      params;
+      ctors = List.map (fun (id, payload) -> { Optimized.Typedecl.id; payload }) constructors;
+    }
+
+  let shaped_types (typed : Infer.Declarations.infer_result) =
     List.map
       (fun (declared : Canonical.Typedecl.t) ->
-        let params, ctors = Infer.Type_env.typedecl_payloads declared in
-        {
-          Optimized.Typedecl.name = declared.name;
-          params;
-          ctors =
-            List.map
-              (fun (id, payload) -> { Optimized.Typedecl.id; payload })
-              ctors;
-        })
+        let params, constructors = Infer.Type_env.typedecl_payloads declared in
+        shape ~name:declared.name ~params constructors)
       typed.typedecls
 
   let shapes_in (module_ : Canonical.Module.t) (typed : Infer.Declarations.infer_result) =
     let qualify =
       Interface.qualify ~module_name:module_.name ~declared_types:(Canonical.Exports.declared_types module_)
     in
+    let elsewhere (id, payload) = (id, List.map (Interface.inferred_type ~qualify) payload) in
     List.map
       (fun (declared : Infer.Type_env.declared) ->
-        {
-          Optimized.Typedecl.name = qualify declared.name;
-          params = declared.params;
-          ctors =
-            List.map
-              (fun (id, payload) ->
-                { Optimized.Typedecl.id; payload = List.map (Interface.inferred_type ~qualify) payload })
-              declared.ctors;
-        })
+        shape ~name:(qualify declared.name) ~params:declared.params (List.map elsewhere declared.ctors))
       typed.declared_types
 
   let prelude_modules =

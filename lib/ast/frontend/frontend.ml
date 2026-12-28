@@ -174,9 +174,19 @@ module Expr = struct
   }
   [@@deriving show]
 
-  and expr_let = { binding : expr_let_binding; body : t } [@@deriving show]
+  and expr_let = {
+    binding : expr_let_binding;
+    body : t;
+    block : Data.Region.t;  (** The whole [let] it is written in. *)
+  }
+  [@@deriving show]
 
-  and expr_let_pattern = { pattern : Pattern.t; value : t; body : t }
+  and expr_let_pattern = {
+    pattern : Pattern.t;
+    value : t;
+    body : t;
+    block : Data.Region.t;  (** The whole [let] it is written in. *)
+  }
   [@@deriving show]
 
   and expr_if_then_else = { if_exp : t; then_exp : t; else_exp : t }
@@ -215,18 +225,18 @@ module Expr = struct
     at region
       (Expr_lambda
          {
-           params = [ parameter "$left"; parameter "$right" ];
+           params = [ parameter (Data.Name.generated "left"); parameter (Data.Name.generated "right") ];
            body =
              at region
                (Expr_binop
-                  { name; operands = (operand "$left", operand "$right") });
+                  { name; operands = (operand (Data.Name.generated "left"), operand (Data.Name.generated "right")) });
          })
 
   type let_binding =
     | Bind_value of expr_let_binding
     | Bind_pattern of { pattern : Pattern.t; value : t }
 
-  let make_expr_let ~bindings body =
+  let make_expr_let ~block ~bindings body =
     List.fold_right
       (fun binding body ->
         match binding with
@@ -234,12 +244,12 @@ module Expr = struct
             at
               (Data.Region.merge binding.bind_body.name.Data.Located.region
                  body.Data.Located.region)
-              (Expr_let { body; binding })
+              (Expr_let { body; binding; block })
         | Bind_pattern { pattern; value } ->
             at
               (Data.Region.merge pattern.Data.Located.region
                  body.Data.Located.region)
-              (Expr_let_pattern { pattern; value; body }))
+              (Expr_let_pattern { pattern; value; body; block }))
       bindings body
 
   let make_expr_lambda ~region ~params body =
@@ -247,7 +257,7 @@ module Expr = struct
     | [] -> body
     | _ -> at region (Expr_lambda { params; body })
 
-  let unwritable_parameter index = "$p" ^ string_of_int index
+  let unwritable_parameter index = Data.Name.generated ("p" ^ string_of_int index)
 
   let make_parameters ~params body =
     let bind (index, names, wrap) parameter =
@@ -331,33 +341,9 @@ module Module = struct
     name : string Data.Located.t option;
   }
 
-  let wire (typedef : Typedef.Impl.t) =
-    let port_call direction =
-      Expr.Expr_qualified
-        {
-          qualifier = Data.Kernel.Port.home;
-          name = Data.Kernel.Port.string_of_direction direction;
-        }
-    in
-    match typedef.body with
-    | Typedef.Kind.Tkind_function { arguments = taken :: _; _ } -> (
-        match taken.body with
-        | Typedef.Kind.Tkind_function _ -> port_call Data.Kernel.Port.Incoming
-        | Typedef.Kind.Tkind_concrete _ | Typedef.Kind.Tkind_var _
-        | Typedef.Kind.Tkind_record _ | Typedef.Kind.Tkind_tuple _
-        | Typedef.Kind.Tkind_unit ->
-            port_call Data.Kernel.Port.Outgoing)
-    | Typedef.Kind.Tkind_function { arguments = []; _ }
-    | Typedef.Kind.Tkind_concrete _ | Typedef.Kind.Tkind_var _
-    | Typedef.Kind.Tkind_record _ | Typedef.Kind.Tkind_tuple _
-    | Typedef.Kind.Tkind_unit ->
-        port_call Data.Kernel.Port.Outgoing
-
   let wire_port (port : Port_thing.t) =
-    let region = port.name.region in
-    let at thing = { Data.Located.thing; region } in
-    let given = "$given" in
-    let call fn arg = at (Expr.Expr_apply { fn; arg }) in
+    let at thing = Data.Located.at port.name.region thing in
+    let given = Data.Name.generated "given" in
     {
       Declaration.type_part_data =
         Some { Declaration.name = port.name; type_alias = port.typedef };
@@ -365,12 +351,7 @@ module Module = struct
         {
           Declaration.name = port.name;
           params = [ at given ];
-          expr =
-            call
-              (call
-                 (at (wire port.typedef))
-                 (at (Expr.Expr_string (Data.Located.unwrap port.name))))
-              (at (Expr.Expr_ident given));
+          expr = at (Expr.Expr_ident given);
         };
     }
 
