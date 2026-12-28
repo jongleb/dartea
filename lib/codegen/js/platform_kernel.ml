@@ -8,6 +8,7 @@ module Kernel_module = struct
       | JsArray [@rename "JsArray"]
       | Json [@rename "Json"]
       | MJS [@rename "MJS"]
+      | Markdown [@rename "Markdown"]
       | Parser [@rename "Parser"]
       | Port [@rename "Port"]
       | Process [@rename "Process"]
@@ -31,6 +32,7 @@ module Kernel_module = struct
     | JsArray -> Array
     | Json -> Json
     | MJS -> Linear
+    | Markdown -> Markdown
     | Parser -> Parser
     | Regex -> Regex
     | Texture | WebGL -> Webgl
@@ -237,6 +239,7 @@ type binary =
 [@@deriving enumerate, to_string]
 
 type ternary =
+  | Markdown_to_html [@rename "Markdown.toHtml"]
   | Http_expect [@rename "Http.expect"]
   | Random_generate [@rename "Random.generate"]
   | Dom_node [@rename "VirtualDom.node"]

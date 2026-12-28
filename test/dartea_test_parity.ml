@@ -43,6 +43,7 @@ let expected =
     "Json.Decode 35/35";
     "Json.Encode 12/12";
     "List 37/37";
+    "Markdown 4/4";
     "Math.Matrix4 26/26";
     "Math.Vector2 19/19";
     "Math.Vector3 25/25";

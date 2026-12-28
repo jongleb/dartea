@@ -10,6 +10,7 @@ module File = struct
     | Bytes [@rename "Dartea_bytes"]
     | Linear [@rename "Dartea_linear"]
     | Webgl [@rename "Dartea_webgl"]
+    | Markdown [@rename "Dartea_markdown"]
   [@@deriving enumerate, equal, to_string]
 
   let source = function
@@ -22,6 +23,7 @@ module File = struct
     | Bytes -> Runtime_source.dartea_bytes
     | Linear -> Runtime_source.dartea_linear
     | Webgl -> Runtime_source.dartea_webgl
+    | Markdown -> Runtime_source.dartea_markdown
 end
 
 (** What [File.Runtime] exports for the generated code. *)

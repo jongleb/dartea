@@ -422,6 +422,9 @@ const played = async (file, start) => {
   };
   window.addEventListener("error", (event) => { faults.push(String(event.message)); });
   window.console.warn = () => {};
+  let turns = 0;
+  window.Math.random = () => (turns = (turns * 5 + 3) % 16) / 16;
+  window.hljs = { listLanguages: () => ["js"], highlight: (language, code) => ({ value: code.includes("a") ? `<i>${language}</i>${code.length}` : code }) };
   const clocks = new Map();
   window.setInterval = (ring, interval) => {
     clocks.set(clocks.size + 1, { ring, interval });
@@ -497,7 +500,8 @@ let elm_json =
   "dependencies": { "direct": { "elm/core": "1.0.5", "elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/random": "1.0.0",
     "elm/regex": "1.0.0", "elm/bytes": "1.0.8", "elm/url": "1.0.0", "elm/time": "1.0.0", "elm/html": "1.0.0", "elm/svg": "1.0.1",
     "elm/file": "1.0.5", "elm/http": "2.0.0", "elm/browser": "1.0.2", "elm/virtual-dom": "1.0.3",
-    "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3" }, "indirect": {} },
+    "elm-explorations/linear-algebra": "1.0.3", "elm-explorations/webgl": "1.1.3",
+    "elm-explorations/markdown": "1.0.0" }, "indirect": {} },
   "test-dependencies": { "direct": {}, "indirect": {} } }|}
 
 let law ~elm ~jsdom (name, pace, scenarios) =

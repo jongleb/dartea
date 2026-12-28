@@ -64,7 +64,8 @@
   packages/webgl/WebGL.Settings.Blend.elm
   packages/webgl/WebGL.Settings.DepthTest.elm
   packages/webgl/WebGL.Settings.StencilTest.elm
-  packages/webgl/WebGL.Texture.elm)
+  packages/webgl/WebGL.Texture.elm
+  packages/markdown/Markdown.elm)
  (action
   (with-stdout-to
    prelude_source.ml
@@ -197,6 +198,8 @@
     (cat packages/webgl/WebGL.Settings.StencilTest.elm)
     (echo "|elm}\n\nlet webgl_texture = {elm|")
     (cat packages/webgl/WebGL.Texture.elm)
+    (echo "|elm}\n\nlet markdown = {elm|")
+    (cat packages/markdown/Markdown.elm)
     (echo "|elm}\n")))))
 
 (library

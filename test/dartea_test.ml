@@ -62,6 +62,7 @@ let suite =
          "test_process_laws" >::: Dartea_test_process_laws.suite;
          "test_browser_laws" >::: Dartea_test_browser_laws.suite;
          "test_body_laws" >::: Dartea_test_body_laws.suite;
+         "test_markdown_laws" >::: Dartea_test_markdown_laws.suite;
          "test_rewrite_laws" >::: Dartea_test_rewrite_laws.suite;
          "test_signature_laws" >::: Dartea_test_signature_laws.suite;
          "test_glsl" >::: Dartea_test_glsl.suite;

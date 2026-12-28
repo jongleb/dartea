@@ -32,10 +32,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Third-party material
 
 
-This software contains material derived from twelve projects by Evan
-Czaplicki, two projects by John P Mayer, Jr and one by Vo Minh Thu, all licensed
-under the same BSD 3-Clause License reproduced above, and one file derived from code under the MIT
-License, reproduced in full below. Their copyright notices are retained here,
+This software contains material derived from thirteen projects by Evan
+Czaplicki, two projects by John P Mayer, Jr and one by Vo Minh Thu, all
+licensed under the same BSD 3-Clause License reproduced above, and two files
+derived from code under the MIT License, reproduced in full below. Their copyright notices are retained here,
 as the licences require, and apply to the files listed under each. Everything
 not listed -- the compiler, the JavaScript runtime and virtual DOM engine, and
 the remaining prelude modules -- is dartea's own work.
@@ -53,6 +53,7 @@ Copyright 2014-present Evan Czaplicki
     lib/prelude/packages/core/Elm.JsArray.elm
     lib/prelude/packages/core/List.elm
     lib/prelude/packages/core/Maybe.elm
+    lib/prelude/packages/core/Process.elm
     lib/prelude/packages/core/Result.elm
     lib/prelude/packages/core/Set.elm
     lib/prelude/packages/core/Tuple.elm
@@ -275,6 +276,46 @@ redistributed in compiled output. A program that imports these modules is
 compiled alongside the matching .mjs files and Dartea_webgl.mjs, and
 redistributing that output redistributes material derived from
 elm-explorations/webgl.
+
+
+elm-explorations/markdown -- https://github.com/elm-explorations/markdown
+Copyright (c) 2014, Evan Czaplicki
+
+    lib/prelude/packages/markdown/Markdown.elm
+
+The module is reproduced verbatim, without its documentation comments.
+
+
+marked -- https://github.com/markedjs/marked
+Copyright (c) 2011-2014, Christopher Jeffrey
+
+    lib/codegen/js/dartea_markdown.js
+
+The file follows the rules of the marked parser that the kernel of
+elm-explorations/markdown carries, commit cd2f6f5b, licensed under the MIT
+License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+A program that imports Markdown is compiled alongside Markdown.mjs and
+Dartea_markdown.mjs, and redistributing that output redistributes material
+derived from elm-explorations/markdown and from marked.
 
 
 language-glsl -- https://hackage.haskell.org/package/language-glsl

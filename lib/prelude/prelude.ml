@@ -64,6 +64,7 @@ module Written = struct
     | Webgl_settings_depthtest [@rename "WebGL.Settings.DepthTest"]
     | Webgl_settings_stenciltest [@rename "WebGL.Settings.StencilTest"]
     | Webgl_texture [@rename "WebGL.Texture"]
+    | Markdown [@rename "Markdown"]
   [@@deriving enumerate, to_string]
 end
 
@@ -90,6 +91,7 @@ module Package = struct
     | File [@rename "elm/file"]
     | Linear_algebra [@rename "elm-explorations/linear-algebra"]
     | Webgl [@rename "elm-explorations/webgl"]
+    | Markdown [@rename "elm-explorations/markdown"]
   [@@deriving enumerate, to_string]
 end
 
@@ -120,6 +122,7 @@ let derived module_ =
       derived_from Package.Linear_algebra "Copyright (c) 2014, John P Mayer, Jr"
   | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
       derived_from Package.Webgl "Copyright (c) 2014, John P Mayer, Jr"
+  | Markdown -> derived_from Package.Markdown "Copyright (c) 2014, Evan Czaplicki"
   | Random -> derived_from Package.Random "Copyright (c) 2018-present, Evan Czaplicki"
   | Parser | Parser_advanced ->
       derived_from Package.Parser "Copyright (c) 2017-present, Evan Czaplicki"
@@ -200,6 +203,7 @@ let source = function
   | Webgl_settings_depthtest -> Prelude_source.webgl_settings_depthtest
   | Webgl_settings_stenciltest -> Prelude_source.webgl_settings_stenciltest
   | Webgl_texture -> Prelude_source.webgl_texture
+  | Markdown -> Prelude_source.markdown
 
 let imported_by_default = function
   | Basics | Char | Debug | List | Maybe | Platform | Platform_cmd | Platform_sub
@@ -209,7 +213,7 @@ let imported_by_default = function
   | Html_attributes | Html_events | Html_keyed | Html_lazy | Html_split | Http | Json_decode
   | Json_encode | Process | Task | Time | Url | Url_builder | Url_parser
   | Url_parser_internal | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
-  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture | Markdown ->
       false
 
 let base known = Data.Name.base (Data.Library.Type.name known)
@@ -236,7 +240,7 @@ let exposed_by_default = function
   | Json_decode | Json_encode | List | Process | String | Task | Time | Tuple | Url
   | Url_builder | Url_parser | Url_parser_internal | Url_parser_query | VirtualDom
   | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
-  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture | Markdown ->
       Canonical.Exposed.Only []
 
 let alias_by_default module_ =
@@ -248,7 +252,7 @@ let alias_by_default module_ =
   | Json_decode | Json_encode | List | Maybe | Platform | Process | Result | String | Task
   | Time | Tuple | Url | Url_builder | Url_parser | Url_parser_internal
   | Url_parser_query | VirtualDom | Set | Bitwise | Parser | Parser_advanced | Random | Regex | Array | Elm_jsarray | Bytes | Bytes_encode | Bytes_decode | File | File_download | File_select | Svg | Svg_attributes | Svg_events | Svg_keyed | Svg_lazy
-  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture ->
+  | Math_vector2 | Math_vector3 | Math_vector4 | Math_matrix4 | Webgl | Webgl_internal | Webgl_settings | Webgl_settings_blend | Webgl_settings_depthtest | Webgl_settings_stenciltest | Webgl_texture | Markdown ->
       None
 
 let default_imports : Canonical.Import.t list =
@@ -275,5 +279,5 @@ let implicit_imports module_ =
   | File_download | File_select | Debug | Array | Elm_jsarray | Regex | Random
   | Parser | Parser_advanced | Set | Bitwise | Svg | Svg_attributes | Svg_events
   | Svg_keyed | Svg_lazy | Task | Time | Tuple | Url | Url_builder | Url_parser
-  | Url_parser_internal | Url_parser_query | VirtualDom ->
+  | Url_parser_internal | Url_parser_query | VirtualDom | Markdown ->
       []
