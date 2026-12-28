@@ -1,0 +1,37 @@
+---
+title: Use with Vite
+description: Import an Elm program in a Vite project, with reload on save and compiler errors in the overlay.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import config from '../../../../examples/vite.config.js?raw';
+
+There is no plugin on npm yet. The one below is short enough to copy. You need Node.js 22 or newer.
+
+```sh
+npm install --save-dev vite @dartea/cli
+npx dartea init
+```
+
+<Code code={config} lang="js" title="vite.config.js" />
+
+Then import the program like any other file:
+
+```js title="main.js"
+import Dartea from "./src/Main.elm";
+
+Dartea.Main.init({ node: document.getElementById("app") });
+```
+
+```html title="index.html"
+<div id="app"></div>
+<script type="module" src="/main.js"></script>
+```
+
+- `npx vite` recompiles when any `.elm` file in `src` changes and reloads the page. The model starts again from `init`.
+- A compiler error shows up in the browser overlay and in the terminal, with the same text as `dartea make`.
+- `npx vite build` minifies the result and puts `dartea.LICENSE.txt` next to it. It fails when the Elm code does not compile.
+
+## Other build tools
+
+Run `npx dartea make src/Main.elm --output app.js` before the bundler and import `app.js`. It defines the global `Dartea`.

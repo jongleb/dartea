@@ -1,0 +1,54 @@
+---
+title: Talk to JavaScript
+description: Flags, ports and custom elements in one small program.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import main from '../../../../examples/Note.elm?raw';
+import page from '../../../../examples/Note.html?raw';
+
+There are three ways across, the same ones as in Elm:
+
+| You want to | Use |
+| --- | --- |
+| Give the program a value when it starts | Flags |
+| Send values back and forth while it runs | Ports |
+| Put a JavaScript widget inside your `view` | A custom element |
+
+This program uses all three. It keeps a note in `localStorage`, follows changes from other tabs, and shows the colour picker of the browser.
+
+<Code code={main} lang="elm" title="src/Main.elm" />
+
+<Code code={page} lang="html" title="note.html" />
+
+```sh
+npx dartea make src/Main.elm --output note.js
+```
+
+## Flags
+
+The type of `init` says what JavaScript has to pass. A `Maybe` accepts `null`, so an empty `localStorage` is fine. A value of the wrong type stops the program at the start, with a message that names the field.
+
+## Ports
+
+`save` goes out: `app.ports.save.subscribe(listener)`. `changed` comes in: `app.ports.changed.send(value)`. Subscribe right after `init`, in the same script, and you will also get what `init` itself sends.
+
+A small example to change by hand is in the [playground](../../playground/#example=ports).
+
+## Custom elements
+
+`Html.node` creates any tag. Pass values in as attributes, and get them back with `Html.Events.on` and a decoder. JavaScript owns what is inside the element, Elm owns the element itself.
+
+## Call Elm functions from JavaScript
+
+With a folder as the output, every Elm module becomes an ES module and its exposed functions become exports:
+
+```sh
+npx dartea make src --output build
+```
+
+```js
+import { slug } from "./build/Text.mjs";
+```
+
+This is for plain functions on strings and numbers. A program with a `view` has no start function there, so build it to a `.js` file.

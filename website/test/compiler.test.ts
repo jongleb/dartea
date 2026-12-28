@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
+import { globSync, readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
 import type { Verdict } from '../src/playground/protocol.ts';
 
@@ -72,4 +73,13 @@ test('the browser compiler answers any text with a verdict', () => {
 		}),
 		{ numRuns: 300 },
 	);
+});
+
+test('every example of the site compiles, except the one about an error', () => {
+	const examples = globSync('examples/*.elm');
+	assert.ok(examples.length > 0);
+	for (const path of examples) {
+		const { kind } = compile(readFileSync(path, 'utf8'));
+		assert.equal(kind, path.endsWith('Mismatch.elm') ? 'refused' : 'built', path);
+	}
 });

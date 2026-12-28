@@ -43,15 +43,16 @@ export default defineConfig({
 					label: 'Start here',
 					items: [
 						{ label: 'Getting started', slug: 'guides/getting-started' },
-						{ label: 'How it works', slug: 'guides/how-it-works' },
+						{ label: 'Examples', slug: 'guides/examples' },
+						{ label: 'Coming from Elm', slug: 'guides/coming-from-elm' },
 					],
 				},
 				{
 					label: 'Guides',
 					items: [
+						{ label: 'Use with Vite', slug: 'guides/vite' },
+						{ label: 'Talk to JavaScript', slug: 'guides/javascript' },
 						{ label: 'Packages', slug: 'guides/packages' },
-						{ label: 'Coming from Elm', slug: 'guides/coming-from-elm' },
-						{ label: 'Benchmarks', slug: 'guides/benchmarks' },
 					],
 				},
 				{
@@ -59,6 +60,13 @@ export default defineConfig({
 					items: [
 						{ label: 'Command line', slug: 'reference/cli' },
 						{ label: 'dartea.json', slug: 'reference/dartea-json' },
+					],
+				},
+				{
+					label: 'About dartea',
+					items: [
+						{ label: 'How it works', slug: 'guides/how-it-works' },
+						{ label: 'Benchmarks', slug: 'guides/benchmarks' },
 					],
 				},
 			],

@@ -15,6 +15,14 @@ const view = counter.slice(counter.indexOf('view :'), counter.indexOf('main :'))
 const template = main.slice(main.indexOf('const $$form0'), main.indexOf('const update')).trim();
 const verdict = compile(mismatch);
 const reports = verdict.kind === 'refused' ? verdict.reports : [];
+const tasks = [
+	{ href: 'guides/coming-from-elm/', task: 'Try dartea on an Elm project', answer: 'Two commands in the folder with your elm.json. No code changes.' },
+	{ href: 'guides/examples/', task: 'Learn from examples', answer: 'Nine programs to open, change and share, from a counter to TodoMVC.' },
+	{ href: 'guides/vite/', task: 'Use it with Vite', answer: 'Import an .elm file, reload on save, see errors in the overlay.' },
+	{ href: 'guides/javascript/', task: 'Talk to JavaScript', answer: 'Flags, ports and custom elements in one working program.' },
+	{ href: 'guides/packages/', task: 'Add or publish a package', answer: 'Packages live on npm, under your own name.' },
+	{ href: 'guides/coming-from-elm/#standard-library', task: 'Check what is missing', answer: 'The standard library, package by package.' },
+];
 ---
 
 <StarlightPage
@@ -49,6 +57,31 @@ const reports = verdict.kind === 'refused' ? verdict.reports : [];
 			</div>
 		</section>
 
+		<section class="split">
+			<div>
+				<h2>Start a project</h2>
+				<p class="lead">
+					Three commands give you a page you can open. dartea installs from npm on macOS and on Linux with glibc.
+				</p>
+			</div>
+			<Code
+				lang="sh"
+				code={'npm install --save-dev @dartea/cli\nnpx dartea init\nnpx dartea make src/Main.elm --output index.html'}
+			/>
+		</section>
+
+		<section>
+			<h2>What do you want to do?</h2>
+			<dl class="tasks">
+				{tasks.map(({ href, task, answer }) => (
+					<div>
+						<dt><a href={`${base}${href}`}>{task}</a></dt>
+						<dd>{answer}</dd>
+					</div>
+				))}
+			</dl>
+		</section>
+
 		<section>
 			<h2>The view becomes a template</h2>
 			<p class="lead">
@@ -79,22 +112,6 @@ const reports = verdict.kind === 'refused' ? verdict.reports : [];
 			</div>
 		</section>
 
-		<section>
-			<h2>What changes after the type checker</h2>
-			<table>
-				<thead>
-					<tr><th scope="col">In your Elm code</th><th scope="col">In the output</th></tr>
-				</thead>
-				<tbody>
-					<tr><td>A module</td><td>An ES module with <code>const</code> and arrow functions</td></tr>
-					<tr><td><code>view</code></td><td>A DOM template and the list of its holes</td></tr>
-					<tr><td><code>Task</code></td><td>An <code>async</code> function that takes an <code>AbortSignal</code></td></tr>
-					<tr><td><code>Http</code></td><td><code>fetch</code> with a timeout signal</td></tr>
-					<tr><td>Code nobody calls</td><td>Nothing. It is removed across modules and packages</td></tr>
-				</tbody>
-			</table>
-		</section>
-
 		<section class="split">
 			<div>
 				<h2>Speed on <span class="whole">js-framework-benchmark</span></h2>
@@ -107,23 +124,6 @@ const reports = verdict.kind === 'refused' ? verdict.reports : [];
 				</p>
 			</div>
 			<Bench />
-		</section>
-
-		<section class="split">
-			<div>
-				<h2>Start a project</h2>
-				<p class="lead">
-					The compiler installs from npm on macOS and on Linux with glibc. Packages come from npm too, and plain Elm packages
-					install from <code>elm.json</code>.
-				</p>
-				<p>
-					Moving an existing project? <a href={`${base}guides/coming-from-elm/`}>See what is ready and what is missing</a>
-				</p>
-			</div>
-			<Code
-				lang="sh"
-				code={'npm install --save-dev @dartea/cli\nnpx dartea init\nnpx dartea make src/Main.elm --output index.html'}
-			/>
 		</section>
 
 		<div class="closing">

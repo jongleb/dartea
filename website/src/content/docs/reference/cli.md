@@ -38,6 +38,8 @@ The extension of `--output` decides what is produced:
 | `/dev/null` | Nothing. Only type checks. |
 | anything else | A folder with one `.mjs` file per module |
 
+A page and a script need a `.elm` file as the `TARGET`. The path is relative to the folder you run the command in.
+
 With `--minify` the script has no whitespace and no comments, local names are short, and everything is wrapped in a function so only `Dartea` is global. It does not touch a folder of modules: your bundler minifies those.
 
 ## `dartea install`

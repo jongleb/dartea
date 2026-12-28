@@ -1,0 +1,28 @@
+---
+title: Examples
+description: Small programs to open, change and copy.
+---
+
+Every example opens in the playground, where you can change it, see the JavaScript and share a link to your version.
+
+| Open | What it shows |
+| --- | --- |
+| [Counter](../../playground/#example=counter) | `Browser.sandbox`, messages and `update` |
+| [TodoMVC](../../playground/#example=todomvc) | A whole application: forms, filters, a keyed list, the keyboard |
+| [Stopwatch](../../playground/#example=stopwatch) | Subscriptions and SVG |
+| [Random dice](../../playground/#example=dice) | Commands and `Random` |
+| [HTTP and JSON](../../playground/#example=http) | A request, a decoder, and what to show when it fails |
+| [Routes](../../playground/#example=routes) | Addresses parsed into a type with `Url.Parser` |
+| [Ports](../../playground/#example=ports) | Asking JavaScript for something and getting the answer |
+| [WebGL triangle](../../playground/#example=webgl) | Shaders in Elm source |
+| [A type error](../../playground/#example=mismatch) | What a compiler message looks like, and how to fix it |
+
+To run one on your machine, start a project with `npx dartea init`, paste the code into `src/Main.elm` and build it:
+
+```sh
+npx dartea make src/Main.elm --output index.html
+```
+
+## New to Elm
+
+dartea compiles the same language, so everything written for Elm applies. Start with the [official Elm guide](https://guide.elm-lang.org/) and paste its examples into the [playground](../../playground/).

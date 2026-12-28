@@ -209,27 +209,33 @@ body:has(.landing) footer {
 	font-size: 0.8rem;
 }
 
-.landing table {
-	width: 100%;
-	border-collapse: collapse;
-	text-align: start;
+.landing .tasks {
+	display: grid;
+	gap: 0 clamp(1.5rem, 4vw, 4rem);
+	margin: 0;
 }
 
-.landing th {
+.landing .tasks > div {
+	padding-block: 1rem;
+	border-top: 1px solid var(--sl-color-gray-5);
+}
+
+.landing .tasks a {
+	display: block;
+	padding-block: 0.25rem;
 	color: var(--sl-color-white);
+	font-size: 1.125rem;
 	font-weight: 600;
+	text-underline-offset: 0.25em;
+	text-decoration-color: var(--sl-color-accent);
 }
 
-.landing :is(th, td) {
-	width: 50%;
-	padding: 0.85rem 1rem 0.85rem 0;
-	border-bottom: 1px solid var(--sl-color-gray-5);
-	text-align: start;
-	vertical-align: top;
+.landing .tasks a:hover {
+	text-decoration-thickness: 2px;
 }
 
-.landing tbody tr:last-child > * {
-	border-bottom: 0;
+.landing .tasks dd {
+	margin: 0;
 }
 
 .landing .whole {
@@ -268,6 +274,10 @@ body:has(.landing) footer {
 	.landing .opening {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
 		min-height: min(44rem, calc(100dvh - var(--sl-nav-height)));
+	}
+
+	.landing .tasks {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.landing .pair {

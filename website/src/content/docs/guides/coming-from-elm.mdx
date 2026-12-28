@@ -5,6 +5,20 @@ description: What stays the same, what changes, and what is not there yet.
 
 import { Aside } from '@astrojs/starlight/components';
 
+## Try it on your project
+
+You do not have to change any code. In the folder with your `elm.json`:
+
+```sh
+npm install --save-dev @dartea/cli
+npx dartea install
+npx dartea make src/Main.elm --output /dev/null
+```
+
+`install` downloads the packages that `elm.json` names, and the last command type checks everything without writing a file. `elm.json` stays as it is, so `elm` keeps working next to dartea. If `install` stops, it names the package that cannot run here.
+
+When the check passes, change `--output` to a real file and rename the global, as below.
+
 ## The same
 
 - The language: syntax, type system, pattern matching, records, custom types, ports.
@@ -33,7 +47,7 @@ There is no `--optimize` flag: every build is optimised, and `--minify` makes th
 
 ### Build tools
 
-`vite-plugin-elm` and `elm-webpack-loader` call the `elm` binary. They do not know about dartea yet. Until they do, build with `dartea make` and point your bundler at the output.
+`vite-plugin-elm` and `elm-webpack-loader` call the `elm` binary. They do not know about dartea yet. Use the [small Vite plugin](../vite/) from this site, or build with `dartea make` first and import the script.
 
 ### Projects and packages
 

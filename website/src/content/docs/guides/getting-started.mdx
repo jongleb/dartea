@@ -86,7 +86,7 @@ The extension of `--output` decides what you get.
     ```sh
     npx dartea make src --output build
     ```
-    One `.mjs` file per Elm module, for bundlers and for setups that load modules natively.
+    One `.mjs` file per Elm module, for [calling Elm functions from JavaScript](../javascript/#call-elm-functions-from-javascript). A program with a `view` needs a page or a script.
   </TabItem>
   <TabItem label="Only check">
     ```sh
@@ -104,15 +104,7 @@ npx dartea make src/Main.elm --output app.js --minify
 
 ## Ports and flags
 
-They work as in Elm. The global object is called `Dartea`, not `Elm`:
-
-```js
-const app = Dartea.Main.init({ flags: JSON.parse(localStorage.getItem("state")) });
-
-app.ports.save.subscribe((state) => {
-  localStorage.setItem("state", JSON.stringify(state));
-});
-```
+They work as in Elm. The global object is called `Dartea`, not `Elm`. [Talk to JavaScript](../javascript/) has a complete program.
 
 ## Licences in the output
 
@@ -120,5 +112,7 @@ Many modules of the standard library come from Elm's own packages, such as `elm/
 
 ## Next
 
+- [Examples](../examples/): programs to open and change.
+- [Use with Vite](../vite/): reload on save.
 - [Packages](../packages/): add a dependency, publish your own.
 - [Coming from Elm](../coming-from-elm/): what to change in an existing project.

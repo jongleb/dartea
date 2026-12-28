@@ -12,7 +12,6 @@
 	--sl-color-black: #0e131c;
 	--dt-action: #22c597;
 	--dt-on-action: #06211a;
-	--dt-grad: linear-gradient(120deg, #3ee0b0 0%, #1f8bff 100%);
 	--sl-font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--sl-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -85,7 +84,7 @@
 }
 
 .bench-row.ours .bench-bar {
-	background: var(--dt-grad);
+	background: var(--dt-action);
 }
 
 .bench-row.ours {
