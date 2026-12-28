@@ -267,16 +267,28 @@ index : Int -> Decoder a -> Decoder a
 index wanted decoder =
     Decoder
         (\input ->
-            if isArray input && wanted < rawLength input then
+            if not (isArray input) then
+                Err (Failure "Expecting an ARRAY" input)
+
+            else if wanted >= rawLength input then
+                Err
+                    (Failure
+                        ("Expecting a LONGER array. Need index "
+                            ++ String.fromInt wanted
+                            ++ " but only see "
+                            ++ String.fromInt (rawLength input)
+                            ++ " entries"
+                        )
+                        input
+                    )
+
+            else
                 case run decoder (rawIndex wanted input) of
                     Ok given ->
                         Ok given
 
                     Err error ->
                         Err (Index wanted error)
-
-            else
-                Err (Failure "Expecting a longer ARRAY" input)
         )
 
 
@@ -339,7 +351,7 @@ keyValuePairs : Decoder a -> Decoder (List ( String, a ))
 keyValuePairs decoder =
     Decoder
         (\input ->
-            if isObject input then
+            if isObject input && not (isArray input) then
                 pairs decoder input (rawKeys input) []
 
             else

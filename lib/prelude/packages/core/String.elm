@@ -12,6 +12,7 @@ module String exposing
     )
 
 import Basics exposing (..)
+import Bitwise
 import Char
 import List
 import Maybe exposing (Maybe(..))
@@ -73,7 +74,12 @@ repeatHelp n chunk result =
         result
 
     else
-        repeatHelp (n - 1) chunk (append result chunk)
+        repeatHelp (Bitwise.shiftRightBy 1 n) (append chunk chunk) <|
+            if Bitwise.and n 1 == 0 then
+                result
+
+            else
+                append result chunk
 
 
 concat : List String -> String
@@ -102,12 +108,22 @@ isSpace char =
         code =
             Char.toCode char
     in
-    code == 32 || code == 10 || code == 13 || code == 9
+    if code < 0xA0 then
+        code == 32 || (9 <= code && code <= 13)
+
+    else
+        List.member code [ 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF ]
+            || (0x2000 <= code && code <= 0x200A)
 
 
 words : String -> List String
 words text =
-    List.filter (\chunk -> chunk /= "") (List.foldr wordStep [ "" ] (toList text))
+    case List.filter (\chunk -> chunk /= "") (List.foldr wordStep [ "" ] (toList text)) of
+        [] ->
+            [ "" ]
+
+        chunks ->
+            chunks
 
 
 wordStep : Char -> List String -> List String
@@ -126,7 +142,7 @@ wordStep letter chunks =
 
 lines : String -> List String
 lines text =
-    split "\n" (replace "\u{000D}\n" "\n" text)
+    split "\n" (replace "\u{000D}" "\n" (replace "\u{000D}\n" "\n" text))
 
 
 clampIndex : Int -> Int -> Int
@@ -343,13 +359,13 @@ all isGood text =
 
 
 toUpper : String -> String
-toUpper text =
-    map Char.toUpper text
+toUpper =
+    Elm.Kernel.String.toUpper
 
 
 toLower : String -> String
-toLower text =
-    map Char.toLower text
+toLower =
+    Elm.Kernel.String.toLower
 
 
 padLeft : Int -> Char -> String -> String
@@ -372,30 +388,16 @@ pad n char text =
         (append text (repeat (floor half) (fromChar char)))
 
 
-dropSpaces : List Char -> List Char
-dropSpaces chars =
-    case chars of
-        [] ->
-            []
-
-        char :: rest ->
-            if isSpace char then
-                dropSpaces rest
-
-            else
-                chars
-
-
 trimLeft : String -> String
-trimLeft text =
-    fromList (dropSpaces (toList text))
+trimLeft =
+    Elm.Kernel.String.trimLeft
 
 
 trimRight : String -> String
-trimRight text =
-    fromList (List.reverse (dropSpaces (List.reverse (toList text))))
+trimRight =
+    Elm.Kernel.String.trimRight
 
 
 trim : String -> String
-trim text =
-    trimLeft (trimRight text)
+trim =
+    Elm.Kernel.String.trim

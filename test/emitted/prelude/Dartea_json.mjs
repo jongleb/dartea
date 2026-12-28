@@ -5,7 +5,7 @@ const $$Json$isInt = (value) => Number.isInteger(value);
 const $$Json$isNull = (value) => value === null;
 const $$Json$isArray = (value) => Array.isArray(value);
 const $$Json$isObject = (value) =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === "object" && value !== null;
 const $$Json$hasField = (name, value) => name in value;
 const $$Json$unsafeField = (name, value) => value[name];
 const $$Json$length = (value) => value.length;
@@ -35,10 +35,12 @@ const $$Json$problem = (text) => {
     return error.message;
   }
 };
-const $$Json$emptyArray = [];
-const $$Json$pushed = (item, array) => [...array, item];
-const $$Json$emptyObject = {};
-const $$Json$withField = (name, value, object) => ({ ...object, [name]: value });
+const $$Json$array = (items) => {
+  const array = [];
+  for (let rest = items; rest !== 0; rest = rest.tl) array.push(rest.hd);
+  return array;
+};
+const $$Json$record = (pairs) => Object.fromEntries($$Json$array(pairs));
 
 export {
   $$Json$isString,
@@ -58,8 +60,6 @@ export {
   $$Json$isValid,
   $$Json$unsafeParse,
   $$Json$problem,
-  $$Json$emptyArray,
-  $$Json$pushed,
-  $$Json$emptyObject,
-  $$Json$withField,
+  $$Json$array,
+  $$Json$record,
 };

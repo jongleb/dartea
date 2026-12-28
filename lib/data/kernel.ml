@@ -9,6 +9,11 @@ type unary =
   | String_to_float_unsafe
   | String_to_list
   | String_from_list
+  | String_to_upper
+  | String_to_lower
+  | String_trim
+  | String_trim_left
+  | String_trim_right
   | Basics_to_float
   | Basics_round
   | Basics_floor
@@ -89,6 +94,11 @@ let origin = function
   | Unary String_to_float_unsafe -> string "toFloatUnsafe"
   | Unary String_to_list -> string "toList"
   | Unary String_from_list -> string "fromList"
+  | Unary String_to_upper -> string "toUpper"
+  | Unary String_to_lower -> string "toLower"
+  | Unary String_trim -> string "trim"
+  | Unary String_trim_left -> string "trimLeft"
+  | Unary String_trim_right -> string "trimRight"
   | Unary Basics_to_float -> basics "toFloat"
   | Unary Basics_round -> basics "round"
   | Unary Basics_floor -> basics "floor"

@@ -116,10 +116,8 @@ let table =
     (Json, Kernel_module.Json, "isValid", 1);
     (Json, Kernel_module.Json, "unsafeParse", 1);
     (Json, Kernel_module.Json, "problem", 1);
-    (Json, Kernel_module.Json, "emptyArray", 0);
-    (Json, Kernel_module.Json, "pushed", 2);
-    (Json, Kernel_module.Json, "emptyObject", 0);
-    (Json, Kernel_module.Json, "withField", 3);
+    (Json, Kernel_module.Json, "array", 1);
+    (Json, Kernel_module.Json, "record", 1);
     (Parser, Kernel_module.Parser, "isSubString", 5);
     (Parser, Kernel_module.Parser, "isSubChar", 3);
     (Parser, Kernel_module.Parser, "isAsciiCode", 3);

@@ -1,6 +1,7 @@
 import * as Dartea_runtime from "./Dartea_runtime.mjs";
 import * as Dartea_json from "./Dartea_json.mjs";
 import * as $$Array from "./Array.mjs";
+import * as Basics from "./Basics.mjs";
 import * as Char from "./Char.mjs";
 import * as Dict from "./Dict.mjs";
 import * as Json$Encode from "./Json.Encode.mjs";
@@ -103,20 +104,24 @@ const field = (name, decoder$3) => Decoder(input$7 => {
 });
 const at = (names, decoder$4) => List.foldr(field, decoder$4, names);
 const index = (wanted, decoder$5) => Decoder(input$8 => {
-  if (Dartea_json.$$Json$isArray(input$8) && (wanted < Dartea_json.$$Json$length(input$8))) {
-    let $s7;
-    const decode$8 = decoder$5._0;
-    $s7 = decode$8(Dartea_json.$$Json$unsafeIndex(wanted, input$8));
-    switch ($s7.TAG) {
-      case "Ok":
-        const given$5 = $s7._0;
-        return Result.Ok(given$5);
-      case "Err":
-        const error$3 = $s7._0;
-        return Result.Err(Index(wanted, error$3));
-    }
+  if (Basics.not(Dartea_json.$$Json$isArray(input$8))) {
+    return Result.Err(Failure("Expecting an ARRAY", input$8));
   } else {
-    return Result.Err(Failure("Expecting a longer ARRAY", input$8));
+    if (wanted >= Dartea_json.$$Json$length(input$8)) {
+      return Result.Err(Failure("Expecting a LONGER array. Need index " + ($$String.fromInt(wanted) + (" but only see " + ($$String.fromInt(Dartea_json.$$Json$length(input$8)) + " entries"))), input$8));
+    } else {
+      let $s7;
+      const decode$8 = decoder$5._0;
+      $s7 = decode$8(Dartea_json.$$Json$unsafeIndex(wanted, input$8));
+      switch ($s7.TAG) {
+        case "Ok":
+          const given$5 = $s7._0;
+          return Result.Ok(given$5);
+        case "Err":
+          const error$3 = $s7._0;
+          return Result.Err(Index(wanted, error$3));
+      }
+    }
   }
 });
 const firstFailure = (decoder$6, input$9, at_, last, lastError) => {
@@ -211,7 +216,7 @@ const pairs = (decoder$9, input$12, keys, collected$1) => {
   }
 };
 const keyValuePairs = decoder$10 => Decoder(input$13 => {
-  if (Dartea_json.$$Json$isObject(input$13)) {
+  if (Dartea_json.$$Json$isObject(input$13) && Basics.not(Dartea_json.$$Json$isArray(input$13))) {
     return pairs(decoder$10, input$13, Dartea_json.$$Json$keys(input$13), 0);
   } else {
     return Result.Err(Failure("Expecting an OBJECT", input$13));

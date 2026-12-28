@@ -17,10 +17,10 @@ let expected =
     "currying 18/18 declarations, 1363/1363 bytes";
     "elm_code 129/129 declarations, 23141/23141 bytes";
     "fib 4/4 declarations, 719/719 bytes";
-    "http 130/135 declarations, 24430/24736 bytes";
+    "http 128/133 declarations, 24232/24538 bytes";
     "spa 125/130 declarations, 34442/34748 bytes";
-    "todomvc 162/162 declarations, 30996/30996 bytes";
-    "webgl 132/132 declarations, 36427/36427 bytes";
+    "todomvc 155/155 declarations, 30099/30099 bytes";
+    "webgl 122/122 declarations, 35093/35093 bytes";
   ]
 
 let test_playgrounds _ =

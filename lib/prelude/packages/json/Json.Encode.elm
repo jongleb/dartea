@@ -1,9 +1,11 @@
 module Json.Encode exposing
-    ( Value, bool, encode, float, int, list, null, object, string )
+    ( Value, array, bool, dict, encode, float, int, list, null, object, set, string )
 
+import Array exposing (Array)
 import Basics exposing (..)
+import Dict exposing (Dict)
 import List
-import Tuple
+import Set exposing (Set)
 
 
 type Value
@@ -37,19 +39,27 @@ null =
 
 list : (a -> Value) -> List a -> Value
 list encoder items =
-    List.foldl (\item built -> Elm.Kernel.Json.pushed (encoder item) built)
-        Elm.Kernel.Json.emptyArray
-        items
+    Elm.Kernel.Json.array (List.map encoder items)
+
+
+array : (a -> Value) -> Array a -> Value
+array encoder items =
+    list encoder (Array.toList items)
+
+
+set : (a -> Value) -> Set a -> Value
+set encoder items =
+    list encoder (Set.toList items)
 
 
 object : List ( String, Value ) -> Value
-object pairs =
-    List.foldl
-        (\pair built ->
-            Elm.Kernel.Json.withField (Tuple.first pair) (Tuple.second pair) built
-        )
-        Elm.Kernel.Json.emptyObject
-        pairs
+object =
+    Elm.Kernel.Json.record
+
+
+dict : (k -> String) -> (v -> Value) -> Dict k v -> Value
+dict toKey toValue dictionary =
+    object (List.map (\( key, value ) -> ( toKey key, toValue value )) (Dict.toList dictionary))
 
 
 encode : Int -> Value -> String

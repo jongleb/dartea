@@ -1,12 +1,21 @@
 import * as Dartea_json from "./Dartea_json.mjs";
+import * as $$Array from "./Array.mjs";
+import * as Dict from "./Dict.mjs";
 import * as List from "./List.mjs";
-import * as Tuple from "./Tuple.mjs";
+import * as $$Set from "./Set.mjs";
 const string = Dartea_json.$$Json$identity;
 const $$int = Dartea_json.$$Json$identity;
 const $$float = Dartea_json.$$Json$identity;
 const bool = Dartea_json.$$Json$identity;
 const $$null = Dartea_json.$$Json$unsafeParse("null");
-const list = (encoder, items) => List.foldl((item, built) => Dartea_json.$$Json$pushed(encoder(item), built), Dartea_json.$$Json$emptyArray, items);
-const object = pairs => List.foldl((pair, built$1) => Dartea_json.$$Json$withField(Tuple.first(pair), Tuple.second(pair), built$1), Dartea_json.$$Json$emptyObject, pairs);
+const list = (encoder, items) => Dartea_json.$$Json$array(List.map(encoder, items));
+const array = (encoder$1, items$1) => Dartea_json.$$Json$array(List.map(encoder$1, $$Array.toList(items$1)));
+const set = (encoder$2, items$2) => Dartea_json.$$Json$array(List.map(encoder$2, $$Set.toList(items$2)));
+const object = Dartea_json.$$Json$record;
+const dict = (toKey, toValue, dictionary) => Dartea_json.$$Json$record(List.map($p0 => {
+  const key = $p0[0];
+  const value = $p0[1];
+  return [toKey(key), toValue(value)];
+}, Dict.toList(dictionary)));
 const encode = Dartea_json.$$Json$stringify;
-export { bool, encode, $$float, $$int, list, $$null, object, string };
+export { array, bool, dict, encode, $$float, $$int, list, $$null, object, set, string };

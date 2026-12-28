@@ -1,5 +1,6 @@
 import * as Dartea_runtime from "./Dartea_runtime.mjs";
 import * as Basics from "./Basics.mjs";
+import * as Bitwise from "./Bitwise.mjs";
 import * as Char from "./Char.mjs";
 import * as List from "./List.mjs";
 import * as Maybe from "./Maybe.mjs";
@@ -17,9 +18,9 @@ const repeatHelp = (n, chunk, result) => {
     if (n <= 0) {
       return result;
     } else {
-      const $s1 = n - 1;
-      const $s2 = chunk;
-      const $s3 = append(result, chunk);
+      const $s1 = Bitwise.shiftRightBy(1, n);
+      const $s2 = append(chunk, chunk);
+      const $s3 = (Bitwise.and(n, 1) === 0) ? result : append(result, chunk);
       n = $s1;
       chunk = $s2;
       result = $s3;
@@ -41,7 +42,11 @@ const join = (sep, chunks$1) => {
 const replace = (before, after, text$2) => join(after, split(before, text$2));
 const isSpace = $$char => {
   const code = Char.toCode($$char);
-  return (code === 32) || ((code === 10) || ((code === 13) || (code === 9)));
+  if (code < 160) {
+    return (code === 32) || ((9 <= code) && (code <= 13));
+  } else {
+    return List.member(code, { hd: 160, tl: { hd: 5760, tl: { hd: 8232, tl: { hd: 8233, tl: { hd: 8239, tl: { hd: 8287, tl: { hd: 12288, tl: { hd: 65279, tl: 0 } } } } } } } }) || ((8192 <= code) && (code <= 8202));
+  }
 };
 const wordStep = (letter, chunks$2) => {
   if (isSpace(letter)) {
@@ -56,12 +61,20 @@ const wordStep = (letter, chunks$2) => {
     }
   }
 };
-const words = text$3 => List.filter(chunk$3 => chunk$3 !== "", List.foldr(wordStep, { hd: "", tl: 0 }, toList(text$3)));
-const lines = text$4 => split("\n", join("\n", split("\r\n", text$4)));
+const words = text$3 => {
+  const $s4 = List.filter(chunk$3 => chunk$3 !== "", List.foldr(wordStep, { hd: "", tl: 0 }, toList(text$3)));
+  if ($s4 === 0) {
+    return { hd: "", tl: 0 };
+  } else {
+    const chunks$3 = $s4;
+    return chunks$3;
+  }
+};
+const lines = text$4 => split("\n", join("\n", split("\r", join("\n", split("\r\n", text$4)))));
 const clampIndex = (index, size) => {
   if (index < 0) {
-    const $s4 = size + index;
-    return (0 > $s4) ? 0 : $s4;
+    const $s5 = size + index;
+    return (0 > $s5) ? 0 : $s5;
   } else {
     return (index < size) ? index : size;
   }
@@ -87,8 +100,8 @@ const right = (n$3, text$7) => {
   if (n$3 < 1) {
     return "";
   } else {
-    const $s5 = length(text$7) - n$3;
-    return dropLeftBy((0 > $s5) ? 0 : $s5, text$7);
+    const $s6 = length(text$7) - n$3;
+    return dropLeftBy((0 > $s6) ? 0 : $s6, text$7);
   }
 };
 const dropLeft = (n$4, text$8) => {
@@ -102,8 +115,8 @@ const dropRight = (n$5, text$9) => {
   if (n$5 < 1) {
     return text$9;
   } else {
-    const $s6 = length(text$9) - n$5;
-    return takeLeft((0 > $s6) ? 0 : $s6, text$9);
+    const $s7 = length(text$9) - n$5;
+    return takeLeft((0 > $s7) ? 0 : $s7, text$9);
   }
 };
 const contains = (needle, text$10) => {
@@ -115,21 +128,21 @@ const contains = (needle, text$10) => {
 };
 const startsWith = (prefix, text$11) => left(length(prefix), text$11) === prefix;
 const endsWith = (suffix, text$12) => right(length(suffix), text$12) === suffix;
-const indexesHelp = (size$2, position, chunks$3, found) => {
+const indexesHelp = (size$2, position, chunks$4, found) => {
   while (true) {
-    if (chunks$3 === 0) {
+    if (chunks$4 === 0) {
       return List.reverse(found);
     } else {
-      const chunk$4 = chunks$3.hd;
-      const rest$2 = chunks$3.tl;
-      const $s7 = size$2;
-      const $s8 = (position + size$2) + length(chunk$4);
-      const $s9 = rest$2;
-      const $s10 = { hd: position, tl: found };
-      size$2 = $s7;
-      position = $s8;
-      chunks$3 = $s9;
-      found = $s10;
+      const chunk$4 = chunks$4.hd;
+      const rest$2 = chunks$4.tl;
+      const $s8 = size$2;
+      const $s9 = (position + size$2) + length(chunk$4);
+      const $s10 = rest$2;
+      const $s11 = { hd: position, tl: found };
+      size$2 = $s8;
+      position = $s9;
+      chunks$4 = $s10;
+      found = $s11;
       continue;
     }
   }
@@ -138,12 +151,12 @@ const indexes = (needle$1, text$13) => {
   if (needle$1 === "") {
     return 0;
   } else {
-    const $s11 = split(needle$1, text$13);
-    if ($s11 === 0) {
+    const $s12 = split(needle$1, text$13);
+    if ($s12 === 0) {
       return 0;
     } else {
-      const first$1 = $s11.hd;
-      const rest$3 = $s11.tl;
+      const first$1 = $s12.hd;
+      const rest$3 = $s12.tl;
       return indexesHelp(length(needle$1), length(first$1), rest$3, 0);
     }
   }
@@ -172,12 +185,12 @@ const fromFloat = x => String(x);
 const fromChar = $$char$1 => fromList({ hd: $$char$1, tl: 0 });
 const cons = ($$char$2, text$17) => append(fromList({ hd: $$char$2, tl: 0 }), text$17);
 const uncons = text$18 => {
-  const $s12 = toList(text$18);
-  if ($s12 === 0) {
+  const $s13 = toList(text$18);
+  if ($s13 === 0) {
     return Maybe.Nothing;
   } else {
-    const $$char$3 = $s12.hd;
-    const rest$4 = $s12.tl;
+    const $$char$3 = $s13.hd;
+    const rest$4 = $s13.tl;
     return Maybe.Just([$$char$3, fromList(rest$4)]);
   }
 };
@@ -187,32 +200,15 @@ const foldl = (func$1, acc$1, text$21) => List.foldl(func$1, acc$1, toList(text$
 const foldr = (func$2, acc$2, text$22) => List.foldr(func$2, acc$2, toList(text$22));
 const any = (isGood$1, text$23) => List.any(isGood$1, toList(text$23));
 const all = (isGood$2, text$24) => List.all(isGood$2, toList(text$24));
-const toUpper = text$25 => fromList(List.map(Char.toUpper, toList(text$25)));
-const toLower = text$26 => fromList(List.map(Char.toLower, toList(text$26)));
-const padLeft = (n$6, $$char$4, text$27) => append(repeatHelp(n$6 - length(text$27), fromList({ hd: $$char$4, tl: 0 }), ""), text$27);
-const padRight = (n$7, $$char$5, text$28) => append(text$28, repeatHelp(n$7 - length(text$28), fromList({ hd: $$char$5, tl: 0 }), ""));
-const pad = (n$8, $$char$6, text$29) => {
-  const half = Basics.toFloat(n$8 - length(text$29)) / 2;
-  return append(repeatHelp(Basics.ceiling(half), fromList({ hd: $$char$6, tl: 0 }), ""), append(text$29, repeatHelp(Basics.floor(half), fromList({ hd: $$char$6, tl: 0 }), "")));
+const toUpper = x => x.toUpperCase();
+const toLower = x => x.toLowerCase();
+const padLeft = (n$6, $$char$4, text$25) => append(repeatHelp(n$6 - length(text$25), fromList({ hd: $$char$4, tl: 0 }), ""), text$25);
+const padRight = (n$7, $$char$5, text$26) => append(text$26, repeatHelp(n$7 - length(text$26), fromList({ hd: $$char$5, tl: 0 }), ""));
+const pad = (n$8, $$char$6, text$27) => {
+  const half = Basics.toFloat(n$8 - length(text$27)) / 2;
+  return append(repeatHelp(Basics.ceiling(half), fromList({ hd: $$char$6, tl: 0 }), ""), append(text$27, repeatHelp(Basics.floor(half), fromList({ hd: $$char$6, tl: 0 }), "")));
 };
-const dropSpaces = chars => {
-  while (true) {
-    if (chars === 0) {
-      return 0;
-    } else {
-      const $$char$7 = chars.hd;
-      const rest$5 = chars.tl;
-      if (isSpace($$char$7)) {
-        const $s13 = rest$5;
-        chars = $s13;
-        continue;
-      } else {
-        return chars;
-      }
-    }
-  }
-};
-const trimLeft = text$30 => fromList(dropSpaces(toList(text$30)));
-const trimRight = text$31 => fromList(List.reverse(dropSpaces(List.reverse(toList(text$31)))));
-const trim = text$32 => fromList(dropSpaces(toList(trimRight(text$32))));
+const trimLeft = x => x.trimStart();
+const trimRight = x => x.trimEnd();
+const trim = x => x.trim();
 export { all, any, append, concat, cons, contains, dropLeft, dropRight, endsWith, filter, foldl, foldr, fromChar, fromFloat, fromInt, fromList, indexes, indices, isEmpty, join, left, length, lines, map, pad, padLeft, padRight, repeat, replace, reverse, right, slice, split, startsWith, toFloat, toInt, toList, toLower, toUpper, trim, trimLeft, trimRight, uncons, words };

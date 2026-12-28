@@ -41,7 +41,7 @@ let expected =
     "Html.Split 1/1";
     "Http 30/37";
     "Json.Decode 35/35";
-    "Json.Encode 9/12";
+    "Json.Encode 12/12";
     "List 37/37";
     "Math.Matrix4 26/26";
     "Math.Vector2 19/19";

@@ -47,8 +47,11 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   | Basics_not -> J.Unary { op = J.Not; arg = subject }
   | Char_to_code -> runtime Runtime.char_to_code [ subject ]
   | Char_from_code -> runtime Runtime.char_from_code [ subject ]
-  | Char_to_upper -> method_call subject "toUpperCase" []
-  | Char_to_lower -> method_call subject "toLowerCase" []
+  | String_trim -> method_call subject "trim" []
+  | String_trim_left -> method_call subject "trimStart" []
+  | String_trim_right -> method_call subject "trimEnd" []
+  | String_to_upper | Char_to_upper -> method_call subject "toUpperCase" []
+  | String_to_lower | Char_to_lower -> method_call subject "toLowerCase" []
   | Bitwise_complement -> J.Unary { op = J.BitNot; arg = subject }
   | Debug_to_string -> runtime Runtime.debug_to_string [ subject ]
   | Debug_todo -> runtime Runtime.debug_todo [ subject ]
