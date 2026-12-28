@@ -19,16 +19,18 @@
 - **Your packages come along.** dartea reads `elm.json` and installs what it names.
 - **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
 
-## Write plain code. Only the holes change
+## One click should not redo the page
+
+Someone adds a tea to the cart. Two things on the page change: the count and the total. The rest is the same as before, so why make it again?
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="The code of a small shop and its page after you add Mint to the cart. From plain code a virtual DOM makes all 11 pieces of the page again. With lazy added by hand it makes 5. From the same plain code dartea makes 2, the ones in the holes." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="One view function draws a small shop, and someone adds Mint to the cart. A virtual DOM makes all 11 pieces of the page again. dartea makes 2: cart.count and cart.total go straight to their holes. With lazy added by hand a virtual DOM makes 5." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-A **hole** is a spot on the page that can change. The compiler finds the holes in your `view` before the app runs, so after a click only their values are made again. With a virtual DOM you get close to that by hand, wrapping parts of the page in `lazy` or `memo`. Here you write nothing extra. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+A **hole** is a spot on the page that can change. dartea finds the holes when it compiles your `view`, and ties each one to its value. After a click it fills those holes and leaves the rest alone. You write plain code, with no `lazy` or `memo`. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 

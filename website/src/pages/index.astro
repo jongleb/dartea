@@ -91,22 +91,24 @@ const tasks = [
 		</section>
 
 		<section>
-			<h2>Write plain code. Only the holes change</h2>
+			<h2>One click should not redo the page</h2>
 			<p class="lead">
-				A <strong>hole</strong> is a spot on the page that can change. The compiler finds the holes in your <code>view</code> before
-				the app runs, so after a click only their values are made again.
+				Someone adds a tea to the cart. Two things on the page change: the count and the total. The rest is the same as before, so why
+				make it again?
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="2350" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1180" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
-					height="806"
-					alt="The code of a small shop and its page after you add Mint to the cart. From plain code a virtual DOM makes all 11 pieces of the page again. With lazy added by hand it makes 5. From the same plain code dartea makes 2, the ones in the holes."
+					height="694"
+					alt="One view function draws a small shop, and someone adds Mint to the cart. A virtual DOM makes all 11 pieces of the page again. dartea makes 2: cart.count and cart.total go straight to their holes. With lazy added by hand a virtual DOM makes 5."
 				/>
 			</picture>
 			<p class="lead">
-				With a virtual DOM you get close to that by hand, wrapping parts of the page in <code>lazy</code> or <code>memo</code>. Here you write nothing extra.
+				A <strong>hole</strong> is a spot on the page that can change. dartea finds the holes when it compiles your <code>view</code>,
+				and ties each one to its value. After a click it fills those holes and leaves the rest alone. You write plain code, with
+				no <code>lazy</code> or <code>memo</code>.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>
