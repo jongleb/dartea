@@ -22,7 +22,7 @@ let source_of ~module_name (compiled : Dartea.Compiler.artifact list) =
   |> String.concat ""
 
 let evaluate ~(compiled : Dartea.Compiler.artifact list) ~expr =
-  let directory = Filename.temp_dir "dartea" "" in
+  let directory = Sample.folder () in
   List.iter
     (fun (file : Dartea.Delivery.file) ->
       let out = open_out (Filename.concat directory file.path) in
