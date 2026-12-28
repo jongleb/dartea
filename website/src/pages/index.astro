@@ -97,18 +97,18 @@ const tasks = [
 				make it again?
 			</p>
 			<picture class="difference">
-				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1180" />
+				<source media="(max-width: 45rem)" srcset={`${base}brand/what-changed-narrow.svg`} width="640" height="1530" />
 				<img
 					src={`${base}brand/what-changed.svg`}
 					width="1240"
-					height="694"
-					alt="One view function draws a small shop, and someone adds Mint to the cart. A virtual DOM makes all 11 pieces of the page again. dartea makes 2: cart.count and cart.total go straight to their holes. With lazy added by hand a virtual DOM makes 5."
+					height="716"
+					alt="Someone adds Mint to the cart, so only the count and the total change. A virtual DOM makes all 11 pieces of the page again, or 5 if you add lazy by hand. From the plain code dartea makes 2: cart.count and cart.total go straight to their holes."
 				/>
 			</picture>
 			<p class="lead">
 				A <strong>hole</strong> is a spot on the page that can change. dartea finds the holes when it compiles your <code>view</code>,
-				and ties each one to its value. After a click it fills those holes and leaves the rest alone. You write plain code, with
-				no <code>lazy</code> or <code>memo</code>.
+				and ties each one to its value. After a click it fills those holes and leaves the rest alone. A virtual DOM can skip
+				parts of the page too, but you have to mark them yourself with <code>lazy</code> or <code>memo</code>. Here you write plain code.
 			</p>
 			<p><a href={`${base}guides/how-it-works/`}>Read how it works</a></p>
 		</section>

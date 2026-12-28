@@ -26,11 +26,11 @@ Someone adds a tea to the cart. Two things on the page change: the count and the
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="One view function draws a small shop, and someone adds Mint to the cart. A virtual DOM makes all 11 pieces of the page again. dartea makes 2: cart.count and cart.total go straight to their holes. With lazy added by hand a virtual DOM makes 5." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
+    <img alt="Someone adds Mint to the cart, so only the count and the total change. A virtual DOM makes all 11 pieces of the page again, or 5 if you add lazy by hand. From the plain code dartea makes 2: cart.count and cart.total go straight to their holes." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
   </picture>
 </p>
 
-A **hole** is a spot on the page that can change. dartea finds the holes when it compiles your `view`, and ties each one to its value. After a click it fills those holes and leaves the rest alone. You write plain code, with no `lazy` or `memo`. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+A **hole** is a spot on the page that can change. dartea finds the holes when it compiles your `view`, and ties each one to its value. After a click it fills those holes and leaves the rest alone. A virtual DOM can skip parts of the page too, but you have to mark them yourself with `lazy` or `memo`. Here you write plain code. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
