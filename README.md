@@ -24,11 +24,11 @@
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates-narrow.svg">
-    <img alt="The fixed part of a view is built once. The number is tied to its place on the page, so a new number goes straight there." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates.svg" width="100%">
+    <img alt="Three steps. You write a view in Elm syntax. dartea makes a page once, with a hole for the value. A click fills the hole and nothing else moves." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/how-it-updates.svg" width="100%">
   </picture>
 </p>
 
-The compiler reads your `view` and tells the fixed parts from the values. The fixed parts are built once. Each value is tied to its own place on the page, so when 12 becomes 13, dartea writes one text and touches nothing else. A virtual DOM would build 6 nodes and compare 6 to find that same number. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
+The compiler reads your `view` and sees what can change and what cannot. When 12 becomes 13, dartea writes that one text. A virtual DOM would build 6 nodes and compare 6 to find that same number. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
 ## Quick start
 
