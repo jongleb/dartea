@@ -385,6 +385,31 @@ answers model =
     (fun orders -> { before = [ source (fields, fields, fields) ]; after = [ source orders ] })
     (Gen.triple (Gen.shuffle_list fields) (Gen.shuffle_list fields) (Gen.shuffle_list fields))
 
+let gen_long_list =
+  let gen_item =
+    Gen.oneof
+      [
+        Gen.map (Printf.sprintf "[ %d ]") Gen.nat_small;
+        Gen.map (Printf.sprintf "[ model, %d ]") Gen.nat_small;
+        Gen.return "[]";
+      ]
+  in
+  let source written =
+    Source.answers
+      (Printf.sprintf
+         "module Answers exposing (answers)\n\n\nitems : Int -> List (List Int)\nitems model =\n    %s\n\n\nanswers : Int -> String\nanswers model =\n    String.join \";\" (List.map (List.map String.fromInt >> String.join \",\") (items model))\n"
+         written)
+  in
+  let literal items = Printf.sprintf "[ %s ]" (String.concat ", " items) in
+  let rec pieces = function
+    | [] -> []
+    | items -> literal (List.take 20 items) :: pieces (List.drop 20 items)
+  in
+  let open Gen in
+  let* size = oneof [ int_range 1 130; int_range 2000 6000 ] in
+  let+ items = list_size (return size) gen_item and+ turn = oneof_list [ Fun.id; (fun { before; after } -> { before = after; after = before }) ] in
+  turn { before = [ source (literal items) ]; after = [ source (Printf.sprintf "List.concat [ %s ]" (String.concat ", " (pieces items))) ] }
+
 let a_file_nobody_imports_changes_nothing =
   let main =
     {
@@ -433,5 +458,6 @@ let suite =
       changes_nothing "helpers in a module of their own change nothing" gen_new_module;
       changes_nothing "a call in tail position means what it means as an argument" gen_tail_call;
       changes_nothing "the order of record fields changes nothing" gen_field_order;
+      changes_nothing "a list of any length is the list of its pieces" (Gen.no_shrink gen_long_list);
       a_file_nobody_imports_changes_nothing;
     ]

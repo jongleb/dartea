@@ -40,6 +40,7 @@ module Helper = struct
     | String_is_int [@rename "$$stringIsInt"]
     | String_is_float [@rename "$$stringIsFloat"]
     | String_from_list [@rename "$$stringFromList"]
+    | List_of [@rename "$$listOf"]
     | List_map [@rename "$$listMap"]
     | List_indexed_map [@rename "$$listIndexedMap"]
     | List_filter [@rename "$$listFilter"]
@@ -160,6 +161,7 @@ let block = "block"
 let port_label = "port"
 let port_where name = port_label ^ " " ^ name
 let widest_apply = 9
+let deepest_list = 64
 let files = List.map (fun file -> (File.to_string file, File.source file)) File.all
 
 let exports =

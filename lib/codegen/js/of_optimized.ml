@@ -37,10 +37,8 @@ let applied_spine ~fn ~arg =
   let callee, arguments = O.Expr.spine fn in
   (callee, arguments @ [ arg ])
 
-let rec list_to_cons_cells = function
-  | [] -> J.int 0
-  | hd :: tl ->
-      J.Object [ J.Field (Runtime.Field.to_string Head, hd); J.Field (Runtime.Field.to_string Tail, list_to_cons_cells tl) ]
+let cell head tail =
+  J.Object [ J.Field (Runtime.Field.to_string Head, head); J.Field (Runtime.Field.to_string Tail, tail) ]
 
 let fold_emit (f : 'a -> J.stmt list * 'b) (items : 'a list) :
     J.stmt list * 'b list =
@@ -175,11 +173,13 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
       (ss, J.Object members)
   | O.Expr.Expr_list es ->
       let ss, vs = emit_values env es in
-      (ss, list_to_cons_cells vs)
+      ( ss,
+        if List.compare_length_with vs Runtime.deepest_list > 0 then Of_kernel.runtime List_of [ J.Array vs ]
+        else List.fold_right cell vs (J.int 0) )
   | O.Expr.Expr_cons { head; tail } ->
       let sh, eh = emit_value env head in
       let st, et = emit_value env tail in
-      (sh @ st, J.Object [ J.Field (Runtime.Field.to_string Head, eh); J.Field (Runtime.Field.to_string Tail, et) ])
+      (sh @ st, cell eh et)
   | O.Expr.Expr_tuple items ->
       let ss, vs = emit_values env items in
       (ss, J.Array vs)

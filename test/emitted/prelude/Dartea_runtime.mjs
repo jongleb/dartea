@@ -221,6 +221,7 @@ export {
   $$apply6,
   $$apply7,
   $$apply8,
+  $$listOf,
   $$listMap,
   $$listIndexedMap,
   $$listFilter,
