@@ -54,6 +54,7 @@ let suite =
          "test_effect_laws" >::: Dartea_test_effect_laws.suite;
          "test_catalogue_laws" >::: Dartea_test_catalogue_laws.suite;
          "test_corpus_laws" >::: Dartea_test_corpus_laws.suite;
+         "test_blame_laws" >::: Dartea_test_blame_laws.suite;
          "test_time_laws" >::: Dartea_test_time_laws.suite;
          "test_transport_laws" >::: Dartea_test_transport_laws.suite;
          "test_form_laws" >::: Dartea_test_form_laws.suite;

@@ -6,9 +6,14 @@ type t = {
   module_name : string;
   values : value list;
   types : Canonical.Typedecl.t list;
-  type_aliases : Canonical.Typealias.t list;
+  type_aliases : Canonical.Typealias.t Data.Name.Map.t;
       (** Every alias the module and its imports know, so importers can expand them. *)
 }
+
+let known_aliases interfaces =
+  List.fold_left
+    (fun known interface -> Data.Name.Map.union (fun _ first _ -> Some first) known interface.type_aliases)
+    Data.Name.Map.empty interfaces
 
 let arity (value : value) =
   let (Typed.Type.Scheme (_, ty)) = value.scheme in
@@ -106,6 +111,6 @@ let of_module ~(values : (string * Typed.Type.scheme) list)
     types = List.rev types;
     type_aliases =
       Canonical.Module.String_map.fold
-        (fun name ta aliases -> exported_alias name ta :: aliases)
-        m.type_aliases [];
+        (fun name ta aliases -> Data.Name.Map.add (global name) (exported_alias name ta) aliases)
+        m.type_aliases Data.Name.Map.empty;
   }

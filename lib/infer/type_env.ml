@@ -79,11 +79,7 @@ let build ~(imports : Interface.t list) (module_ : Canonical.Module.t) : t =
       collected
   in
   let imported_aliases =
-    List.concat_map (fun (i : Interface.t) -> i.type_aliases) imports
-    |> List.fold_left
-         (fun collected (alias : Canonical.Typealias.t) ->
-           add_alias alias.name alias collected)
-         Name_map.empty
+    Name_map.fold add_alias (Interface.known_aliases imports) Name_map.empty
   in
   let aliases =
     Canonical.Module.String_map.fold

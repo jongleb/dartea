@@ -154,6 +154,7 @@ module Make (B : BACKEND) = struct
     interfaces : Interface.t list;
     output : linkable list;
     errors : Reporting.Error.t list;
+    broken : Module_names.t;  (** Modules with errors of their own, or that import such a module. *)
     entry : Infer.Entry.t option;
   }
 
@@ -738,91 +739,65 @@ module Make (B : BACKEND) = struct
       | Some (Written | Exposed _) | None -> true
     in
     let compile_one progress module_ =
-      match
+      let ( let* ) = Result.bind in
+      let* resolved =
         resolved_against ~platform_kernel
           (List.filter (visible_to module_) progress.dependencies)
           module_
-      with
-      | Error found ->
-          { progress with errors = List.rev_append found progress.errors }
-      | Ok resolved -> (
-          let imports = imported_interfaces resolved progress.interfaces in
-          let deps =
-            { progress with dependencies = resolved :: progress.dependencies }
-          in
-          match Infer.Declarations.infer_toplevel ~imports resolved with
-          | exception Reporting.Error.Found error ->
-              { deps with errors = error :: deps.errors }
-          | typed ->
-              let known =
-                {
-                  deps with
-                  interfaces =
-                    (let own = Infer.Declarations.interface_of resolved typed in
-                     {
-                       own with
-                       type_aliases =
-                         own.type_aliases
-                         @ List.concat_map
-                             (fun (interface : Interface.t) -> interface.type_aliases)
-                             imports;
-                     })
-                    :: deps.interfaces;
-                }
-              in
-              if not (List.is_empty typed.errors) then
-                {
-                  known with
-                  errors = List.rev_append typed.errors known.errors;
-                }
-              else
-                let declarations, constructors, siblings =
-                  prepare ~imports:(imports_of known.output) typed
-                in
-                let exports = exported_names resolved typed in
-                let roots =
-                  match entry with
-                  | Some demand when String.equal demand resolved.name ->
-                      Data.Name.local Infer.Entry.declaration :: exports
-                  | Some _ | None -> exports
-                in
-                let declarations =
-                  Optimized.Declaration.alive ~roots declarations
-                in
-                let linkable_module =
-                  {
-                    module_name = resolved.name;
-                    arities = imported_arities imports;
-                    constructors;
-                    siblings;
-                    typedecls = shaped_types typed;
-                    shapes = shapes_in resolved typed;
-                    exports;
-                    declarations;
-                    warnings =
-                      List.concat_map
-                        (After_typed.Exhaustive.warnings
-                           (Canonical.Typedecl.siblings typed.typedecls))
-                        typed.declarations;
-                  }
-                in
-                let entry_now =
-                  match entry with
-                  | Some demand when String.equal demand resolved.name ->
-                      typed.entry
-                  | Some _ | None -> known.entry
-                in
-                {
-                  known with
-                  output = linkable_module :: known.output;
-                  entry = entry_now;
-                })
+      in
+      let imports = imported_interfaces resolved progress.interfaces in
+      let typed = Infer.Declarations.infer_toplevel ~imports resolved in
+      let* () = if List.is_empty typed.errors then Ok () else Error typed.errors in
+      let own = Infer.Declarations.interface_of resolved typed in
+      let declarations, constructors, siblings =
+        prepare ~imports:(imports_of progress.output) typed
+      in
+      let exports = exported_names resolved typed in
+      let roots, entry =
+        match entry with
+        | Some demand when String.equal demand resolved.name ->
+            (Data.Name.local Infer.Entry.declaration :: exports, typed.entry)
+        | Some _ | None -> (exports, progress.entry)
+      in
+      let linkable_module =
+        {
+          module_name = resolved.name;
+          arities = imported_arities imports;
+          constructors;
+          siblings;
+          typedecls = shaped_types typed;
+          shapes = shapes_in resolved typed;
+          exports;
+          declarations = Optimized.Declaration.alive ~roots declarations;
+          warnings =
+            List.concat_map
+              (After_typed.Exhaustive.warnings
+                 (Canonical.Typedecl.siblings typed.typedecls))
+              typed.declarations;
+        }
+      in
+      Ok
+        {
+          progress with
+          dependencies = resolved :: progress.dependencies;
+          interfaces =
+            { own with type_aliases = Interface.known_aliases (own :: imports) }
+            :: progress.interfaces;
+          output = linkable_module :: progress.output;
+          entry;
+        }
     in
-    let compile_module progress module_ =
-      match compile_one progress module_ with
-      | outcome -> outcome
-      | exception Reporting.Error.Found error ->
-          { progress with errors = error :: progress.errors }
+    let compile_module progress (module_ : Canonical.Module.t) =
+      let broken = Module_names.add module_.name progress.broken in
+      if List.exists (fun name -> Module_names.mem name progress.broken) (imported_by module_) then
+        { progress with broken }
+      else
+        match compile_one progress module_ with
+        | Ok compiled -> compiled
+        | Error found ->
+            { progress with broken; errors = List.rev_append found progress.errors }
+        | exception Reporting.Error.Found error ->
+            { progress with broken; errors = error :: progress.errors }
     in
     let ordered_modules () =
       let roots, others =
@@ -898,6 +873,7 @@ module Make (B : BACKEND) = struct
               interfaces = [];
               output = [];
               errors = [];
+              broken = Module_names.empty;
               entry = None;
             }
             ordered

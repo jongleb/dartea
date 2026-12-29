@@ -50,8 +50,7 @@ let interfaces =
          | Ok resolved ->
              let imports = Dartea.Compiler.imported_interfaces resolved interfaces in
              let own = Infer.Declarations.interface_of resolved (Infer.Declarations.infer_toplevel ~imports resolved) in
-             let known = List.concat_map (fun (interface : Interface.t) -> interface.type_aliases) imports in
-             (resolved :: dependencies, { own with type_aliases = own.type_aliases @ known } :: interfaces))
+             (resolved :: dependencies, { own with type_aliases = Interface.known_aliases (own :: imports) } :: interfaces))
        ([], []) ordered
      |> snd
      |> List.filter (fun (interface : Interface.t) -> not (List.mem interface.module_name inner)))
