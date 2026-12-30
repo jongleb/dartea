@@ -87,4 +87,5 @@ A package written against the runtime of Elm, with kernel JavaScript or an effec
 - `Cmd.batch` starts every command at once. Messages still arrive in order.
 - `Debug.toString` reads the value at runtime, where types are gone: `[]` prints as `0`, a constructor without arguments prints as a string, `Just x` loses its name, and a `Char` prints like a `String`. Records, tuples, lists and constructors with arguments print as in Elm.
 - `Random.generate` keeps one seed per program, taken from the clock on the first command, like Elm's effect manager.
+- A file without declarations compiles: an empty one, or one with only a `module` line and imports. Elm refuses it. This is on purpose.
 - The output is modern JavaScript. It does not run in browsers without ES modules and `async`.
