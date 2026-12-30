@@ -567,11 +567,12 @@ let law_state_is_a_resumption_point =
           let rest = String.sub source position (String.length source - position) in
           resume state rest = expected)
 
-(** A number written over many lines, with every [in] at a column of its own. *)
+(** A number written over many lines, with every [in] and [+] at a column of its own. *)
 type nest =
   | Sum of int  (** The literal and every name in scope. *)
   | Bound of { bound : nest; body : nest; shift : int }  (** [shift] is how far [in] stands from the block around. *)
   | Branch of nest
+  | Plus of { inner : nest; shift : int }  (** One more, on the line below. *)
   | Bracketed of nest
 
 type placed = Fits of string list | Misplaced of { lines : string list; first : int }
@@ -588,12 +589,20 @@ let nest_gen =
           (1, leaf);
           (4, Gen.map3 (fun bound body shift -> Bound { bound; body; shift }) smaller smaller shift_gen);
           (2, Gen.map (fun inner -> Branch inner) smaller);
+          (2, Gen.map2 (fun inner shift -> Plus { inner; shift }) smaller (Gen.int_range (-1) 24));
           (1, Gen.map (fun inner -> Bracketed inner) smaller);
         ]
   in
   gen 4
 
 let placed nest =
+  let rec floor nest ~around =
+    match nest with
+    | Sum _ | Bracketed _ -> around
+    | Bound { body; _ } -> floor body ~around
+    | Branch inner -> floor inner ~around:(around + 8)
+    | Plus { inner; _ } -> floor inner ~around
+  in
   let rec lines nest ~around ~names =
     let at = around + 4 in
     let line text = (pad at ^ text, `Fits) in
@@ -609,6 +618,10 @@ let placed nest =
         @ lines body ~around ~names:(name :: names)
     | Branch inner ->
         [ line "case 0 of"; (pad (at + 4) ^ "_ ->", `Fits) ] @ lines inner ~around:(at + 4) ~names
+    | Plus { inner; shift } ->
+        let column = Int.max 1 (around + shift) in
+        let fit = if column > floor inner ~around then `Fits else `Misplaced in
+        lines inner ~around ~names @ [ (pad column ^ "+ 1", fit) ]
     | Bracketed inner -> (line "(" :: lines inner ~around ~names) @ [ line ")" ]
   in
   let written = lines nest ~around:0 ~names:[] in
@@ -627,11 +640,12 @@ let nest_value nest =
     | Sum number -> List.fold_left ( + ) number scope
     | Bound { bound; body; _ } -> value body ~scope:(value bound ~scope :: scope)
     | Branch inner | Bracketed inner -> value inner ~scope
+    | Plus { inner; _ } -> value inner ~scope + 1
   in
   value nest ~scope:[]
 
-let law_in_stands_inside_the_block_around =
-  Test.make ~count:2000 ~name:"the first in that leaves the block around its let is where parsing stops"
+let law_nests_keep_their_lines =
+  Test.make ~count:2000 ~name:"the first in or + that leaves its place is where parsing stops"
     ~print:nest_source nest_gen
     (fun nest ->
       match (placed nest, Parse.Main.parse ~file:"Answers.elm" (nest_source nest)) with
@@ -640,7 +654,7 @@ let law_in_stands_inside_the_block_around =
       | Fits _, Error error -> Test.fail_report (Reporting.Error.show error)
       | Misplaced _, Ok _ -> Test.fail_report "it parsed")
 
-let law_in_answers ~name by =
+let law_nests_answer ~name by =
   Test.make ~count:(Sample.setting "DARTEA_LAYOUT_LAWS" ~default:20) ~name ~print:nest_source nest_gen (fun nest ->
       match (placed nest, (by [ ("Answers.elm", nest_source nest) ] : Dartea_test_elm_laws.verdict)) with
       | Misplaced _, Refused _ -> true
@@ -769,14 +783,14 @@ let suite =
       law_emission_is_debt_change;
       law_a_line_keeps_what_it_is_inside;
       law_state_is_a_resumption_point;
-      law_in_stands_inside_the_block_around;
+      law_nests_keep_their_lines;
       law_declaration_ends_where_it_may;
     ]
   @ Sample.seeded
-      (law_in_answers ~name:"nested lets answer wherever their in may stand" Dartea_test_elm_laws.by_dartea
+      (law_nests_answer ~name:"nested lets and cases answer wherever their in and + may stand" Dartea_test_elm_laws.by_dartea
       :: law_declarations_compile ~name:"declarations compile when each is whole" Dartea_test_elm_laws.by_dartea
       :: Dartea_test_elm_laws.in_elm (fun by ->
              [
-               law_in_answers ~name:"Elm refuses the same places for in" by;
+               law_nests_answer ~name:"Elm refuses the same places for in and +" by;
                law_declarations_compile ~name:"Elm refuses the same declarations" by;
              ]))

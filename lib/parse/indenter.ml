@@ -142,12 +142,20 @@ let opens = function
 let offside state lexbuf token =
   let indent = token_column state lexbuf in
   let line = layout_line state ~indent in
+  let after_case (tokens, after) =
+    let closed = List.take (List.length state.scopes - List.length after.scopes) state.scopes in
+    match context after with
+    | Top_level | Let | Case -> (tokens, after)
+    | _ when List.exists (fun scope -> equal_context scope.context Case) closed -> misplace lexbuf
+    | _ -> (tokens, after)
+  in
   match token with
   | EOF -> line
   | IN when indent > 0 ->
       let around = { state with scopes = List.drop 1 (innermost Let state.scopes) } in
       if indent < column around then misplace lexbuf else ([], state)
-  | _ when indent > 0 -> line
+  | THEN | ELSE | OF | COMMA | RPAREN | RBRACKET | RBRACE when indent > 0 -> line
+  | _ when indent > 0 -> after_case line
   | _ when inside_brackets state -> misplace lexbuf
   | LCNAME _ -> line
   | _ when Option.is_some (opens token) -> line
