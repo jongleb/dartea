@@ -22,6 +22,7 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   | String_is_float -> runtime String_is_float [ subject ]
   | String_to_list -> runtime String_to_list [ subject ]
   | String_from_list -> runtime String_from_list [ subject ]
+  | Basics_negate -> J.Unary { op = J.Negative; arg = subject }
   | Basics_to_float -> subject
   | Basics_round -> math Round [ subject ]
   | Basics_floor -> math Floor [ subject ]
@@ -58,6 +59,7 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   | Debug_todo -> runtime Debug_todo [ subject ]
   | List_reverse -> runtime List_reverse [ subject ]
   | List_length -> runtime List_length [ subject ]
+  | List_sort -> runtime List_sort [ subject ]
 
 let binary_operation (kernel : Data.Kernel.binary) (left : J.expr)
     (right : J.expr) : J.expr =

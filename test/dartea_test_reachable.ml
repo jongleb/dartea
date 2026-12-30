@@ -20,7 +20,7 @@ let expected =
     "http 122/127 declarations, 25929/26235 bytes";
     "spa 120/125 declarations, 34675/34981 bytes";
     "todomvc 150/150 declarations, 29323/29323 bytes";
-    "webgl 118/118 declarations, 34627/34627 bytes";
+    "webgl 118/118 declarations, 34624/34624 bytes";
   ]
 
 let test_playgrounds _ =

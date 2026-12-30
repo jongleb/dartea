@@ -5,4 +5,4 @@ let referred_to_by name =
   | Some Compare -> Some Compare
   | Some Minimum -> Some Minimum
   | Some Maximum -> Some Maximum
-  | Some (Apply_right | Apply_left | Compose_right | Compose_left | Cons | Negate | To_string | Log | Split | View) | None -> None
+  | Some (Apply_right | Apply_left | Compose_right | Compose_left | Identity | Cons | Negate | To_string | Log | Split | View) | None -> None

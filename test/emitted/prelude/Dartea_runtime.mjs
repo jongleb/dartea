@@ -148,6 +148,14 @@ const $$listItems = (xs) => {
 const $$unary = (f) => (f.length === 1 ? f : (x) => $$curry(f, [x]));
 const $$binary = (f) => (f.length === 2 ? f : (x, y) => $$curry(f, [x, y]));
 
+const $$listSort = (xs) => {
+  const items = $$listItems(xs);
+  const plain = (item) => typeof item === "number" && !Number.isNaN(item) && !Object.is(item, -0);
+  return $$listOf(
+    items.length > 16 && items.every(plain) ? Float64Array.from(items).sort() : items.sort($$cmp),
+  );
+};
+
 const $$listSortBy = (key, xs) => {
   const keyOf = $$unary(key);
   return $$listOf($$listItems(xs).sort((one, other) => $$cmp(keyOf(one), keyOf(other))));
@@ -281,6 +289,7 @@ export {
   $$listFilter,
   $$listReverse,
   $$listLength,
+  $$listSort,
   $$listSortBy,
   $$listSortWith,
   $$eq,

@@ -125,7 +125,7 @@ remainderBy =
 
 negate : number -> number
 negate n =
-    0 - n
+    Elm.Kernel.Basics.negate n
 
 
 abs : number -> number

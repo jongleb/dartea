@@ -40,7 +40,7 @@ const not = x => !x;
 const xor = (a, b) => a !== b;
 const modBy = (a, b) => Dartea_runtime.$$modBy(a, b);
 const remainderBy = (a, b) => b % a;
-const negate = n => 0 - n;
+const negate = n => -n;
 const abs = n$1 => {
   if (n$1 < 0) {
     return 0 - n$1;

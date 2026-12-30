@@ -65,6 +65,7 @@ module Function = struct
       | Compose_left [@rename "Basics.composeL"]
       | Cons [@rename "List.cons"]
       | Negate [@rename "negate"]
+      | Identity [@rename "Basics.identity"]
       | Compare [@rename "Basics.compare"]
       | Minimum [@rename "Basics.min"]
       | Maximum [@rename "Basics.max"]

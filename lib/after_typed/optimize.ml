@@ -438,6 +438,9 @@ let rec reduce_beta (e : Optimized.Expr.t) : Optimized.Expr.t =
       | Some Compose_left -> compose right left value rest
       | Some _ | None -> Optimized.Expr.map_children e ~f:reduce_beta
     end
+  | Expr_kernel (Kernel_binary { kernel = List_sort_by; left = { expr = Expr_ident key; _ }; right }), []
+    when Option.equal Data.Library.Function.equal (Data.Library.Function.of_name key) (Some Identity) ->
+      { e with expr = Expr_kernel (Kernel_unary { kernel = List_sort; argument = reduce_beta right }) }
   | Expr_lambda { params; body }, _ :: _ ->
       let arguments = List.map reduce_beta arguments in
       let taken = Int.min (List.length params) (List.length arguments) in

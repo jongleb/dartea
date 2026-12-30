@@ -284,7 +284,7 @@ const map5Help = (f$11, xs$17, ys$7, zs$4, ws$2, vs, acc$8) => {
   }
 };
 const map5 = (f$12, xs$18, ys$8, zs$5, ws$3, vs$1) => Dartea_runtime.$$listReverse(map5Help(f$12, xs$18, ys$8, zs$5, ws$3, vs$1, 0));
-const sort = xs$19 => Dartea_runtime.$$listSortBy(Basics.identity, xs$19);
+const sort = xs$19 => Dartea_runtime.$$listSort(xs$19);
 const sortBy = (toKey, xs$20) => Dartea_runtime.$$listSortBy(toKey, xs$20);
 const sortWith = (ordering, xs$21) => Dartea_runtime.$$listSortWith(ordering, xs$21);
 const isEmpty = xs$22 => {

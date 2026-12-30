@@ -49,6 +49,7 @@ module Helper = struct
     | List_filter [@rename "$$listFilter"]
     | List_reverse [@rename "$$listReverse"]
     | List_length [@rename "$$listLength"]
+    | List_sort [@rename "$$listSort"]
     | List_sort_by [@rename "$$listSortBy"]
     | List_sort_with [@rename "$$listSortWith"]
     | String_split [@rename "$$stringSplit"]

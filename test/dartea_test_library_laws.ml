@@ -89,6 +89,61 @@ let gen_list =
           [ List.fold_left ( + ) 0 numbers; List.length numbers; extreme max; extreme min ]);
     ]
 
+let gen_sort =
+  let gen_number =
+    let gen_quarter =
+      Gen.map
+        (fun quarters ->
+          let value = float_of_int quarters /. 4. in
+          (Printf.sprintf "(%g)" value, value))
+        (Gen.int_range (-400) 400)
+    in
+    Gen.oneof_weighted
+      [
+        (12, gen_quarter);
+        (1, Gen.oneof_list [ ("(negate 0)", -0.); ("0", 0.); ("(1 / 0)", infinity); ("(-1 / 0)", neg_infinity) ]);
+      ]
+  in
+  let gen_numbers number = Gen.list_size (Gen.oneof [ Gen.int_range 0 20; Gen.int_range 15 90 ]) number in
+  let written numbers = Printf.sprintf "[ %s ]" (String.concat ", " numbers) in
+  let shown value =
+    let sign = if Float.sign_bit value then "-" else "+" in
+    sign ^ if Float.is_finite value then Printf.sprintf "%g" (Float.abs value) else "Infinity"
+  in
+  let seen =
+    "(List.map (\\n -> (if 1 / n < 0 || n < 0 then \"-\" else \"+\") ++ String.fromFloat (abs n)) >> String.join \",\")"
+  in
+  Gen.oneof
+    [
+      Gen.map
+        (fun numbers ->
+          {
+            asked = Printf.sprintf "List.sort %s |> %s" (written (List.map fst numbers)) seen;
+            answer =
+              List.map snd numbers
+              |> List.stable_sort (fun one other -> if one < other then -1 else if one > other then 1 else 0)
+              |> List.map shown |> String.concat ",";
+          })
+        (gen_numbers gen_number);
+      Gen.map
+        (fun numbers ->
+          {
+            asked =
+              Printf.sprintf
+                "(\\ns -> if %s (List.sort ns) == %s (List.sortBy (\\n -> n * 1) ns) then \"same\" else \"other\") %s"
+                seen seen (written numbers);
+            answer = "same";
+          })
+        (gen_numbers (Gen.oneof_weighted [ (12, Gen.map fst gen_number); (1, Gen.return "(0 / 0)") ]));
+      Gen.map
+        (fun words ->
+          {
+            asked = Printf.sprintf "List.sort [ %s ] |> String.join \",\"" (String.concat ", " (List.map (Printf.sprintf "%S") words));
+            answer = String.concat "," (List.sort String.compare words);
+          })
+        (gen_numbers (Gen.string_size ~gen:(Gen.char_range 'a' 'e') (Gen.int_range 0 4)));
+    ]
+
 let gen_array =
   gen_pipeline
     ~start:(Gen.map (fun (written, value) -> (Printf.sprintf "Array.fromList %s" written, value)) gen_start)
@@ -341,4 +396,4 @@ let law ~imports name gen =
 
 let suite =
   QCheck_ounit.to_ounit2_test_list
-    [ law ~imports:[] "List" gen_list; law ~imports:[ "Array" ] "Array" gen_array; law ~imports:[ "Dict" ] "Dict" gen_dict; law ~imports:[ "Set" ] "Set" gen_set; law ~imports:[] "String" gen_string ]
+    [ law ~imports:[] "List" gen_list; law ~imports:[] "List.sort" gen_sort; law ~imports:[ "Array" ] "Array" gen_array; law ~imports:[ "Dict" ] "Dict" gen_dict; law ~imports:[ "Set" ] "Set" gen_set; law ~imports:[] "String" gen_string ]
