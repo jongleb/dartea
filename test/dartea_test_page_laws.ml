@@ -684,6 +684,99 @@ console.log(tagged(host, "div")[1].childNodes.map((node) => node.text ?? node.da
       let actual = Dartea_test_delivery.printed_by ~program:(source box) ~stub in
       if String.equal wanted actual then true else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
+type letter = A [@rename "a"] | B [@rename "b"] [@@deriving enumerate, to_string]
+
+(** What stands around a button, one inside another. The letter goes to the message together with the turn that the layer sees. *)
+type layer =
+  | Mapping of letter
+  | Mapping_on_even_turns of letter
+  | Behind_lazy
+  | Behind_still_lazy  (** Sees the first turn only. *)
+  | In_a_box
+  | In_a_row
+[@@deriving enumerate]
+
+let law_a_message_passes_every_map =
+  let source layers =
+    let written at layer =
+      let inside = Printf.sprintf "layer%d turn" (at + 1) in
+      let mapped letter = Printf.sprintf "Html.map (told \"%s\" turn) (%s)" (string_of_letter letter) inside in
+      let shown =
+        match layer with
+        | Mapping letter -> mapped letter
+        | Mapping_on_even_turns letter -> Printf.sprintf "if modBy 2 turn == 0 then %s else %s" (mapped letter) inside
+        | Behind_lazy -> Printf.sprintf "lazy layer%d turn" (at + 1)
+        | Behind_still_lazy -> Printf.sprintf "lazy layer%d 0" (at + 1)
+        | In_a_box -> Printf.sprintf "div [] [ %s ]" inside
+        | In_a_row -> Printf.sprintf "div [] (List.map (\\_ -> %s) [ () ])" inside
+      in
+      Printf.sprintf "layer%d : Int -> Html Msg\nlayer%d turn =\n    %s\n" at at shown
+    in
+    let last = List.length layers in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, b, div, pre, text)
+import Html.Events exposing (onClick)
+import Html.Lazy exposing (lazy)
+
+
+type Msg
+    = Said String
+
+
+told : String -> Int -> Msg -> Msg
+told letter turn (Said words) =
+    Said (words ++ letter ++ String.fromInt turn)
+
+
+%s
+
+layer%d : Int -> Html Msg
+layer%d turn =
+    b [ onClick (Said "") ] []
+
+
+main : Program () { turn : Int, words : String } Msg
+main =
+    Browser.sandbox
+        { init = { turn = 0, words = "" }
+        , update = \(Said words) model -> { turn = model.turn + 1, words = words }
+        , view = \model -> div [] [ pre [] [ text model.words ], layer0 model.turn ]
+        }
+|}
+      (String.concat "\n\n" (List.mapi written layers))
+      last last
+  in
+  let rec said turn layers =
+    match layers with
+    | [] -> ""
+    | Mapping letter :: rest -> Printf.sprintf "%s%s%d" (said turn rest) (string_of_letter letter) turn
+    | Mapping_on_even_turns letter :: rest when Int.equal (turn mod 2) 0 -> Printf.sprintf "%s%s%d" (said turn rest) (string_of_letter letter) turn
+    | Behind_still_lazy :: rest -> said 0 rest
+    | (Mapping_on_even_turns _ | Behind_lazy | In_a_box | In_a_row) :: rest -> said turn rest
+  in
+  let turns = 5 in
+  let stub =
+    Sample.dom
+    ^ Printf.sprintf
+        {|const host = await mounted();
+for (let turn = 0; turn < %d; turn += 1) {
+  fired(found(host, "b"), "click");
+  await new Promise((settle) => setTimeout(settle, 20));
+  console.log(found(host, "pre").childNodes.map(({ text }) => text).join("") + ".");
+}
+|}
+        turns
+  in
+  Test.make ~name:"a message passes every map around its button, with the function of the last view" ~count:60 ~print:source
+    Gen.(list_size (int_range 1 7) (oneof_list all_of_layer))
+    (fun layers ->
+      let wanted = String.concat "\n" (List.init turns (fun turn -> said turn layers ^ ".")) in
+      let actual = String.trim (Dartea_test_delivery.printed_by ~program:(source layers) ~stub) in
+      if String.equal wanted actual then true else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
+
 let law_a_field_shows_the_model =
   let gen_shape = Gen.oneof_list [ `Alone; `In_a_row; `In_a_keyed_row; `Beside_an_unknown ] in
   let field shape =
@@ -868,5 +961,5 @@ let suite =
       ("a page shows what Elm's page shows after every event", `Prompt, gen_scenario);
       ("an application goes where Elm's application goes", `Paced, gen_navigation);
     ]
-  |> List.append [ law_events_climb_in_order; law_a_field_shows_the_model; law_a_link_asks_before_it_tells ]
+  |> List.append [ law_events_climb_in_order; law_a_message_passes_every_map; law_a_field_shows_the_model; law_a_link_asks_before_it_tells ]
   |> QCheck_ounit.to_ounit2_test_list
