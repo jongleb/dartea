@@ -33,12 +33,8 @@ let test_expr env occ_e (test : DT.test) : J.expr =
   | DT.Test_nil -> js_eq occ_e (J.Int 0)
   | DT.Test_cons -> J.binary J.StrictNotEqual occ_e (J.int 0)
 
-type discriminant = By_tag | By_value
-
-let same_discriminant one other =
-  match (one, other) with
-  | By_tag, By_tag | By_value, By_value -> true
-  | By_tag, By_value | By_value, By_tag -> false
+(** What a [switch] looks at: [By_either] is for a type with both payload and nullary constructors. *)
+type discriminant = By_tag | By_value | By_either
 
 let switch_key env (test : DT.test) : (discriminant * J.literal) option =
   match test with
@@ -52,29 +48,30 @@ let switch_key env (test : DT.test) : (discriminant * J.literal) option =
   | DT.Test_chr c -> Some (By_value, J.String c)
   | DT.Test_ctor _ | DT.Test_nil | DT.Test_cons -> None
 
-let switch_plan env occ_e (branches : (DT.test * DT.t) list) :
-    (J.expr * (J.literal * DT.t) list) option =
-  let keys =
-    List.fold_right
-      (fun (test, subtree) collected ->
-        match (collected, switch_key env test) with
-        | Some cases, Some (kind, literal) ->
-            Some ((kind, literal, subtree) :: cases)
-        | _ -> None)
-      branches (Some [])
+let widest_chain = 8
+
+let switch_plan env occ_e (branches : (DT.test * DT.t) list) : (J.expr * (J.literal * DT.t) list) option =
+  let agree one other =
+    match (one, other) with
+    | By_tag, By_tag -> By_tag
+    | By_value, By_value -> By_value
+    | (By_tag | By_value | By_either), (By_tag | By_value | By_either) -> By_either
   in
-  match keys with
-  | None | Some [] -> None
-  | Some ((kind, _, _) :: _ as cases) ->
-      if List.for_all (fun (other, _, _) -> same_discriminant other kind) cases
-      then
-        let discriminant =
-          match kind with By_tag -> Names.field occ_e Tag | By_value -> occ_e
-        in
-        Some
-          ( discriminant,
-            List.map (fun (_, literal, subtree) -> (literal, subtree)) cases )
-      else None
+  let keyed (test, subtree) =
+    Option.map (fun (kind, literal) -> (kind, (literal, subtree))) (switch_key env test)
+  in
+  let kinds, cases = List.split (List.filter_map keyed branches) in
+  match kinds with
+  | first :: (_ :: _ as rest) when List.compare_lengths cases branches = 0 -> begin
+      match List.fold_left agree first rest with
+      | By_tag -> Some (Names.field occ_e Tag, cases)
+      | By_value -> Some (occ_e, cases)
+      | By_either when List.compare_length_with cases widest_chain <= 0 -> None
+      | By_either ->
+          let test = J.is_of_kind Object occ_e in
+          Some (J.Conditional { test; consequent = Names.field occ_e Tag; alternate = occ_e }, cases)
+    end
+  | _ -> None
 
 let match_failure =
   [
@@ -114,12 +111,12 @@ let lower env root ~exit ~taken (plan : DS.t) (tree : DT.t) : J.stmt list =
         let subject = occ_expr root occurrence in
         let plan = match exit with Leaves -> switch_plan env subject branches | Falls_through -> None in
         match plan with
-        | Some (discriminant, (_ :: _ :: _ as cases)) ->
+        | Some (discriminant, cases) ->
             let case (literal, node) = { J.test = Some (J.Literal literal); consequent = branch node } in
             let default_case node = { J.test = None; consequent = branch node } in
             let default = Option.to_list (Option.map default_case default) in
             [ J.Switch { discriminant; cases = List.map case cases @ default } ]
-        | Some _ | None ->
+        | None ->
             let rec chain = function
               | [] -> Option.fold ~none:match_failure ~some:branch default
               | [ (_, node) ] when Option.is_none default -> branch node

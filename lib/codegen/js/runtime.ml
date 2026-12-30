@@ -158,6 +158,7 @@ module Family = struct
     | Apply [@rename "$$apply"]
     | Shared_branch [@rename "$dt"]
     | Match_end [@rename "$end"]
+    | Copy [@rename "$copy"]
   [@@deriving to_string]
 
   let member family index = to_string family ^ string_of_int index

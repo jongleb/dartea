@@ -188,75 +188,60 @@ const emptyModel = { entries: 0, field: "", uid: 0, visibility: "All" };
 const init = maybeModel => [Maybe.withDefault(emptyModel, maybeModel), Platform$Cmd.none];
 const newEntry = (desc, id) => ({ completed: false, description: desc, editing: false, id: id });
 const update = (msg, model) => {
-  if (msg === "NoOp") {
-    return [model, Platform$Cmd.none];
-  } else {
-    if (msg === "Add") {
+  switch ((typeof msg === "object") ? msg.TAG : msg) {
+    case "NoOp":
+      return [model, Platform$Cmd.none];
+    case "Add":
       return [{ entries: $$String.isEmpty(model.field) ? model.entries : $append$List(model.entries, { hd: newEntry(model.field, model.uid), tl: 0 }), field: "", uid: model.uid + 1, visibility: model.visibility }, Platform$Cmd.none];
-    } else {
-      if (msg.TAG === "UpdateField") {
-        const str = msg._0;
-        return [{ entries: model.entries, field: str, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
-      } else {
-        if (msg.TAG === "EditingEntry") {
-          const id$4 = msg._0;
-          const isEditing = msg._1;
-          const updateEntry$3 = t$4 => {
-  if (t$4.id === id$4) {
-    return { ...t$4, editing: isEditing };
+    case "UpdateField":
+      const str = msg._0;
+      return [{ entries: model.entries, field: str, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
+    case "EditingEntry":
+      const id$1 = msg._0;
+      const isEditing = msg._1;
+      const updateEntry = t => {
+  if (t.id === id$1) {
+    return { ...t, editing: isEditing };
   } else {
-    return t$4;
+    return t;
   }
 };
-          const focus = Browser$Dom.focus("todo-" + $$String.fromInt(id$4));
-          return [{ entries: List.map(updateEntry$3, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Task.attempt($p0 => NoOp, focus)];
-        } else {
-          if (msg.TAG === "UpdateEntry") {
-            const id$3 = msg._0;
-            const task = msg._1;
-            const updateEntry$2 = t$3 => {
-  if (t$3.id === id$3) {
-    return { ...t$3, description: task };
-  } else {
-    return t$3;
-  }
-};
-            return [{ entries: List.map(updateEntry$2, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
-          } else {
-            if (msg.TAG === "Delete") {
-              const id$2 = msg._0;
-              return [{ entries: List.filter(t$2 => t$2.id !== id$2, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
-            } else {
-              if (msg === "DeleteComplete") {
-                return [{ entries: List.filter($s1 => Basics.composeL(Basics.not, r => r.completed, $s1), model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
-              } else {
-                if (msg.TAG === "Check") {
-                  const id$1 = msg._0;
-                  const isCompleted$1 = msg._1;
-                  const updateEntry$1 = t$1 => {
-  if (t$1.id === id$1) {
-    return { ...t$1, completed: isCompleted$1 };
+      const focus = Browser$Dom.focus("todo-" + $$String.fromInt(id$1));
+      return [{ entries: List.map(updateEntry, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Task.attempt($p0 => NoOp, focus)];
+    case "UpdateEntry":
+      const id$2 = msg._0;
+      const task = msg._1;
+      const updateEntry$1 = t$1 => {
+  if (t$1.id === id$2) {
+    return { ...t$1, description: task };
   } else {
     return t$1;
   }
 };
-                  return [{ entries: List.map(updateEntry$1, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
-                } else {
-                  if (msg.TAG === "CheckAll") {
-                    const isCompleted = msg._0;
-                    const updateEntry = t => ({ ...t, completed: isCompleted });
-                    return [{ entries: List.map(updateEntry, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
-                  } else {
-                    const visibility = msg._0;
-                    return [{ entries: model.entries, field: model.field, uid: model.uid, visibility: visibility }, Platform$Cmd.none];
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+      return [{ entries: List.map(updateEntry$1, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
+    case "Delete":
+      const id$3 = msg._0;
+      return [{ entries: List.filter(t$2 => t$2.id !== id$3, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
+    case "DeleteComplete":
+      return [{ entries: List.filter($s1 => Basics.composeL(Basics.not, r => r.completed, $s1), model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
+    case "Check":
+      const id$4 = msg._0;
+      const isCompleted = msg._1;
+      const updateEntry$2 = t$3 => {
+  if (t$3.id === id$4) {
+    return { ...t$3, completed: isCompleted };
+  } else {
+    return t$3;
+  }
+};
+      return [{ entries: List.map(updateEntry$2, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
+    case "CheckAll":
+      const isCompleted$1 = msg._0;
+      const updateEntry$3 = t$4 => ({ ...t$4, completed: isCompleted$1 });
+      return [{ entries: List.map(updateEntry$3, model.entries), field: model.field, uid: model.uid, visibility: model.visibility }, Platform$Cmd.none];
+    case "ChangeVisibility":
+      const visibility = msg._0;
+      return [{ entries: model.entries, field: model.field, uid: model.uid, visibility: visibility }, Platform$Cmd.none];
   }
 };
 const updateWithStorage = (msg$1, model$1) => {

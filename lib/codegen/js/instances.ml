@@ -5,6 +5,7 @@ type t = {
   types : (Data.Name.t, O.Typedecl.t) Hashtbl.t;
   shapes : Data.Name.t -> O.Typedecl.t option;  (** Every type of the program, down to its hidden constructors. *)
   claimed : (string, unit) Hashtbl.t;
+  copiers : (string list, string) Hashtbl.t;  (** The function that copies a record, by the labels. *)
   mutable define : J.stmt list;
 }
 
@@ -13,7 +14,7 @@ let create ~shapes typedecls =
   List.iter
     (fun (decl : O.Typedecl.t) -> Hashtbl.replace types decl.name decl)
     typedecls;
-  { types; shapes; claimed = Hashtbl.create 16; define = [] }
+  { types; shapes; claimed = Hashtbl.create 16; copiers = Hashtbl.create 16; define = [] }
 
 let declarations instances = List.rev instances.define
 
@@ -146,6 +147,19 @@ let arrow parameters body =
 
 let define instances name body =
   instance instances name (fun () -> J.ConstDecl { name; init = body () })
+
+let copier instances labels =
+  let name =
+    match Hashtbl.find_opt instances.copiers labels with
+    | Some name -> name
+    | None ->
+        let name = Runtime.Family.member Copy (Hashtbl.length instances.copiers) in
+        Hashtbl.replace instances.copiers labels name;
+        name
+  in
+  define instances name (fun () ->
+      let field label = J.Field (label, J.member (Names.local Value) label) in
+      J.arrow_of_body [ Runtime.Local.to_string Value ] [ J.Return (Some (J.Object (List.map field labels))) ])
 
 let define_for instances prefix ~keyed_by body =
   Option.map (fun found -> define instances (Runtime.Instance.to_string prefix ^ found) body) (key keyed_by)

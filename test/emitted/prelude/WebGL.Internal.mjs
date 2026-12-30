@@ -38,38 +38,25 @@ const enableOption = (ctx, option) => {
   }
 };
 const enableSetting = (cache, setting) => {
-  if (setting.TAG === "Blend") {
-    return Dartea_webgl.$$WebGL$enableBlend(cache, setting);
-  } else {
-    if (setting.TAG === "DepthTest") {
+  switch ((typeof setting === "object") ? setting.TAG : setting) {
+    case "Blend":
+      return Dartea_webgl.$$WebGL$enableBlend(cache, setting);
+    case "DepthTest":
       return Dartea_webgl.$$WebGL$enableDepthTest(cache, setting);
-    } else {
-      if (setting.TAG === "StencilTest") {
-        return Dartea_webgl.$$WebGL$enableStencilTest(cache, setting);
-      } else {
-        if (setting.TAG === "Scissor") {
-          return Dartea_webgl.$$WebGL$enableScissor(cache, setting);
-        } else {
-          if (setting.TAG === "ColorMask") {
-            return Dartea_webgl.$$WebGL$enableColorMask(cache, setting);
-          } else {
-            if (setting.TAG === "CullFace") {
-              return Dartea_webgl.$$WebGL$enableCullFace(cache, setting);
-            } else {
-              if (setting.TAG === "PolygonOffset") {
-                return Dartea_webgl.$$WebGL$enablePolygonOffset(cache, setting);
-              } else {
-                if (setting.TAG === "SampleCoverage") {
-                  return Dartea_webgl.$$WebGL$enableSampleCoverage(cache, setting);
-                } else {
-                  return Dartea_webgl.$$WebGL$enableSampleAlphaToCoverage(cache);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+    case "StencilTest":
+      return Dartea_webgl.$$WebGL$enableStencilTest(cache, setting);
+    case "Scissor":
+      return Dartea_webgl.$$WebGL$enableScissor(cache, setting);
+    case "ColorMask":
+      return Dartea_webgl.$$WebGL$enableColorMask(cache, setting);
+    case "CullFace":
+      return Dartea_webgl.$$WebGL$enableCullFace(cache, setting);
+    case "PolygonOffset":
+      return Dartea_webgl.$$WebGL$enablePolygonOffset(cache, setting);
+    case "SampleCoverage":
+      return Dartea_webgl.$$WebGL$enableSampleCoverage(cache, setting);
+    case "SampleAlphaToCoverage":
+      return Dartea_webgl.$$WebGL$enableSampleAlphaToCoverage(cache);
   }
 };
 export { Alpha, Antialias, Blend, ClearColor, ColorMask, CullFace, Depth, DepthTest, PolygonOffset, PreserveDrawingBuffer, SampleAlphaToCoverage, SampleCoverage, Scissor, Stencil, StencilTest, enableOption, enableSetting };

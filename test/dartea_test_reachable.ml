@@ -19,8 +19,8 @@ let expected =
     "fib 6/6 declarations, 843/843 bytes";
     "http 122/127 declarations, 25929/26235 bytes";
     "spa 120/125 declarations, 34675/34981 bytes";
-    "todomvc 150/150 declarations, 29323/29323 bytes";
-    "webgl 118/118 declarations, 34624/34624 bytes";
+    "todomvc 150/150 declarations, 28779/28779 bytes";
+    "webgl 118/118 declarations, 34269/34269 bytes";
   ]
 
 let test_playgrounds _ =

@@ -27,11 +27,9 @@ let rec extract_record_fields (expr_node : O.Expr.t) : (string * O.Expr.t) list
   | Some field, [ value; rest ] -> (field, value) :: extract_record_fields rest
   | Some _, _ | None, _ -> []
 
-let by_name members =
-  let name_of (member : J.object_member) =
-    match member with J.Field (name, _) -> name | J.Spread _ -> ""
-  in
-  List.stable_sort (fun one other -> String.compare (name_of one) (name_of other)) members
+let by_name fields = List.stable_sort (fun (one, _) (other, _) -> String.compare one other) fields
+let field (label, value) = J.Field (label, value)
+let widest_literal = 10
 
 let applied_spine ~fn ~arg =
   let callee, arguments = O.Expr.spine fn in
@@ -167,8 +165,8 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
       let ss, es = emit_values env arguments in
       (ss, Names.constructor_to_object env.Env.names name es)
   | O.Expr.Expr_record rows ->
-      let ss, members = emit_fields env rows in
-      (ss, J.Object members)
+      let ss, fields = emit_fields env rows in
+      (ss, J.Object (List.map field fields))
   | O.Expr.Expr_list es ->
       let ss, vs = emit_values env es in
       ( ss,
@@ -230,11 +228,11 @@ and emit_block env (e : O.Expr.t) : (J.stmt list * J.expr) option =
   Block_emit.emit ~emit_value ~emit_values env e
 
 and emit_fields env (rows : O.Expr.expr_record_row list) :
-    J.stmt list * J.object_member list =
+    J.stmt list * (string * J.expr) list =
   fold_emit
     (fun { O.Expr.name; value } ->
       let s, v = emit_value env value in
-      (s, J.Field (name, v)))
+      (s, (name, v)))
     rows
 
 and emit_group env (bindings : O.Expr.expr_let_binding Non_empty_list.t) =
@@ -286,20 +284,24 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
 
 and emit_record_update env typ (record : O.Expr.t) (fields : O.Expr.expr_record_row list) =
   let sr, er, share = emit_scrutinee env record in
-  let ss, members = emit_fields env fields in
-  let field_name (member : J.object_member) =
-    match member with J.Field (name, _) -> name | J.Spread _ -> ""
-  in
-  let written = List.map field_name members in
+  let ss, written = emit_fields env fields in
   match O.Type.Row.closed typ with
+  | Some fields when List.compare_length_with fields widest_literal > 0 ->
+      let name = Env.temp env in
+      let copier = Instances.copier env.Env.instances (List.map fst fields) in
+      let write (label, value) =
+        J.ExprStmt (J.Assignment { left = J.member (J.Identifier name) label; right = value })
+      in
+      ( sr @ share @ ss @ (J.ConstDecl { name; init = J.call copier [ er ] } :: List.map write written),
+        J.Identifier name )
   | Some fields ->
       let carried =
         fields
-        |> List.filter (fun (label, _) -> not (List.mem label written))
-        |> List.map (fun (label, _) -> J.Field (label, J.member er label))
+        |> List.filter (fun (label, _) -> not (List.mem_assoc label written))
+        |> List.map (fun (label, _) -> (label, J.member er label))
       in
-      (sr @ share @ ss, J.Object (by_name (carried @ members)))
-  | None -> (sr @ ss @ share, J.Object (J.Spread er :: members))
+      (sr @ share @ ss, J.Object (List.map field (by_name (carried @ written))))
+  | None -> (sr @ ss @ share, J.Object (J.Spread er :: List.map field written))
 
 and emit_scrutinee env (expr : O.Expr.t) : J.stmt list * J.expr * J.stmt list =
   let statements, value = emit_value env expr in
@@ -436,14 +438,14 @@ and emit_record_apply env fn arg =
       let sa, ea = emit_value env arg in
       (sf @ sa, J.call ef [ ea ])
   | fields ->
-      let ss, members =
+      let ss, fields =
         fold_emit
           (fun (n, v) ->
             let s, e = emit_value env v in
-            (s, J.Field (n, e)))
+            (s, (n, e)))
           (List.rev fields)
       in
-      (ss, J.Object (by_name members))
+      (ss, J.Object (List.map field (by_name fields)))
 
 and bind_lambda_params env (params : O.Expr.expr_lambda_param list) =
   let names =
