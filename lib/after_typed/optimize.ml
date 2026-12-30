@@ -198,6 +198,13 @@ let propagate_constants (e : Optimized.Expr.t) : Optimized.Expr.t =
     | Greater, Expr_int a, Expr_int b -> Some (boolean (a > b))
     | _ -> None
   in
+  let fold_check (e : Optimized.Expr.t) : Optimized.Expr.expr option =
+    match e.expr with
+    | Expr_apply { fn; arg = { expr = Expr_string text; _ } } ->
+        Optimized.Expr.dom_check_of fn
+        |> Option.map (fun check -> Optimized.Expr.Expr_string (Data.Dom_check.applied check text))
+    | _ -> None
+  in
   let forget ~names constants =
     if Data.Name.Set.is_empty names then constants
     else
@@ -254,9 +261,12 @@ let propagate_constants (e : Optimized.Expr.t) : Optimized.Expr.t =
       end
     | Expr_apply _ ->
         let inner = Optimized.Expr.map_children e ~f:(propagate ~constants) in
-        Option.bind (Optimized.Expr.operator_application inner)
-          (fun (operator, left, right) -> fold_primitive operator left right)
-        |> Option.fold ~none:inner ~some:(fun expr -> { inner with expr })
+        let folded =
+          match Optimized.Expr.operator_application inner with
+          | Some (operator, left, right) -> fold_primitive operator left right
+          | None -> fold_check inner
+        in
+        Option.fold ~none:inner ~some:(fun expr -> { inner with expr }) folded
     | _ ->
         Optimized.Expr.map_scoped e ~f:(fun ~binders ->
             propagate ~constants:(forget ~names:binders constants))

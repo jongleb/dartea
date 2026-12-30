@@ -1,8 +1,8 @@
 import * as Dartea_browser from "./Dartea_browser.mjs";
 import * as VirtualDom from "./VirtualDom.mjs";
 const node = (eta1, eta2, eta3) => VirtualDom.nodeNS("http://www.w3.org/2000/svg", eta1, eta2, eta3);
-const text = eta1$1 => VirtualDom.text(eta1$1);
-const map = (eta1$2, eta2$1) => VirtualDom.map(eta1$2, eta2$1);
+const text = eta1$1 => Dartea_browser.$$VirtualDom$text(eta1$1);
+const map = (eta1$2, eta2$1) => Dartea_browser.$$VirtualDom$map(eta1$2, eta2$1);
 const svg = (eta1$3, eta2$2) => Dartea_browser.$$VirtualDom$nodeNS("http://www.w3.org/2000/svg", "svg", eta1$3, eta2$2);
 const foreignObject = (eta1$4, eta2$3) => Dartea_browser.$$VirtualDom$nodeNS("http://www.w3.org/2000/svg", "foreignObject", eta1$4, eta2$3);
 const animate = (eta1$5, eta2$4) => Dartea_browser.$$VirtualDom$nodeNS("http://www.w3.org/2000/svg", "animate", eta1$5, eta2$4);

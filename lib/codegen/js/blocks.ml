@@ -36,20 +36,15 @@ and t = {
 }
 [@@deriving equal]
 
-type attribute_name = Class [@rename "class"] | Form_action [@rename "formaction"] [@@deriving to_string]
-
-let guarded_key key =
-  let lower = String.lowercase_ascii key in
-  String.starts_with ~prefix:"on" lower || String.equal lower (string_of_attribute_name Form_action)
+type attribute_name = Class [@rename "class"] [@@deriving to_string]
 
 let static_of name key value =
   match name with
-  | Html_calls.Known.Attribute when not (guarded_key key || Html_calls.dangerous_uri value) ->
-      Some { key; value; way = Set_attribute }
+  | Html_calls.Known.Attribute -> Some { key; value; way = Set_attribute }
   | Html_calls.Known.Style -> Some { key; value; way = Set_style }
-  | Html_calls.Known.Property when Option.is_some (Html_calls.Reflected.of_string key) && not (Html_calls.dangerous_uri value) ->
+  | Html_calls.Known.Property when Option.is_some (Html_calls.Reflected.of_string key) ->
       Some { key; value; way = Set_property }
-  | Html_calls.Known.Attribute | Html_calls.Known.Property | Html_calls.Known.Node | Html_calls.Known.Keyed_node | Html_calls.Known.Node_ns
+  | Html_calls.Known.Property | Html_calls.Known.Node | Html_calls.Known.Keyed_node | Html_calls.Known.Node_ns
   | Html_calls.Known.Keyed_node_ns | Html_calls.Known.Text | Html_calls.Known.On | Html_calls.Known.Normal | Html_calls.Known.Decode_succeed
   | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map
   | Html_calls.Known.List_indexed_map | Html_calls.Known.Map | Html_calls.Known.Map_attribute
@@ -71,11 +66,11 @@ let unwrapped (e : Expr.t) =
 
 let slot_of name key =
   match name with
-  | Html_calls.Known.Attribute when not (guarded_key key) -> Some Set_attribute
+  | Html_calls.Known.Attribute -> Some Set_attribute
   | Html_calls.Known.Style -> Some Set_style
   | Html_calls.Known.Property when Option.is_some (Html_calls.Reflected.of_string key) -> Some Set_reflected
   | Html_calls.Known.Property when Option.is_some (Html_calls.Live.of_string key) -> Some Set_property
-  | Html_calls.Known.Attribute | Html_calls.Known.Property | Html_calls.Known.Node | Html_calls.Known.Keyed_node | Html_calls.Known.Node_ns
+  | Html_calls.Known.Property | Html_calls.Known.Node | Html_calls.Known.Keyed_node | Html_calls.Known.Node_ns
   | Html_calls.Known.Keyed_node_ns | Html_calls.Known.Text | Html_calls.Known.On | Html_calls.Known.Normal | Html_calls.Known.Decode_succeed
   | Html_calls.Known.Encode_string | Html_calls.Known.Json_identity | Html_calls.Known.List_map
   | Html_calls.Known.List_indexed_map | Html_calls.Known.Map | Html_calls.Known.Map_attribute
@@ -299,7 +294,7 @@ and shape ~declared ~path ~keyed ~namespace ~tag attribute_list child_list =
     let children, child_holes = children ~declared ~path ~keyed child_list in
     ({ tag; namespace; attributes = static; children }, attribute_holes @ child_holes)
   in
-  if Option.is_some (Html_calls.Guarded_tag.of_string tag) then None else Option.map form_of (attributes ~declared ~tag attribute_list)
+  Option.map form_of (attributes ~declared ~tag attribute_list)
 
 and children ~declared ~path ~keyed (e : Expr.t) : child list * hole list =
   let literal = if keyed then None else Html_calls.literal_list e in

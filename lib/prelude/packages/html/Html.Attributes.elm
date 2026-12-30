@@ -48,12 +48,12 @@ property =
 
 stringProperty : String -> String -> Attribute msg
 stringProperty key string =
-  VirtualDom.property key (Json.string string)
+  Elm.Kernel.VirtualDom.property key (Json.string string)
 
 
 boolProperty : String -> Bool -> Attribute msg
 boolProperty key bool =
-  VirtualDom.property key (Json.bool bool)
+  Elm.Kernel.VirtualDom.property key (Json.bool bool)
 
 
 attribute : String -> String -> Attribute msg
@@ -98,7 +98,7 @@ contenteditable =
 
 contextmenu : String -> Attribute msg
 contextmenu =
-  VirtualDom.attribute "contextmenu"
+  Elm.Kernel.VirtualDom.attribute "contextmenu"
 
 
 dir : String -> Attribute msg
@@ -108,7 +108,7 @@ dir =
 
 draggable : String -> Attribute msg
 draggable =
-  VirtualDom.attribute "draggable"
+  Elm.Kernel.VirtualDom.attribute "draggable"
 
 
 dropzone : String -> Attribute msg
@@ -118,7 +118,7 @@ dropzone =
 
 itemprop : String -> Attribute msg
 itemprop =
-  VirtualDom.attribute "itemprop"
+  Elm.Kernel.VirtualDom.attribute "itemprop"
 
 
 lang : String -> Attribute msg
@@ -133,22 +133,22 @@ spellcheck =
 
 tabindex : Int -> Attribute msg
 tabindex n =
-  VirtualDom.attribute "tabIndex" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "tabIndex" (String.fromInt n)
 
 
 src : String -> Attribute msg
 src url =
-  stringProperty "src" url
+  stringProperty "src" (Elm.Kernel.VirtualDom.noJavaScriptOrHtmlUri url)
 
 
 height : Int -> Attribute msg
 height n =
-  VirtualDom.attribute "height" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "height" (String.fromInt n)
 
 
 width : Int -> Attribute msg
 width n =
-  VirtualDom.attribute "width" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "width" (String.fromInt n)
 
 
 alt : String -> Attribute msg
@@ -248,7 +248,7 @@ acceptCharset =
 
 action : String -> Attribute msg
 action uri =
-  stringProperty "action" uri
+  stringProperty "action" (Elm.Kernel.VirtualDom.noJavaScriptUri uri)
 
 
 autocomplete : Bool -> Attribute msg
@@ -273,17 +273,17 @@ enctype =
 
 list : String -> Attribute msg
 list =
-  VirtualDom.attribute "list"
+  Elm.Kernel.VirtualDom.attribute "list"
 
 
 minlength : Int -> Attribute msg
 minlength n =
-  VirtualDom.attribute "minLength" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "minLength" (String.fromInt n)
 
 
 maxlength : Int -> Attribute msg
 maxlength n =
-  VirtualDom.attribute "maxlength" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "maxlength" (String.fromInt n)
 
 
 method : String -> Attribute msg
@@ -323,7 +323,7 @@ required =
 
 size : Int -> Attribute msg
 size n =
-  VirtualDom.attribute "size" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "size" (String.fromInt n)
 
 
 for : String -> Attribute msg
@@ -333,7 +333,7 @@ for =
 
 form : String -> Attribute msg
 form =
-  VirtualDom.attribute "form"
+  Elm.Kernel.VirtualDom.attribute "form"
 
 
 max : String -> Attribute msg
@@ -353,12 +353,12 @@ step n =
 
 cols : Int -> Attribute msg
 cols n =
-  VirtualDom.attribute "cols" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "cols" (String.fromInt n)
 
 
 rows : Int -> Attribute msg
 rows n =
-  VirtualDom.attribute "rows" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "rows" (String.fromInt n)
 
 
 wrap : String -> Attribute msg
@@ -398,7 +398,7 @@ cite =
 
 href : String -> Attribute msg
 href url =
-  stringProperty "href" url
+  stringProperty "href" (Elm.Kernel.VirtualDom.noJavaScriptUri url)
 
 
 target : String -> Attribute msg
@@ -423,7 +423,7 @@ hreflang =
 
 media : String -> Attribute msg
 media =
-  VirtualDom.attribute "media"
+  Elm.Kernel.VirtualDom.attribute "media"
 
 
 ping : String -> Attribute msg
@@ -433,17 +433,17 @@ ping =
 
 rel : String -> Attribute msg
 rel =
-  VirtualDom.attribute "rel"
+  Elm.Kernel.VirtualDom.attribute "rel"
 
 
 datetime : String -> Attribute msg
 datetime =
-  VirtualDom.attribute "datetime"
+  Elm.Kernel.VirtualDom.attribute "datetime"
 
 
 pubdate : String -> Attribute msg
 pubdate =
-  VirtualDom.attribute "pubdate"
+  Elm.Kernel.VirtualDom.attribute "pubdate"
 
 
 reversed : Bool -> Attribute msg
@@ -458,7 +458,7 @@ start n =
 
 colspan : Int -> Attribute msg
 colspan n =
-  VirtualDom.attribute "colspan" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "colspan" (String.fromInt n)
 
 
 headers : String -> Attribute msg
@@ -468,7 +468,7 @@ headers =
 
 rowspan : Int -> Attribute msg
 rowspan n =
-  VirtualDom.attribute "rowspan" (String.fromInt n)
+  Elm.Kernel.VirtualDom.attribute "rowspan" (String.fromInt n)
 
 
 scope : String -> Attribute msg
@@ -478,7 +478,7 @@ scope =
 
 manifest : String -> Attribute msg
 manifest =
-  VirtualDom.attribute "manifest"
+  Elm.Kernel.VirtualDom.attribute "manifest"
 
 
 span : Int -> Attribute msg

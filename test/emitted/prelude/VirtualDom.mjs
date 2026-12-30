@@ -1,56 +1,16 @@
 import * as Dartea_browser from "./Dartea_browser.mjs";
-import * as Basics from "./Basics.mjs";
-import * as Json$Decode from "./Json.Decode.mjs";
-import * as Json$Encode from "./Json.Encode.mjs";
-import * as Result from "./Result.mjs";
-import * as $$String from "./String.mjs";
 const Normal = _0 => ({ TAG: "Normal", _0: _0 });
 const MayStopPropagation = _0 => ({ TAG: "MayStopPropagation", _0: _0 });
 const MayPreventDefault = _0 => ({ TAG: "MayPreventDefault", _0: _0 });
 const Custom = _0 => ({ TAG: "Custom", _0: _0 });
-const noOnOrFormAction = key => {
-  const lowered = $$String.toLower(key);
-  if ($$String.startsWith("on", lowered) || (lowered === "formaction")) {
-    return "data-" + key;
-  } else {
-    return key;
-  }
-};
-const noInnerHtmlOrFormAction = key$1 => {
-  if ((key$1 === "innerHTML") || (key$1 === "formAction")) {
-    return "data-" + key$1;
-  } else {
-    return key$1;
-  }
-};
-const notWhitespace = letter => Basics.not($$String.isEmpty($$String.trim($$String.fromChar(letter))));
-const dangerousUri = value => {
-  const squeezed = $$String.toLower($$String.filter(notWhitespace, value));
-  const trimmed = $$String.toLower($$String.trimLeft(value));
-  return $$String.startsWith("javascript:", squeezed) || $$String.startsWith("data:text/html", trimmed);
-};
-const noJavaScriptOrHtmlJson = value$1 => {
-  const $s1 = Json$Decode.decodeValue(Json$Decode.string, value$1);
-  switch ($s1.TAG) {
-    case "Ok":
-      const written = $s1._0;
-      if (dangerousUri(written)) {
-        return Json$Encode.string("");
-      } else {
-        return value$1;
-      }
-    case "Err":
-      return value$1;
-  }
-};
-const node = (tag, eta1, eta2) => Dartea_browser.$$VirtualDom$node((tag === "script") ? "p" : tag, eta1, eta2);
-const nodeNS = (namespace, tag$1, eta1$1, eta2$1) => Dartea_browser.$$VirtualDom$nodeNS(namespace, (tag$1 === "script") ? "p" : tag$1, eta1$1, eta2$1);
-const keyedNode = (tag$2, eta1$2, eta2$2) => Dartea_browser.$$VirtualDom$keyedNode((tag$2 === "script") ? "p" : tag$2, eta1$2, eta2$2);
-const keyedNodeNS = (namespace$1, tag$3, eta1$3, eta2$3) => Dartea_browser.$$VirtualDom$keyedNodeNS(namespace$1, (tag$3 === "script") ? "p" : tag$3, eta1$3, eta2$3);
+const node = (tag, eta1, eta2) => Dartea_browser.$$VirtualDom$node(Dartea_browser.$$VirtualDom$noScript(tag), eta1, eta2);
+const nodeNS = (namespace, tag$1, eta1$1, eta2$1) => Dartea_browser.$$VirtualDom$nodeNS(namespace, Dartea_browser.$$VirtualDom$noScript(tag$1), eta1$1, eta2$1);
+const keyedNode = (tag$2, eta1$2, eta2$2) => Dartea_browser.$$VirtualDom$keyedNode(Dartea_browser.$$VirtualDom$noScript(tag$2), eta1$2, eta2$2);
+const keyedNodeNS = (namespace$1, tag$3, eta1$3, eta2$3) => Dartea_browser.$$VirtualDom$keyedNodeNS(namespace$1, Dartea_browser.$$VirtualDom$noScript(tag$3), eta1$3, eta2$3);
 const text = Dartea_browser.$$VirtualDom$text;
-const attribute = (key$2, value$2) => Dartea_browser.$$VirtualDom$attribute(noOnOrFormAction(key$2), dangerousUri(value$2) ? "" : value$2);
-const attributeNS = (namespace$2, key$3, value$3) => Dartea_browser.$$VirtualDom$attributeNS(namespace$2, noOnOrFormAction(key$3), dangerousUri(value$3) ? "" : value$3);
-const property = (key$4, value$4) => Dartea_browser.$$VirtualDom$property(noInnerHtmlOrFormAction(key$4), noJavaScriptOrHtmlJson(value$4));
+const attribute = (key, value) => Dartea_browser.$$VirtualDom$attribute(Dartea_browser.$$VirtualDom$noOnOrFormAction(key), Dartea_browser.$$VirtualDom$noJavaScriptOrHtmlUri(value));
+const attributeNS = (namespace$2, key$1, value$1) => Dartea_browser.$$VirtualDom$attributeNS(namespace$2, Dartea_browser.$$VirtualDom$noOnOrFormAction(key$1), Dartea_browser.$$VirtualDom$noJavaScriptOrHtmlUri(value$1));
+const property = (key$2, value$2) => Dartea_browser.$$VirtualDom$property(Dartea_browser.$$VirtualDom$noInnerHtmlOrFormAction(key$2), Dartea_browser.$$VirtualDom$noJavaScriptOrHtmlJson(value$2));
 const style = Dartea_browser.$$VirtualDom$style;
 const on = Dartea_browser.$$VirtualDom$on;
 const map = Dartea_browser.$$VirtualDom$map;

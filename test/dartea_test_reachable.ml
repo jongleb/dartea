@@ -10,17 +10,17 @@ let measured folder =
 let expected =
   [
     "bench 50/52 declarations, 12928/13244 bytes";
-    "browser 4/4 declarations, 216/216 bytes";
+    "browser 3/3 declarations, 187/187 bytes";
     "comparison 91/97 declarations, 8946/10044 bytes";
     "counter 10/10 declarations, 1477/1477 bytes";
-    "crossmod 12/12 declarations, 1101/1101 bytes";
+    "crossmod 11/11 declarations, 1072/1072 bytes";
     "currying 17/17 declarations, 1222/1222 bytes";
     "elm_code 141/141 declarations, 24611/24611 bytes";
-    "fib 6/6 declarations, 843/843 bytes";
+    "fib 5/5 declarations, 814/814 bytes";
     "http 122/127 declarations, 25929/26235 bytes";
     "spa 120/125 declarations, 34675/34981 bytes";
-    "todomvc 150/150 declarations, 28779/28779 bytes";
-    "webgl 118/118 declarations, 34269/34269 bytes";
+    "todomvc 129/129 declarations, 27003/27003 bytes";
+    "webgl 93/93 declarations, 31426/31426 bytes";
   ]
 
 let test_playgrounds _ =

@@ -177,7 +177,7 @@ module Make (B : BACKEND) = struct
            | Data.Name.Global _ | Data.Name.Local _ -> None)
     |> List.sort_uniq String.compare
 
-  let inline_modules = List.map Prelude.name [ Html; Html_attributes; Html_events; Html_keyed ]
+  let inline_modules = List.map Prelude.name [ VirtualDom; Html; Html_attributes; Html_events; Html_keyed ]
 
   let imports_of (compiled : linkable list) =
     List.filter_map

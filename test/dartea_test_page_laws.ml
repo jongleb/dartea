@@ -149,11 +149,9 @@ let rec gen_html ~helpers size =
     in
     through_box (Gen.oneof_weighted whole)
 
-let gen_scenario =
-  let helper at body = Printf.sprintf "helper%d : Model -> Html Msg\nhelper%d model =\n    %s\n\n\nshort%d : Int -> Bool -> Html Msg\nshort%d n open =\n    helper%d { n = n, open = open, word = \"ab\", log = [] }\n" at at body at at at in
-  let source helpers view =
-    Printf.sprintf
-      {|module Main exposing (main)
+let page helpers view =
+  Printf.sprintf
+    {|module Main exposing (main)
 
 import Browser
 import Html exposing (Html, node, text)
@@ -217,12 +215,14 @@ main =
         , subscriptions = \_ -> Sub.none
         }
 |}
-      (String.concat "\n\n" helpers) view
-  in
+    (String.concat "\n\n" helpers) view
+
+let gen_scenario =
+  let helper at body = Printf.sprintf "helper%d : Model -> Html Msg\nhelper%d model =\n    %s\n\n\nshort%d : Int -> Bool -> Html Msg\nshort%d n open =\n    helper%d { n = n, open = open, word = \"ab\", log = [] }\n" at at body at at at in
   Gen.map2
     (fun source touches -> { source; touches })
     (Gen.map3
-       (fun one two view -> source [ helper 0 one; helper 1 two ] view)
+       (fun one two view -> page [ helper 0 one; helper 1 two ] view)
        (gen_html ~helpers:0 6) (gen_html ~helpers:1 6) (gen_html ~helpers:2 20))
     (Gen.list_size (Gen.int_range 1 8)
        (Gen.map3
@@ -230,6 +230,47 @@ main =
           (Gen.int_range 0 60)
           (Gen.oneof_list [ "click"; "click"; "click"; "input"; "mousedown"; "ping"; "change" ])
           (Gen.oneof_list [ `Wait; `Wait; `Hurry ])))
+
+let gen_addresses =
+  let gen_address =
+    let blank = Gen.oneof_list [ " "; "\\t"; "\\n"; "\\u{00A0}"; "\\u{2003}"; "\\u{FEFF}" ] in
+    let gap = Gen.oneof_weighted [ (60, Gen.return ""); (6, blank); (1, Gen.oneof_list [ "\\u{200B}"; "x" ]) ] in
+    let cased letter = Gen.map (function true -> Char.uppercase_ascii letter | false -> letter) Gen.bool in
+    let loosened word =
+      let spaced letter = Gen.map2 (fun gap letter -> gap ^ String.make 1 letter) gap (cased letter) in
+      Gen.map (String.concat "") (Gen.flatten_list (List.map spaced (List.of_seq (String.to_seq word))))
+    in
+    Gen.bind
+      (Gen.oneof_weighted
+         [
+           (3, Gen.oneof_list [ "javascript:a"; "data:text/html,a"; "data:text/html;a" ]);
+           (1, Gen.oneof_list [ "data:text/html"; "data:text/plain,a"; "/javascript:a"; "javascript" ]);
+         ])
+      loosened
+  in
+  let gen_written =
+    Gen.map2 (fun shape address -> shape address) (Gen.oneof_list [ Printf.sprintf "\"%s\""; Printf.sprintf "(if model.open then \"%s\" else model.word)" ]) gen_address
+  in
+  let gen_set =
+    Gen.oneof
+      [
+        Gen.oneof_list [ "A.href"; "A.src"; "A.action"; "A.title"; "A.value"; "A.cite" ];
+        Gen.map (Printf.sprintf "A.attribute \"%s\"") (Gen.oneof_list [ "href"; "src"; "title"; "onclick"; "ONx"; "formaction"; "formAction"; "form" ]);
+        Gen.map (Printf.sprintf "A.attribute (model.word ++ \"%s\")") (Gen.oneof_list [ "x"; "y" ]);
+        Gen.map (Printf.sprintf "(\\held -> A.property \"%s\" (E.string held))") (Gen.oneof_list [ "href"; "src"; "title"; "action"; "value"; "innerHTML"; "formAction" ]);
+      ]
+  in
+  let gen_element =
+    let tag = Gen.oneof_list [ "a"; "img"; "form"; "input"; "button"; "script"; "Script"; "SCRIPT"; "blockquote"; "x-own" ] in
+    let usual = Gen.oneof_list [ ("a", "A.href"); ("img", "A.src"); ("form", "A.action"); ("blockquote", "A.cite") ] in
+    let make = Gen.oneof_list [ Printf.sprintf "node \"%s\" [ %s %s ] []"; Printf.sprintf "Keyed.node \"%s\" [ %s %s ] []" ] in
+    Gen.map3 (fun make (tag, set) written -> make tag set written) make (Gen.oneof [ usual; Gen.pair tag gen_set ]) gen_written
+  in
+  Gen.map2
+    (fun elements touches ->
+      { source = page [] (String.concat ", " ("node \"button\" [ onClick Flip ] []" :: elements)); touches })
+    (Gen.list_size (Gen.int_range 4 20) gen_element)
+    (Gen.list_size (Gen.int_range 1 3) (Gen.return { place = 0; event = "click"; settle = `Wait }))
 
 let gen_navigation =
   let gen_url =
@@ -960,6 +1001,7 @@ let suite =
     [
       ("a page shows what Elm's page shows after every event", `Prompt, gen_scenario);
       ("an application goes where Elm's application goes", `Paced, gen_navigation);
+      ("an address is let through exactly when Elm lets it through", `Prompt, gen_addresses);
     ]
   |> List.append [ law_events_climb_in_order; law_a_message_passes_every_map; law_a_field_shows_the_model; law_a_link_asks_before_it_tells ]
   |> QCheck_ounit.to_ounit2_test_list

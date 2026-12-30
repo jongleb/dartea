@@ -144,7 +144,7 @@ let test_ports_carry_both_ways _ =
 
 let test_guards_stay_silent_like_elm _ =
   assert_equal ~printer:Fun.id
-    {|script p | svg http://www.w3.org/2000/svg | xlink http://www.w3.org/1999/xlink #icon | viewBox undefined | hrefs ["","","","","/safe"] | onclick {"data-onclick":"boom()"} | innerHTML "<b>"|}
+    {|script p | svg http://www.w3.org/2000/svg | xlink http://www.w3.org/1999/xlink #icon | viewBox undefined | hrefs ["","","","data:text/html,<b>","/safe"] | onclick {"data-onclick":"boom()"} | innerHTML "<b>"|}
     (printed_by ~program:Sample.guarded_program ~stub:Sample.guarded_stub)
 
 let test_lazy_skips_an_unchanged_subtree _ =

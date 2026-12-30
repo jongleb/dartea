@@ -1,5 +1,5 @@
+import * as Dartea_browser from "./Dartea_browser.mjs";
 import * as $$String from "./String.mjs";
-import * as VirtualDom from "./VirtualDom.mjs";
 const fib = n => {
   switch (n) {
     case 0:
@@ -34,5 +34,5 @@ const fibUpTo = n$1 => {
 };
   return go(0, "");
 };
-const main = VirtualDom.text(fibUpTo(15) + (" | fib 20 = " + $$String.fromInt(fib(20))));
+const main = Dartea_browser.$$VirtualDom$text(fibUpTo(15) + (" | fib 20 = " + $$String.fromInt(fib(20))));
 export { fib, fibUpTo, main };

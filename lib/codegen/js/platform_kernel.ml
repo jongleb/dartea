@@ -51,7 +51,12 @@ type constant =
 
 type unary =
   | Dom_text [@rename "VirtualDom.text"]
+  | Dom_no_script [@rename "VirtualDom.noScript"]
+  | Dom_no_on_or_form_action [@rename "VirtualDom.noOnOrFormAction"]
+  | Dom_no_inner_html_or_form_action [@rename "VirtualDom.noInnerHtmlOrFormAction"]
   | Dom_no_java_script_uri [@rename "VirtualDom.noJavaScriptUri"]
+  | Dom_no_java_script_or_html_uri [@rename "VirtualDom.noJavaScriptOrHtmlUri"]
+  | Dom_no_java_script_or_html_json [@rename "VirtualDom.noJavaScriptOrHtmlJson"]
   | Browser_sandbox [@rename "Browser.sandbox"]
   | Browser_document [@rename "Browser.document"]
   | Browser_element [@rename "Browser.element"]

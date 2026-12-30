@@ -139,6 +139,11 @@ module Expr = struct
     | Expr_tuple _ | Expr_cast _ ->
         None
 
+  let dom_check_of e =
+    match e.expr with
+    | Expr_kernel (Kernel_value (Platform { name; _ })) -> Data.Dom_check.of_name name
+    | _ -> None
+
   let lambda_of e =
     match e.expr with
     | Expr_lambda lambda -> Some lambda

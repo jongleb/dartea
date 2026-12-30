@@ -7,9 +7,6 @@ module VirtualDom exposing
 import Basics exposing (..)
 import Json.Decode
 import Json.Encode
-import Maybe
-import Result exposing (Result(..))
-import String
 
 
 type Node msg
@@ -20,81 +17,9 @@ type Attribute msg
     = Attribute
 
 
-noScript : String -> String
-noScript tag =
-    if tag == "script" then
-        "p"
-
-    else
-        tag
-
-
-noOnOrFormAction : String -> String
-noOnOrFormAction key =
-    let
-        lowered =
-            String.toLower key
-    in
-    if String.startsWith "on" lowered || lowered == "formaction" then
-        "data-" ++ key
-
-    else
-        key
-
-
-noInnerHtmlOrFormAction : String -> String
-noInnerHtmlOrFormAction key =
-    if key == "innerHTML" || key == "formAction" then
-        "data-" ++ key
-
-    else
-        key
-
-
-dangerousUri : String -> Bool
-dangerousUri value =
-    let
-        squeezed =
-            String.toLower (String.filter notWhitespace value)
-
-        trimmed =
-            String.toLower (String.trimLeft value)
-    in
-    String.startsWith "javascript:" squeezed
-        || String.startsWith "data:text/html" trimmed
-
-
-notWhitespace : Char -> Bool
-notWhitespace letter =
-    not (String.isEmpty (String.trim (String.fromChar letter)))
-
-
-noJavaScriptOrHtmlUri : String -> String
-noJavaScriptOrHtmlUri value =
-    if dangerousUri value then
-        ""
-
-    else
-        value
-
-
-noJavaScriptOrHtmlJson : Json.Encode.Value -> Json.Encode.Value
-noJavaScriptOrHtmlJson value =
-    case Json.Decode.decodeValue Json.Decode.string value of
-        Ok written ->
-            if dangerousUri written then
-                Json.Encode.string ""
-
-            else
-                value
-
-        Err _ ->
-            value
-
-
 node : String -> List (Attribute msg) -> List (Node msg) -> Node msg
 node tag =
-    Elm.Kernel.VirtualDom.node (noScript tag)
+    Elm.Kernel.VirtualDom.node (Elm.Kernel.VirtualDom.noScript tag)
 
 
 nodeNS :
@@ -104,7 +29,7 @@ nodeNS :
     -> List (Node msg)
     -> Node msg
 nodeNS namespace tag =
-    Elm.Kernel.VirtualDom.nodeNS namespace (noScript tag)
+    Elm.Kernel.VirtualDom.nodeNS namespace (Elm.Kernel.VirtualDom.noScript tag)
 
 
 keyedNode :
@@ -113,7 +38,7 @@ keyedNode :
     -> List ( String, Node msg )
     -> Node msg
 keyedNode tag =
-    Elm.Kernel.VirtualDom.keyedNode (noScript tag)
+    Elm.Kernel.VirtualDom.keyedNode (Elm.Kernel.VirtualDom.noScript tag)
 
 
 keyedNodeNS :
@@ -123,7 +48,7 @@ keyedNodeNS :
     -> List ( String, Node msg )
     -> Node msg
 keyedNodeNS namespace tag =
-    Elm.Kernel.VirtualDom.keyedNodeNS namespace (noScript tag)
+    Elm.Kernel.VirtualDom.keyedNodeNS namespace (Elm.Kernel.VirtualDom.noScript tag)
 
 
 text : String -> Node msg
@@ -133,20 +58,20 @@ text =
 
 attribute : String -> String -> Attribute msg
 attribute key value =
-    Elm.Kernel.VirtualDom.attribute (noOnOrFormAction key)
-        (noJavaScriptOrHtmlUri value)
+    Elm.Kernel.VirtualDom.attribute (Elm.Kernel.VirtualDom.noOnOrFormAction key)
+        (Elm.Kernel.VirtualDom.noJavaScriptOrHtmlUri value)
 
 
 attributeNS : String -> String -> String -> Attribute msg
 attributeNS namespace key value =
-    Elm.Kernel.VirtualDom.attributeNS namespace (noOnOrFormAction key)
-        (noJavaScriptOrHtmlUri value)
+    Elm.Kernel.VirtualDom.attributeNS namespace (Elm.Kernel.VirtualDom.noOnOrFormAction key)
+        (Elm.Kernel.VirtualDom.noJavaScriptOrHtmlUri value)
 
 
 property : String -> Json.Encode.Value -> Attribute msg
 property key value =
-    Elm.Kernel.VirtualDom.property (noInnerHtmlOrFormAction key)
-        (noJavaScriptOrHtmlJson value)
+    Elm.Kernel.VirtualDom.property (Elm.Kernel.VirtualDom.noInnerHtmlOrFormAction key)
+        (Elm.Kernel.VirtualDom.noJavaScriptOrHtmlJson value)
 
 
 style : String -> String -> Attribute msg

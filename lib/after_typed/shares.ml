@@ -55,11 +55,13 @@ let rec cost callees (e : Optimized.Expr.t) =
       let head, arguments = Optimized.Expr.spine e in
       let given = List.length arguments in
       let known =
-        match (Optimized.Expr.record_extend_of head, Optimized.Expr.ident_of head) with
-        | Some _, _ -> Brief
-        | None, Some name when Data.Name.Set.mem name callees.brief -> Brief
-        | None, Some (Global { module_name; _ }) when String.equal module_name (Prelude.name Basics) -> Arithmetic
-        | None, (Some _ | None) -> Unknown
+        match Optimized.Expr.ident_of head with
+        | Some name when Data.Name.Set.mem name callees.brief -> Brief
+        | Some (Global { module_name; _ }) when String.equal module_name (Prelude.name Basics) -> Arithmetic
+        | Some _ -> Unknown
+        | None when Option.is_some (Optimized.Expr.record_extend_of head) -> Brief
+        | None when Option.is_some (Optimized.Expr.dom_check_of head) -> Brief
+        | None -> Unknown
       in
       after arguments (fun () ->
           match (Optimized.Expr.operator_application e, cost callees head, known) with
