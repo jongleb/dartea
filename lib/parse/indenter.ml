@@ -20,6 +20,13 @@ type context =
 (** An [Opened] block owes a [DEDENT]. *)
 type block = Unopened | Opened [@@deriving equal]
 
+(** Where a token or a documentation comment stands. *)
+type place = {
+  column : int;  (** Counted from the start of the line. *)
+  region : Data.Region.t;
+  found : string;  (** The text as written. *)
+}
+
 type scope = {
   column : int;  (** The leftmost column that still belongs to the scope. *)
   context : context;
@@ -69,8 +76,8 @@ let ( let* ) (tokens, state) step =
 
 let ( +> ) token (tokens, state) = (token :: tokens, state)
 
-let mark lexbuf ~column ~context state =
-  { state with scopes = { column; context; block = Unopened; start = Lexer.region lexbuf } :: state.scopes }
+let mark place ~column ~context state =
+  { state with scopes = { column; context; block = Unopened; start = place.region } :: state.scopes }
 
 let retag ~context state =
   { state with scopes = head (fun scope -> { scope with context }) state.scopes }
@@ -111,8 +118,6 @@ let layout_line state ~indent =
   List.iter refuse state.scopes;
   layout state ~indent
 
-let column_of state (position : Lexing.position) = position.pos_cnum - state.line_start
-let token_column state lexbuf = column_of state lexbuf.Lexing.lex_start_p
 let inside_brackets state = List.exists (fun scope -> equal_context scope.context Delimited) state.scopes
 
 let begin_line state line_start =
@@ -128,8 +133,8 @@ let field_of_its_own state =
   state.after_space
   || Option.fold ~none:true ~some:(fun token -> not (ends_an_expression token)) state.prev_token
 
-let misplace lexbuf =
-  Lexer.reject lexbuf (Reporting.Syntax_error.Unexpected_input { found = Lexing.lexeme lexbuf })
+let misplace place =
+  Reporting.Error.raise_syntax ~region:place.region (Unexpected_input { found = place.found })
 
 let opens = function
   | MODULE | PORT_MODULE -> Some Header
@@ -139,120 +144,128 @@ let opens = function
   | INFIX -> Some Binding
   | _ -> None
 
-let offside state lexbuf token =
-  let indent = token_column state lexbuf in
+let offside state (place : place) token =
+  let indent = place.column in
   let line = layout_line state ~indent in
   let after_case (tokens, after) =
     let closed = List.take (List.length state.scopes - List.length after.scopes) state.scopes in
     match context after with
     | Top_level | Let | Case -> (tokens, after)
-    | _ when List.exists (fun scope -> equal_context scope.context Case) closed -> misplace lexbuf
+    | _ when List.exists (fun scope -> equal_context scope.context Case) closed -> misplace place
     | _ -> (tokens, after)
   in
   match token with
   | EOF -> line
   | IN when indent > 0 ->
       let around = { state with scopes = List.drop 1 (innermost Let state.scopes) } in
-      if indent < column around then misplace lexbuf else ([], state)
+      if indent < column around then misplace place else ([], state)
   | THEN | ELSE | OF | COMMA | RPAREN | RBRACKET | RBRACE when indent > 0 -> line
   | _ when indent > 0 -> after_case line
-  | _ when inside_brackets state -> misplace lexbuf
+  | _ when inside_brackets state -> misplace place
   | LCNAME _ -> line
   | _ when Option.is_some (opens token) -> line
-  | _ -> misplace lexbuf
+  | _ -> misplace place
 
-let remark state lexbuf start =
-  let refuse () =
-    Lexer.reject_from start lexbuf (Reporting.Syntax_error.Unexpected_input { found = "{-|" })
-  in
+let remark state (place : place) =
+  let refuse () = misplace place in
   match (state.next, context state) with
   | Declaration, _ | Anything, Type_annotation -> refuse ()
-  | Anything, _ when column_of state start > 0 || inside_brackets state -> refuse ()
+  | Anything, _ when place.column > 0 || inside_brackets state -> refuse ()
   | Anything, context ->
       let* state = layout_line state ~indent:0 in
       ([], { state with next = (if equal_context context Header then Anything else Declaration) })
 
-let meet_declaration state lexbuf token =
+let meet_declaration state place token =
   match (state.next, token) with
   | Anything, _ | Declaration, (LCNAME _ | TYPE | PORT) -> { state with next = Anything }
-  | Declaration, _ -> misplace lexbuf
+  | Declaration, _ -> misplace place
 
-let begin_block state lexbuf =
-  let first = token_column state lexbuf in
+let begin_block state (place : place) =
+  let first = place.column in
   let* state =
     via (head (fun scope -> { scope with column = max scope.column first; block = Opened })) state
   in
   layout state ~indent:first
 
-let begin_clause state lexbuf =
-  let column = token_column state lexbuf in
+let begin_clause state (place : place) =
+  let column = place.column in
   match context state with
-  | Top_level when column > 0 -> misplace lexbuf
-  | Top_level | Let -> mark lexbuf ~column:(column + 1) ~context:Binding state
-  | Case -> mark lexbuf ~column:(column + 1) ~context:Case_arm state
+  | Top_level when column > 0 -> misplace place
+  | Top_level | Let -> mark place ~column:(column + 1) ~context:Binding state
+  | Case -> mark place ~column:(column + 1) ~context:Case_arm state
   | Header | Import | Binding | Port | If | Case_head | Case_arm | Type_alias | Type_decl
   | Type_annotation | Delimited ->
       state
 
-let handle state lexbuf token =
+let handle state (place : place) token =
   match (token, context state) with
   | EQUAL, (Binding | Type_alias | Type_decl) | COLON, Port -> token +> open_block state
   | COLON, Binding -> COLON +> open_block (retag ~context:Type_annotation state)
   | (EQUAL | COLON), _ -> ([ token ], state)
   | ARROW, Case_arm when equal_block (block state) Unopened -> ARROW +> open_block state
-  | CASE, _ -> ([ CASE ], mark lexbuf ~column:(column state) ~context:Case_head state)
+  | CASE, _ -> ([ CASE ], mark place ~column:(column state) ~context:Case_head state)
   | OF, _ ->
       let* state = close_through Case_head OF state in
-      ([], mark lexbuf ~column:(column state) ~context:Case state)
-  | LET, _ -> ([ LET ], mark lexbuf ~column:(token_column state lexbuf + 1) ~context:Let state)
+      ([], mark place ~column:(column state) ~context:Case state)
+  | LET, _ -> ([ LET ], mark place ~column:(place.column + 1) ~context:Let state)
   | IN, _ -> close_through Let IN state
-  | IF, _ -> ([ IF ], mark lexbuf ~column:(column state) ~context:If state)
+  | IF, _ -> ([ IF ], mark place ~column:(column state) ~context:If state)
   | THEN, _ -> close_until If THEN state
   | ELSE, _ -> close_through If ELSE state
   | (LPAREN | LBRACKET | LBRACE), _ ->
-      let state = begin_clause state lexbuf in
-      ([ token ], mark lexbuf ~column:(column state) ~context:Delimited state)
+      let state = begin_clause state place in
+      ([ token ], mark place ~column:(column state) ~context:Delimited state)
   | COMMA, _ -> close_until Delimited COMMA state
   | (RPAREN | RBRACKET | RBRACE), _ -> close_through Delimited token state
   | ALIAS, _ -> ([ ALIAS ], retag ~context:Type_alias state)
   | EOF, _ -> close_until Top_level EOF state
-  | LCNAME _, (Header | Import) -> misplace lexbuf
+  | LCNAME _, (Header | Import) -> misplace place
   | _ ->
       Option.fold (opens token)
-        ~none:([ token ], begin_clause state lexbuf)
+        ~none:([ token ], begin_clause state place)
         ~some:(fun context ->
-          if token_column state lexbuf > 0 then misplace lexbuf
-          else ([ token ], mark lexbuf ~column:1 ~context state))
+          if place.column > 0 then misplace place
+          else ([ token ], mark place ~column:1 ~context state))
 
-let in_place state lexbuf token =
+let in_place state (place : place) token =
   match (token, state.prev_token) with
   | ACCESS field, _ when field_of_its_own state -> ACCESSOR field
   | ALIAS, Some TYPE -> ALIAS
   | ALIAS, _ -> LCNAME "alias"
-  | INFIX, _ when token_column state lexbuf > 0 -> LCNAME "infix"
+  | INFIX, _ when place.column > 0 -> LCNAME "infix"
   | _ -> token
+
+let accept state place written =
+  let token = in_place state place written in
+  let settled = { (meet_declaration state place token) with after_space = false; after_line_break = false } in
+  let* state =
+    match (context settled, block settled) with
+    | (Let | Case), Unopened -> begin_block settled place
+    | _ when state.after_line_break -> offside settled place token
+    | _ -> ([], settled)
+  in
+  handle state place token
 
 let rec next_token state lexbuf =
   match state.pending with
   | token :: rest -> (token, { state with pending = rest; prev_token = Some token })
   | [] ->
+      let place ~start ~found =
+        {
+          column = start.Lexing.pos_cnum - state.line_start;
+          region = Data.Region.of_lexing (start, lexbuf.Lexing.lex_curr_p);
+          found;
+        }
+      in
       let rec read state (raw : Lexer.raw) =
         match raw with
         | Lexer.Skip -> ([], { state with after_space = true })
         | Lexer.Remark { start; after } ->
-            let* state = remark state lexbuf start in
+            let* state = remark state (place ~start ~found:"{-|") in
             read state after
         | Lexer.Line_start line_start -> ([], begin_line state line_start)
         | Lexer.Token written ->
-            let token = in_place state lexbuf written in
-            let settled = { (meet_declaration state lexbuf token) with after_space = false; after_line_break = false } in
-            let* state =
-              match (context settled, block settled) with
-              | (Let | Case), Unopened -> begin_block settled lexbuf
-              | _ when state.after_line_break -> offside settled lexbuf token
-              | _ -> ([], settled)
-            in
-            handle state lexbuf token
+            accept state (place ~start:lexbuf.lex_start_p ~found:(Lexing.lexeme lexbuf)) written
       in
       let pending, state = read state (Lexer.token lexbuf) in
       next_token { state with pending } lexbuf

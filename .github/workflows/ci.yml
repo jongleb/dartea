@@ -43,3 +43,14 @@ jobs:
       - run: opam exec -- dune build
 
       - run: opam exec -- dune test
+
+      - name: Check the layout model
+        if: runner.os == 'Linux'
+        env:
+          OCAML_TLA: 3f39be46b7f89a553f3f76bb01646ad430525a1a
+        run: |
+          git clone --quiet https://github.com/jongleb/ocaml-tla "$RUNNER_TEMP/ocaml-tla"
+          git -C "$RUNNER_TEMP/ocaml-tla" checkout --quiet "$OCAML_TLA"
+          opam install "$RUNNER_TEMP/ocaml-tla" --yes
+          sh "$RUNNER_TEMP/ocaml-tla/scripts/setup-tlc.sh"
+          opam exec -- ocaml-tla check model/layout_tla.ml --timeout=600
