@@ -142,24 +142,6 @@ main =
     (String.concat ", "
        (List.map (fun field -> Printf.sprintf "button [ onClick \"%s\" ] []" (message field)) program.changes))
 
-let stub =
-  Sample.dom
-  ^ {|const print = console.log;
-let runs = 0;
-console.log = () => { runs += 1; };
-const host = await mounted();
-const look = () => {
-  print(Math.min(runs, 1) + " " + found(host, "p").childNodes.map(({ text }) => text).join(""));
-  runs = 0;
-};
-look();
-for (const button of tagged(host, "button")) {
-  fired(button, "click");
-  await new Promise((settle) => setTimeout(settle));
-  look();
-}
-|}
-
 let law_a_function_runs_only_for_a_field_it_reads =
   let shown_by model (field, way) =
     match way with
@@ -180,12 +162,16 @@ let law_a_function_runs_only_for_a_field_it_reads =
       let whole = List.exists (fun (_, hand) -> match hand with Boxed -> true | Straight | Again | Partly -> false) calls in
       { own = (if whole then all_of_field else List.map fst own); calls = List.map fst calls }
     in
-    let rec walked (walk : (name, field) Models.Reads.walk) =
-      match walk.todo with
-      | [] -> walk.found
-      | name :: _ -> walked (Models.Reads.step (plain name) walk)
+    let rec settled summaries =
+      let grown (one : (name, field) Models.Reads.summary) = Models.Reads.grown (plain one.name) summaries one in
+      let next = List.map grown summaries in
+      if List.equal (fun (one : (name, field) Models.Reads.summary) other -> List.equal equal_field one.found other.Models.Reads.found) next summaries
+      then summaries
+      else settled next
     in
-    walked (Models.Reads.start One)
+    List.concat_map
+      (fun (one : (name, field) Models.Reads.summary) -> if equal_name one.name One then one.found else [])
+      (settled (Models.Reads.start all_of_name))
   in
   Test.make ~name:"a function runs only for a field that it or its callees read"
     ~count:(Sample.setting "DARTEA_READ_LAWS" ~default:40)
@@ -199,8 +185,51 @@ let law_a_function_runs_only_for_a_field_it_reads =
       in
       let _, lines = List.fold_left look (first, [ "1 " ^ shown program first 3 One ]) program.changes in
       let wanted = String.concat "\n" (List.rev lines) in
-      let actual = String.trim (Dartea_test_delivery.printed_by ~program:(elm program) ~stub) in
+      let actual = String.trim (Dartea_test_delivery.printed_by ~program:(elm program) ~stub:(Sample.runs_of ~look:{|Math.min(runs, 1) + " " + found(host, "p").childNodes.map(({ text }) => text).join("")|})) in
       if String.equal wanted actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
-let suite = Sample.seeded [ law_a_function_runs_only_for_a_field_it_reads ]
+let law_deep_calls_compile_at_once =
+  let written (depth, fields, again) =
+    let field at = Printf.sprintf "f%d" at in
+    let every shown = String.concat ", " (List.init fields shown) in
+    let call at =
+      let next side = Printf.sprintf "step%d leaf.%s" (at + 1) (field side) in
+      Printf.sprintf "step%d : Leaf -> Int\nstep%d (Leaf leaf) =\n    if leaf.tea > 100 then\n        step%d %s\n\n    else\n        %s\n" at at at
+        (match again with `Whole -> "(Leaf leaf)" | `Part -> "leaf.f0")
+        (String.concat " + " (List.init fields next))
+    in
+    Printf.sprintf
+      {|module Main exposing (view)
+
+import Html exposing (Html, p, text)
+
+
+type Leaf
+    = Leaf { tea : Int, %s }
+
+
+%s
+
+step%d : Leaf -> Int
+step%d (Leaf leaf) =
+    leaf.tea
+
+
+view : { leaf : Leaf } -> Html msg
+view model =
+    p [] [ text (String.fromInt (step0 model.leaf)) ]
+|}
+      (every (fun at -> field at ^ " : Leaf"))
+      (String.concat "\n\n" (List.init depth call))
+      depth depth
+  in
+  Test.make ~name:"a chain of functions compiles however many ways lead through it" ~count:10 ~print:written
+    (Gen.triple (Gen.int_range 1 40) (Gen.int_range 1 5) (Gen.oneof_list [ `Whole; `Part ]))
+    (fun chain ->
+      let outcome =
+        Dartea.Compiler.compile_modules ~entry:None (Project.Sources.of_list [ Node_runner.source "Main.elm" (written chain) ])
+      in
+      List.is_empty outcome.errors && not (List.is_empty (Node_runner.output_of outcome)))
+
+let suite = Sample.seeded [ law_a_function_runs_only_for_a_field_it_reads; law_deep_calls_compile_at_once ]

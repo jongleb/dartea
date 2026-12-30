@@ -5,6 +5,19 @@ type scenario = { source : string; touches : touch list }
 
 let gen_word = Gen.oneof_list [ "\"\""; "\"ab\""; "\"a b\""; "\"é<&\\\"\""; "model.word"; "String.fromInt model.n" ]
 
+(** Whether a part of the page goes through a type with one constructor and one field. *)
+type passage = Direct | Unboxed | Matched | Opened_by_lambda [@@deriving enumerate]
+
+let through_box gen =
+  let passed passage written =
+    match passage with
+    | Direct -> written
+    | Unboxed -> Printf.sprintf "(unbox (Box (%s)))" written
+    | Matched -> Printf.sprintf "(case Box (%s) of Box held -> held)" written
+    | Opened_by_lambda -> Printf.sprintf "((\\(Box held) -> held) (Box (%s)))" written
+  in
+  Gen.map2 passed (Gen.oneof_weighted [ (6, Gen.return Direct); (1, Gen.oneof_list all_of_passage) ]) gen
+
 let gen_condition =
   Gen.oneof
     [
@@ -27,7 +40,7 @@ let rec gen_message size =
   else Gen.oneof_weighted [ (4, plain); (1, Gen.map (Printf.sprintf "(Wrap %s)") (gen_message (size - 1))) ]
 
 let gen_attribute ~classes =
-  let message = gen_message 1 in
+  let message = through_box (gen_message 1) in
   let event = Gen.oneof_list [ "click"; "input"; "mousedown"; "ping" ] in
   let named name gen = Gen.map (Printf.sprintf "%s %s" name) gen in
   let asked name = Gen.map (Printf.sprintf "%s (%s)" name) gen_condition in
@@ -76,7 +89,7 @@ let gen_attribute ~classes =
       ]
   in
   let one = Gen.oneof [ property; listener ] in
-  Gen.oneof_weighted [ (8, one); (1, Gen.map (Printf.sprintf "A.map Wrap (%s)") one) ]
+  through_box (Gen.oneof_weighted [ (8, one); (1, Gen.map (Printf.sprintf "A.map Wrap (%s)") one) ])
 
 let gen_attributes =
   Gen.bind (Gen.oneof_list [ `Property; `Attribute ]) @@ fun classes ->
@@ -134,7 +147,7 @@ let rec gen_html ~helpers size =
       ]
       @ List.init helpers (fun at -> (1, Gen.oneof_list [ Printf.sprintf "helper%d model" at; Printf.sprintf "lazy helper%d model" at; Printf.sprintf "lazy2 short%d model.n model.open" at ]))
     in
-    Gen.oneof_weighted whole
+    through_box (Gen.oneof_weighted whole)
 
 let gen_scenario =
   let helper at body = Printf.sprintf "helper%d : Model -> Html Msg\nhelper%d model =\n    %s\n\n\nshort%d : Int -> Bool -> Html Msg\nshort%d n open =\n    helper%d { n = n, open = open, word = \"ab\", log = [] }\n" at at body at at at in
@@ -161,6 +174,15 @@ type Msg
     | Word String
     | Flip
     | Wrap Msg
+
+
+type Box a
+    = Box a
+
+
+unbox : Box a -> a
+unbox (Box held) =
+    held
 
 
 update : Msg -> Model -> Model
@@ -450,7 +472,8 @@ const played = async (file, start) => {
   const page = () => [...window.document.querySelectorAll("main")].map(serial).join("");
   const seen = [page() + drawn()];
   for (const { place, event, wait } of touches) {
-    await passed(10);
+    if (later.length > 0) await passed(10);
+    else clock += 10;
     if (event.startsWith("tick")) {
       for (const { ring, interval } of [...clocks.values()]) if (`tick${interval}` === event) ring();
       await settled();

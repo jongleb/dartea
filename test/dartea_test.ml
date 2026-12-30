@@ -50,6 +50,7 @@ let suite =
          "test_row_laws" >::: Dartea_test_row_laws.suite;
          "test_read_laws" >::: Dartea_test_read_laws.suite;
          "test_wrapper_laws" >::: Dartea_test_wrapper_laws.suite;
+         "test_coder_laws" >::: Dartea_test_coder_laws.suite;
          "test_elm_laws" >::: Dartea_test_elm_laws.suite;
          "test_page_laws" >::: Dartea_test_page_laws.suite;
          "test_webgl_laws" >::: Dartea_test_webgl_laws.suite;

@@ -18,10 +18,7 @@ const $s6 = Maybe.Just(add);
 let $s7;
 if (typeof $s6 === "object") {
   const f$1 = $s6._0;
-  let $s8;
-  const f$2 = mul;
-  $s8 = f$2(1, 2);
-  $s7 = f$1(1, 2) + $s8;
+  $s7 = f$1(1, 2) + mul(1, 2);
 } else {
   $s7 = 0;
 }

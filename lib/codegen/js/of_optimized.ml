@@ -693,7 +693,7 @@ let prepare ~blocks ~arities ~constructors ~siblings ~typedecls ~shapes decls =
       (fun declared (decl : O.Declaration.t) -> Scope.add (O.Declaration.name_of decl) decl declared)
       Scope.empty decls
   in
-  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create ~shapes typedecls; forms; declared }
+  { Env.scope = Scope.empty; local_arities = Scope.empty; names; instances = Instances.create ~shapes typedecls; forms; declared; summaries = lazy (After_typed.Reads.summaries decls) }
 
 let program_with_helpers ~blocks ~arities ~constructors ~built ~siblings
     ~typedecls ~shapes ~exports (decls : O.Declaration.t list) : J.program =

@@ -48,13 +48,13 @@ and of_shape instances (shape : O.Typedecl.t) =
       J.Field (Data.Name.base ctor.id, Flags.arrow [] printers)
     in
     let printer =
-      match O.Typedecl.wrapper shape.ctors with
-      | Some (name, held) ->
+      match O.Typedecl.layout shape.ctors with
+      | Bare { id; held } ->
           J.call (Names.runtime_reference Show_wrapper)
-            [ J.string (Data.Name.base name); Flags.arrow [] (of_type instances ~parameters held) ]
-      | None ->
+            [ J.string (Data.Name.base id); Flags.arrow [] (of_type instances ~parameters held) ]
+      | Tagged ctors ->
           J.call (Names.runtime_reference Show_variant)
-            [ J.Object (List.map payload (List.filter Instances.carries_payload shape.ctors)) ]
+            [ J.Object (List.map payload (List.filter Instances.carries_payload ctors)) ]
     in
     J.ConstDecl { name; init = (if List.is_empty written then printer else J.Arrow { params = written; body = J.ArrowExpr printer }) }
   in

@@ -18,24 +18,9 @@ const custom = $p0 => {
 };
   return expand(color, alpha);
 };
-const customAdd = ($p0$2, $p1$1) => {
-  const factor1 = $p0$2;
-  const factor2 = $p1$1;
-  return Blender(32774, factor1, factor2);
-};
-const add = (factor1$1, factor2$1) => custom({ a: 0, alpha: customAdd(factor1$1, factor2$1), b: 0, color: customAdd(factor1$1, factor2$1), g: 0, r: 0 });
-const customSubtract = ($p0$3, $p1$2) => {
-  const factor1$2 = $p0$3;
-  const factor2$2 = $p1$2;
-  return Blender(32778, factor1$2, factor2$2);
-};
-const subtract = (factor1$3, factor2$3) => custom({ a: 0, alpha: customSubtract(factor1$3, factor2$3), b: 0, color: customSubtract(factor1$3, factor2$3), g: 0, r: 0 });
-const customReverseSubtract = ($p0$4, $p1$3) => {
-  const factor1$4 = $p0$4;
-  const factor2$4 = $p1$3;
-  return Blender(32779, factor1$4, factor2$4);
-};
-const reverseSubtract = (factor1$5, factor2$5) => custom({ a: 0, alpha: customReverseSubtract(factor1$5, factor2$5), b: 0, color: customReverseSubtract(factor1$5, factor2$5), g: 0, r: 0 });
+const add = (factor1, factor2) => custom({ a: 0, alpha: Blender(32774, factor1, factor2), b: 0, color: Blender(32774, factor1, factor2), g: 0, r: 0 });
+const subtract = (factor1$1, factor2$1) => custom({ a: 0, alpha: Blender(32778, factor1$1, factor2$1), b: 0, color: Blender(32778, factor1$1, factor2$1), g: 0, r: 0 });
+const reverseSubtract = (factor1$2, factor2$2) => custom({ a: 0, alpha: Blender(32779, factor1$2, factor2$2), b: 0, color: Blender(32779, factor1$2, factor2$2), g: 0, r: 0 });
 const zero = 0;
 const one = 1;
 const srcColor = 768;
@@ -47,6 +32,9 @@ const oneMinusSrcAlpha = 771;
 const dstAlpha = 772;
 const oneMinusDstAlpha = 773;
 const srcAlphaSaturate = 776;
+const customAdd = ($p0$2, $p1$1) => Blender(32774, $p0$2, $p1$1);
+const customSubtract = ($p0$3, $p1$2) => Blender(32778, $p0$3, $p1$2);
+const customReverseSubtract = ($p0$4, $p1$3) => Blender(32779, $p0$4, $p1$3);
 const constantColor = 32769;
 const oneMinusConstantColor = 32770;
 const constantAlpha = 32771;

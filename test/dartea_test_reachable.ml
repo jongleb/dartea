@@ -14,12 +14,12 @@ let expected =
     "comparison 90/96 declarations, 8627/9712 bytes";
     "counter 10/10 declarations, 1477/1477 bytes";
     "crossmod 12/12 declarations, 1101/1101 bytes";
-    "currying 17/17 declarations, 1301/1301 bytes";
+    "currying 17/17 declarations, 1258/1258 bytes";
     "elm_code 129/129 declarations, 23141/23141 bytes";
     "fib 6/6 declarations, 843/843 bytes";
-    "http 121/126 declarations, 25389/25695 bytes";
-    "spa 119/124 declarations, 33425/33731 bytes";
-    "todomvc 149/149 declarations, 28996/28996 bytes";
+    "http 121/126 declarations, 25324/25630 bytes";
+    "spa 118/123 declarations, 33150/33456 bytes";
+    "todomvc 149/149 declarations, 28813/28813 bytes";
     "webgl 117/117 declarations, 34146/34146 bytes";
   ]
 

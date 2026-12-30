@@ -21,11 +21,8 @@ const Nestable = "Nestable";
 const Empty = "Empty";
 const AddRight = (_0, _1) => ({ TAG: "AddRight", _0: _0, _1: _1 });
 const Append = (_0, _1) => ({ TAG: "Append", _0: _0, _1: _1 });
-const map2 = (func, $p1, $p2) => {
-  const parseA = $p1;
-  const parseB = $p2;
-  return s0 => {
-  const $s1 = parseA(s0);
+const map2 = (func, $p1, $p2) => s0 => {
+  const $s1 = $p1(s0);
   switch ($s1.TAG) {
     case "Bad":
       const p = $s1._0;
@@ -35,7 +32,7 @@ const map2 = (func, $p1, $p2) => {
       const p1 = $s1._0;
       const a = $s1._1;
       const s1 = $s1._2;
-      const $s2 = parseB(s1);
+      const $s2 = $p2(s1);
       switch ($s2.TAG) {
         case "Bad":
           const p2 = $s2._0;
@@ -48,7 +45,6 @@ const map2 = (func, $p1, $p2) => {
           return Good(p1 || p2$1, Dartea_runtime.$$apply2(func, a, b), s2);
       }
   }
-};
 };
 const $$pipe$eq = (eta1, eta2) => map2(Basics.apL, eta1, eta2);
 const $$pipe$dot = (eta1$1, eta2$1) => map2(Basics.always, eta1$1, eta2$1);
@@ -78,8 +74,7 @@ const bagToList = (bag, list) => {
   }
 };
 const run = ($p0, src) => {
-  const parse = $p0;
-  const $s7 = parse({ col: 1, context: 0, indent: 1, offset: 0, row: 1, src: src });
+  const $s7 = $p0({ col: 1, context: 0, indent: 1, offset: 0, row: 1, src: src });
   switch ($s7.TAG) {
     case "Good":
       const value = $s7._1;
@@ -94,10 +89,8 @@ const fromState = (s, x$3) => AddRight(Empty, DeadEnd(s.row, s.col, x$3, s.conte
 const fromInfo = (row, col, x$4, context) => AddRight(Empty, DeadEnd(row, col, x$4, context));
 const succeed = a$1 => s$1 => Good(false, a$1, s$1);
 const problem = x$5 => s$2 => Bad(false, fromState(s$2, x$5));
-const map = (func$1, $p1$1) => {
-  const parse$1 = $p1$1;
-  return s0$1 => {
-  const $s8 = parse$1(s0$1);
+const map = (func$1, $p1$1) => s0$1 => {
+  const $s8 = $p1$1(s0$1);
   switch ($s8.TAG) {
     case "Good":
       const p$1 = $s8._0;
@@ -110,11 +103,8 @@ const map = (func$1, $p1$1) => {
       return Bad(p$2, x$6);
   }
 };
-};
-const andThen = (callback, $p1$2) => {
-  const parseA$1 = $p1$2;
-  return s0$2 => {
-  const $s9 = parseA$1(s0$2);
+const andThen = (callback, $p1$2) => s0$2 => {
+  const $s9 = $p1$2(s0$2);
   switch ($s9.TAG) {
     case "Bad":
       const p$3 = $s9._0;
@@ -125,8 +115,8 @@ const andThen = (callback, $p1$2) => {
       const a$3 = $s9._1;
       const s1$2 = $s9._2;
       const $s10 = callback(a$3);
-      const parseB$1 = $s10;
-      const $s11 = parseB$1(s1$2);
+      const parseB = $s10;
+      const $s11 = parseB(s1$2);
       switch ($s11.TAG) {
         case "Bad":
           const p2$2 = $s11._0;
@@ -140,20 +130,19 @@ const andThen = (callback, $p1$2) => {
       }
   }
 };
-};
 const lazy = thunk => s$3 => {
   const $s12 = thunk(null);
-  const parse$2 = $s12;
-  return parse$2(s$3);
+  const parse = $s12;
+  return parse(s$3);
 };
 const oneOfHelp = (s0$3, bag$2, parsers) => {
   while (true) {
     if (parsers === 0) {
       return Bad(false, bag$2);
     } else {
-      const parse$3 = parsers.hd;
+      const parse$1 = parsers.hd;
       const remainingParsers = parsers.tl;
-      const $s13 = parse$3(s0$3);
+      const $s13 = parse$1(s0$3);
       switch ($s13.TAG) {
         case "Good":
           const step = $s13;
@@ -181,8 +170,8 @@ const oneOf = parsers$1 => s$4 => oneOfHelp(s$4, Empty, parsers$1);
 const loopHelp = (p$5, state, callback$1, s0$4) => {
   while (true) {
     const $s17 = callback$1(state);
-    const parse$4 = $s17;
-    const $s18 = parse$4(s0$4);
+    const parse$2 = $s17;
+    const $s18 = parse$2(s0$4);
     switch ($s18.TAG) {
       case "Good":
         const p1$2 = $s18._0;
@@ -212,10 +201,8 @@ const loopHelp = (p$5, state, callback$1, s0$4) => {
   }
 };
 const loop = (state$1, callback$2) => s$5 => loopHelp(false, state$1, callback$2, s$5);
-const backtrackable = $p0$1 => {
-  const parse$5 = $p0$1;
-  return s0$5 => {
-  const $s23 = parse$5(s0$5);
+const backtrackable = $p0$1 => s0$5 => {
+  const $s23 = $p0$1(s0$5);
   switch ($s23.TAG) {
     case "Bad":
       const x$11 = $s23._1;
@@ -225,7 +212,6 @@ const backtrackable = $p0$1 => {
       const s1$4 = $s23._2;
       return Good(false, a$4, s1$4);
   }
-};
 };
 const commit = a$5 => s$6 => Good(true, a$5, s$6);
 const token = $p0$2 => {
@@ -359,10 +345,8 @@ const end = x$14 => s$13 => {
     return Bad(false, fromState(s$13, x$14));
   }
 };
-const mapChompedString = (func$2, $p1$3) => {
-  const parse$6 = $p1$3;
-  return s0$6 => {
-  const $s27 = parse$6(s0$6);
+const mapChompedString = (func$2, $p1$3) => s0$6 => {
+  const $s27 = $p1$3(s0$6);
   switch ($s27.TAG) {
     case "Bad":
       const p$6 = $s27._0;
@@ -374,7 +358,6 @@ const mapChompedString = (func$2, $p1$3) => {
       const s1$5 = $s27._2;
       return Good(p$7, Dartea_runtime.$$apply2(func$2, $$String.slice(s0$6.offset, s1$5.offset, s0$6.src), a$6), s1$5);
   }
-};
 };
 const getChompedString = parser => mapChompedString(Basics.always, parser);
 const chompIf = (isGood, expecting$5) => s$14 => {
@@ -449,10 +432,8 @@ const chompUntilEndOr = str$2 => s$17 => {
 };
 const Located = ($a0$1, $a1$1, $a2$1) => ({ col: $a1$1, context: $a2$1, row: $a0$1 });
 const changeContext = (newContext, s$18) => ({ col: s$18.col, context: newContext, indent: s$18.indent, offset: s$18.offset, row: s$18.row, src: s$18.src });
-const inContext = (context$1, $p1$4) => {
-  const parse$7 = $p1$4;
-  return s0$8 => {
-  const $s40 = parse$7(changeContext({ hd: Located(s0$8.row, s0$8.col, context$1), tl: s0$8.context }, s0$8));
+const inContext = (context$1, $p1$4) => s0$8 => {
+  const $s40 = $p1$4(changeContext({ hd: Located(s0$8.row, s0$8.col, context$1), tl: s0$8.context }, s0$8));
   switch ($s40.TAG) {
     case "Good":
       const p$8 = $s40._0;
@@ -464,13 +445,10 @@ const inContext = (context$1, $p1$4) => {
       return step$3;
   }
 };
-};
 const getIndent = s$19 => Good(false, s$19.indent, s$19);
 const changeIndent = (newIndent, s$20) => ({ col: s$20.col, context: s$20.context, indent: newIndent, offset: s$20.offset, row: s$20.row, src: s$20.src });
-const withIndent = (newIndent$1, $p1$5) => {
-  const parse$8 = $p1$5;
-  return s0$9 => {
-  const $s41 = parse$8(changeIndent(newIndent$1, s0$9));
+const withIndent = (newIndent$1, $p1$5) => s0$9 => {
+  const $s41 = $p1$5(changeIndent(newIndent$1, s0$9));
   switch ($s41.TAG) {
     case "Good":
       const p$9 = $s41._0;
@@ -482,7 +460,6 @@ const withIndent = (newIndent$1, $p1$5) => {
       const x$16 = $s41._1;
       return Bad(p$10, x$16);
   }
-};
 };
 const getPosition = s$21 => Good(false, [s$21.row, s$21.col], s$21);
 const getRow = s$22 => Good(false, s$22.row, s$22);
@@ -565,15 +542,21 @@ const sequenceEnd = (ender$2, ws$3, parseItem$3, sep$3, trailing) => {
   const chompRest = item$3 => {
   switch (trailing) {
     case "Forbidden":
-      return loop({ hd: item$3, tl: 0 }, $s56 => sequenceEndForbidden(ender$2, ws$3, parseItem$3, sep$3, $s56));
+      const state$2 = { hd: item$3, tl: 0 };
+      const callback$3 = $s56 => sequenceEndForbidden(ender$2, ws$3, parseItem$3, sep$3, $s56);
+      return s$32 => loopHelp(false, state$2, callback$3, s$32);
     case "Optional":
-      return loop({ hd: item$3, tl: 0 }, $s57 => sequenceEndOptional(ender$2, ws$3, parseItem$3, sep$3, $s57));
+      const state$3 = { hd: item$3, tl: 0 };
+      const callback$4 = $s57 => sequenceEndOptional(ender$2, ws$3, parseItem$3, sep$3, $s57);
+      return s$33 => loopHelp(false, state$3, callback$4, s$33);
     case "Mandatory":
-      return map2(Basics.always, map2(revAlways, ws$3, map2(revAlways, sep$3, map2(revAlways, ws$3, loop({ hd: item$3, tl: 0 }, $s58 => sequenceEndMandatory(ws$3, parseItem$3, sep$3, $s58))))), ender$2);
+      const state$4 = { hd: item$3, tl: 0 };
+      const callback$5 = $s58 => sequenceEndMandatory(ws$3, parseItem$3, sep$3, $s58);
+      return map2(Basics.always, map2(revAlways, ws$3, map2(revAlways, sep$3, map2(revAlways, ws$3, s$34 => loopHelp(false, state$4, callback$5, s$34)))), ender$2);
   }
 };
   const parsers$6 = { hd: andThen(chompRest, parseItem$3), tl: { hd: map($p0$9 => 0, ender$2), tl: 0 } };
-  return s$32 => oneOfHelp(s$32, Empty, parsers$6);
+  return s$35 => oneOfHelp(s$35, Empty, parsers$6);
 };
 const sequence = i$1 => map2(revAlways, token(i$1.start), map2(revAlways, i$1.spaces, sequenceEnd(token(i$1.end), i$1.spaces, i$1.item, token(i$1.separator), i$1.trailing)));
 const spaces = chompWhile(c$2 => (c$2 === " ") || ((c$2 === "\n") || (c$2 === "\r")));
@@ -581,7 +564,7 @@ const lineComment = start => map2(Basics.always, token(start), chompUntilEndOr("
 const isChar = $$char => true;
 const nestableHelp = (isNotRelevant, open, close, expectingClose, nestLevel) => {
   const parsers$7 = { hd: (nestLevel === 1) ? close : andThen($p0$10 => nestableHelp(isNotRelevant, open, close, expectingClose, nestLevel - 1), close), tl: { hd: andThen($p0$11 => nestableHelp(isNotRelevant, open, close, expectingClose, nestLevel + 1), open), tl: { hd: andThen($p0$12 => nestableHelp(isNotRelevant, open, close, expectingClose, nestLevel), chompIf(isChar, expectingClose)), tl: 0 } } };
-  return map2(revAlways, chompWhile(isNotRelevant), s$33 => oneOfHelp(s$33, Empty, parsers$7));
+  return map2(revAlways, chompWhile(isNotRelevant), s$36 => oneOfHelp(s$36, Empty, parsers$7));
 };
 const nestableComment = ($p0$13, $p1$6) => {
   const open$1 = $p0$13;
@@ -592,12 +575,12 @@ const nestableComment = ($p0$13, $p1$6) => {
   const cX = $p1$6._1;
   const $s59 = $$String.uncons(oStr);
   if ($s59 === "Nothing") {
-    return problem(oX);
+    return s$38 => Bad(false, fromState(s$38, oX));
   } else {
     const openChar = $s59._0[0];
     const $s60 = $$String.uncons(cStr);
     if ($s60 === "Nothing") {
-      return problem(cX);
+      return s$37 => Bad(false, fromState(s$37, cX));
     } else {
       const closeChar = $s60._0[0];
       const isNotRelevant$1 = $$char$1 => ($$char$1 !== openChar) && ($$char$1 !== closeChar);

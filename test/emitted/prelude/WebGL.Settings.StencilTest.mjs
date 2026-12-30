@@ -5,14 +5,8 @@ const testSeparate = ($p0, options1, options2) => {
   const writeMask = $p0.writeMask;
   const mask = $p0.mask;
   const ref = $p0.ref;
-  const expandTest = ($p0$1, fn) => {
-  const expandedTest = $p0$1;
-  return Dartea_runtime.$$apply1(fn, expandedTest);
-};
-  const expandOp = ($p0$2, fn$1) => {
-  const op = $p0$2;
-  return Dartea_runtime.$$apply1(fn$1, op);
-};
+  const expandTest = ($p0$1, fn) => Dartea_runtime.$$apply1(fn, $p0$1);
+  const expandOp = ($p0$2, fn$1) => Dartea_runtime.$$apply1(fn$1, $p0$2);
   const expand = (options, eta1) => Basics.composeR($s1 => expandTest(options.test, $s1), $s6 => Basics.composeR($s2 => expandOp(options.fail, $s2), $s5 => Basics.composeR($s3 => expandOp(options.zfail, $s3), $s4 => expandOp(options.zpass, $s4), $s5), $s6), eta1);
   return expand(options2, expand(options1, ($s7, $s8, $s9, $s10, $s11, $s12, $s13, $s14) => WebGL$Internal.StencilTest(ref, mask, writeMask, $s7, $s8, $s9, $s10, $s11, $s12, $s13, $s14)));
 };

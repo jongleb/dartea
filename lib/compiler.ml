@@ -192,29 +192,24 @@ module Make (B : BACKEND) = struct
       compiled
 
   let prepare ~imports ~typedecls (typed : Infer.Declarations.infer_result) =
-    let declarations =
-      match
-        After_typed.Optimize.optimize ~imports ~typedecls typed.declarations
-        |> Optimized.Declaration.in_dependency_order
-      with
-      | Ok declarations -> declarations
-      | Error (Optimized.Declaration.Bad_recursion names) ->
-          let written = List.map Data.Name.base names in
-          let region =
-            List.find_map
-              (fun (declaration : Typed.Declaration.t) ->
-                if List.mem (Data.Located.unwrap declaration.name) written then
-                  Some declaration.name.region
-                else None)
-              typed.declarations
-            |> Option.value ~default:Data.Region.nowhere
-          in
-          Reporting.Error.raise_name ~region
-            (Reporting.Name_error.Recursive_value { names = written })
-    in
-    ( declarations,
-      List.concat_map Optimized.Typedecl.built (List.rev typedecls),
-      Data.Name.Map.bindings (Canonical.Typedecl.siblings typed.typedecls) )
+    match
+      After_typed.Optimize.optimize ~imports ~typedecls typed.declarations
+      |> Optimized.Declaration.in_dependency_order
+    with
+    | Ok declarations -> declarations
+    | Error (Optimized.Declaration.Bad_recursion names) ->
+        let written = List.map Data.Name.base names in
+        let region =
+          List.find_map
+            (fun (declaration : Typed.Declaration.t) ->
+              if List.mem (Data.Located.unwrap declaration.name) written then
+                Some declaration.name.region
+              else None)
+            typed.declarations
+          |> Option.value ~default:Data.Region.nowhere
+        in
+        Reporting.Error.raise_name ~region
+          (Reporting.Name_error.Recursive_value { names = written })
 
   let shape ~name ~params constructors =
     {
@@ -264,7 +259,7 @@ module Make (B : BACKEND) = struct
     Canonicalization.Resolve_names.in_module ~platform_kernel ~dependencies
       module_
 
-  let exported_names ~typedecls (module_ : Canonical.Module.t)
+  let exported_names ~constructors (module_ : Canonical.Module.t)
       (typed : Infer.Declarations.infer_result) =
     let open Canonical.Exports in
     let exports = of_module module_ in
@@ -281,7 +276,7 @@ module Make (B : BACKEND) = struct
           | Data.Name.Local ctor -> Names.add ctor acc
           | Data.Name.Global _ -> acc)
         Names.empty
-        (List.concat_map Optimized.Typedecl.built typedecls)
+        constructors
     in
     Names.inter exports.terms (Names.union own_names own_constructors)
     |> Names.elements |> List.map Data.Name.local
@@ -750,10 +745,10 @@ module Make (B : BACKEND) = struct
       let* () = if List.is_empty typed.errors then Ok () else Error typed.errors in
       let own = Infer.Declarations.interface_of resolved typed in
       let typedecls = shaped_types typed in
-      let declarations, constructors, siblings =
-        prepare ~imports:(imports_of progress.output) ~typedecls typed
-      in
-      let exports = exported_names ~typedecls resolved typed in
+      let constructors = List.concat_map Optimized.Typedecl.built (List.rev typedecls) in
+      let siblings = Canonical.Typedecl.siblings typed.typedecls in
+      let declarations = prepare ~imports:(imports_of progress.output) ~typedecls typed in
+      let exports = exported_names ~constructors resolved typed in
       let roots, entry =
         match entry with
         | Some demand when String.equal demand resolved.name ->
@@ -765,16 +760,13 @@ module Make (B : BACKEND) = struct
           module_name = resolved.name;
           arities = imported_arities imports;
           constructors;
-          siblings;
+          siblings = Data.Name.Map.bindings siblings;
           typedecls;
           shapes = shapes_in resolved typed;
           exports;
           declarations = Optimized.Declaration.alive ~roots declarations;
           warnings =
-            List.concat_map
-              (After_typed.Exhaustive.warnings
-                 (Canonical.Typedecl.siblings typed.typedecls))
-              typed.declarations;
+            List.concat_map (After_typed.Exhaustive.warnings siblings) typed.declarations;
         }
       in
       Ok

@@ -29,9 +29,9 @@ let expansion_budget = 8
 
 let is_list_type name = Data.Name.equal name Typed.Type.list_name
 
-let variant_of instances (name : Data.Name.t) arguments =
+let layout_of instances (name : Data.Name.t) arguments =
   Option.bind (Hashtbl.find_opt instances.types name) (fun decl ->
-      O.Typedecl.constructors decl ~arguments)
+      Option.map O.Typedecl.layout (O.Typedecl.constructors decl ~arguments))
 
 let carries_payload (ctor : O.Typedecl.ctor) = not (List.is_empty ctor.payload)
 
@@ -89,10 +89,9 @@ let compared_in_place instances =
     | O.Type.TVar variable -> is_numeric_variable variable
     | O.Type.TCustom (name, _) when is_list_type name || Data.Name.Set.mem name wrappers -> false
     | O.Type.TCustom (name, arguments) ->
-        Option.fold (variant_of instances name arguments) ~none:false ~some:(fun ctors ->
-            Option.fold (O.Typedecl.wrapper ctors)
-              ~none:(not (List.exists carries_payload ctors))
-              ~some:(fun (_, held) -> within (Data.Name.Set.add name wrappers) held))
+        Option.fold (layout_of instances name arguments) ~none:false ~some:(function
+          | O.Typedecl.Bare { held; _ } -> within (Data.Name.Set.add name wrappers) held
+          | O.Typedecl.Tagged ctors -> not (List.exists carries_payload ctors))
     | O.Type.TFun _ | O.Type.TTup _ | O.Type.TRecord _ | O.Type.TRowExtend _
     | O.Type.TRowEmpty ->
         false
@@ -286,11 +285,11 @@ and equality_instance instances (operand : O.Type.t) =
       define_for instances List_equality ~keyed_by:element
         (list_equality instances element)
   | O.Type.TCustom (name, arguments) ->
-      Option.bind (variant_of instances name arguments) (fun ctors ->
+      Option.bind (layout_of instances name arguments) (fun layout ->
           define_for instances Equality ~keyed_by:operand
-            (Option.fold (O.Typedecl.wrapper ctors)
-               ~none:(variant_equality instances ctors)
-               ~some:(fun (_, held) -> wrapper_equality instances held)))
+            (match layout with
+            | O.Typedecl.Bare { held; _ } -> product_equality instances [ (Fun.id, held) ]
+            | O.Typedecl.Tagged ctors -> variant_equality instances ctors))
   | O.Type.TTup _ | O.Type.TRecord _ ->
       Option.bind (product_parts operand) (fun parts ->
           define_for instances Equality ~keyed_by:operand
@@ -384,10 +383,6 @@ and payload_equality instances (ctor : O.Typedecl.ctor) =
       (payload B)
   in
   conjunction (List.mapi compare ctor.payload)
-
-and wrapper_equality instances held () =
-  ( Runtime.Local.[ A; B ],
-    [ J.Return (Some (equality_of instances ~budget:expansion_budget held (Names.local A) (Names.local B))) ] )
 
 and variant_equality instances ctors () =
   let identical = J.binary J.StrictEqual (Names.local A) (Names.local B) in

@@ -8,7 +8,7 @@ type t = { at : int; param : Data.Name.t; picker : Optimized.Expr.t; key : key; 
 
 let just = Data.Library.Constructor.name Just
 
-let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Declaration.t) =
+let of_declaration ~declared ~in_place ~(mapping : Blocks.mapping) (decl : Optimized.Declaration.t) =
   let rec same_picker (one : Optimized.Expr.t) (other : Optimized.Expr.t) =
     match (one.expr, other.expr) with
     | Expr_ident name, Expr_ident other_name -> Data.Name.equal name other_name
@@ -56,17 +56,12 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
         Option.bind (Optimized.Expr.operator_application e) (fun (operator, left, right) ->
             sides operator left right)
   in
-  let primitive (e : Optimized.Expr.t) =
-    match e.typ with
-    | TInt | TFloat | TChar | TStr | TBool -> Some e
-    | TVar _ | TUnit | TFun _ | TTup _ | TCustom _ | TRecord _ | TRowExtend _ | TRowEmpty -> None
-  in
+  let primitive (e : Optimized.Expr.t) = if in_place e.typ then Some e else None in
   let rec substitute name ~by (e : Optimized.Expr.t) =
     match e.expr with
     | Expr_ident found when Data.Name.equal found name -> by
     | _ -> Optimized.Expr.map_children e ~f:(substitute name ~by)
   in
-  let named (param : Optimized.Declaration.param) = Data.Name.local (Data.Located.unwrap param.name) in
   let rec analyze ~seen ~front ~keys (body : Optimized.Expr.t) =
     let in_front name =
       List.find_map (fun (held, entry) -> if Data.Name.equal held name then Some entry else None) front
@@ -82,6 +77,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
       in
       match e.expr with
       | Expr_ident name -> Option.map (fun key -> (key, Bare)) (of_name name)
+      | Expr_cast held -> key_of held
       | Expr_access { expr = { expr = Expr_ident name; _ }; field } -> begin
           match of_name name with
           | Some Item -> Some (Field (Data.Located.unwrap field), Bare)
@@ -94,7 +90,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
       | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
       | Expr_access _ | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty
       | Expr_unit | Expr_kernel _ | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _
-      | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
+      | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
           None
     in
     let keyed (e : Optimized.Expr.t) =
@@ -158,9 +154,9 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
             List.fold_left2
               (fun (inner_front, inner_keys, found) (param : Optimized.Declaration.param) argument ->
                 match (key_of argument, picked argument) with
-                | Some (key, Bare), _ -> (inner_front, (named param, key) :: inner_keys, found)
+                | Some (key, Bare), _ -> (inner_front, (Optimized.Declaration.parameter param, key) :: inner_keys, found)
                 | (Some (_, Inside_just) | None), Some entry ->
-                    ((named param, entry) :: inner_front, inner_keys, found)
+                    ((Optimized.Declaration.parameter param, entry) :: inner_front, inner_keys, found)
                 | (Some (_, Inside_just) | None), None -> (inner_front, inner_keys, walk found argument))
               ([], [], (aims, escaped)) callee.params arguments
           in
@@ -181,10 +177,10 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
   let front =
     List.filteri (fun index _ -> index < leading) decl.params
     |> List.mapi (fun at (param : Optimized.Declaration.param) ->
-           let name = named param in
+           let name = Optimized.Declaration.parameter param in
            (name, (at, name, { Optimized.Expr.typ = param.typ; expr = Expr_ident name })))
   in
-  let trailing = List.map named (List.filteri (fun index _ -> index >= leading) decl.params) in
+  let trailing = List.map Optimized.Declaration.parameter (List.filteri (fun index _ -> index >= leading) decl.params) in
   let keys =
     match (mapping, trailing) with
     | Each, [ item ] -> Some [ (item, Item) ]

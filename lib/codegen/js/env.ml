@@ -8,6 +8,7 @@ type t = {
   instances : Instances.t;
   forms : Forms.t option;
   declared : Optimized.Declaration.t Scope.t;
+  summaries : After_typed.Reads.summaries Lazy.t;
 }
 
 

@@ -2480,7 +2480,7 @@ view model =
   in
   let js = main_source ("import Html\n" ^ src) in
   assert_bool "a hole reading two fields watches both"
-    (contains ~needle:"(($$b.deps[0] !== model.name) || ($$b.deps[1] !== model.count))" js);
+    (contains ~needle:"(($$b.deps[0] !== model.count) || ($$b.deps[1] !== model.name))" js);
   assert_bool "a hole that is itself a field needs no watch"
     (contains ~needle:"$$put($$b, 0, model.note);" js)
 

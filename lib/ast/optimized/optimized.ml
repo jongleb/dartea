@@ -24,14 +24,20 @@ module Typedecl = struct
              { ctor with payload = List.map (Type.substitute bindings) ctor.payload })
            decl.ctors)
 
-  let wrapper ctors =
+  (** How the values of a type are held at run time. *)
+  type layout =
+    | Bare of { id : Data.Name.t; held : Type.t }  (** The only field of the only constructor, by itself. *)
+    | Tagged of ctor list
+
+  let layout ctors =
     match ctors with
-    | [ { id; payload = [ held ] } ] -> Some (id, held)
-    | [] | [ { payload = [] | _ :: _ :: _; _ } ] | _ :: _ :: _ -> None
+    | [ { id; payload = [ held ] } ] -> Bare { id; held }
+    | [] | [ { payload = [] | _ :: _ :: _; _ } ] | _ :: _ :: _ -> Tagged ctors
 
   let built (decl : t) =
-    if Option.is_some (wrapper decl.ctors) then []
-    else List.map (fun ctor -> (ctor.id, List.length ctor.payload)) decl.ctors
+    match layout decl.ctors with
+    | Bare _ -> []
+    | Tagged ctors -> List.map (fun ctor -> (ctor.id, List.length ctor.payload)) ctors
 end
 
 module Expr = struct
@@ -672,9 +678,9 @@ module Declaration = struct
 
   let name_of (d : t) = Data.Name.local (Data.Located.unwrap d.name)
 
-  let bound (d : t) : Expr.Names.t =
-    Expr.Names.of_list
-      (List.map (fun (p : param) -> Data.Name.local (Data.Located.unwrap p.name)) d.params)
+  let parameter (param : param) = Data.Name.local (Data.Located.unwrap param.name)
+  let parameters (d : t) = List.map parameter d.params
+  let bound (d : t) : Expr.Names.t = Expr.Names.of_list (parameters d)
 
   let free ?through (d : t) : Expr.Names.t =
     Expr.free_variables ?through ~bound:(bound d) d.body

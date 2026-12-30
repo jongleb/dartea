@@ -39,15 +39,15 @@ const $append$List = (xs, ys) => {
   }
   return root;
 };
-const $$form0 = { tag: "button", attributes: [{ key: "className", value: "clear-completed", way: "property" }], children: [{ hole: 2 }], holes: [{ path: [], find: $$e => $$e, kind: "attribute" }, { path: [], find: $$e => $$e, kind: "event", event: "click", plain: true }, { path: [0], find: $$e => $$e.firstChild, kind: "text" }], guards: 2 };
+const $$form0 = { tag: "button", attributes: [{ key: "className", value: "clear-completed", way: "property" }], children: [{ hole: 2 }], holes: [{ path: [], find: $$e => $$e, kind: "attribute" }, { path: [], find: $$e => $$e, kind: "event", event: "click", plain: true }, { path: [0], find: $$e => $$e.firstChild, kind: "text" }], guards: 1 };
 const $$form1 = { tag: "span", attributes: [{ key: "className", value: "todo-count", way: "property" }], children: [{ tag: "strong", attributes: [], children: [{ hole: 0 }] }, { hole: 1 }], holes: [{ path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "text" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "text" }], guards: 2 };
 const $$form2 = { tag: "li", attributes: [], children: [{ tag: "a", attributes: [], children: [{ hole: 3 }] }], holes: [{ path: [], find: $$e => $$e, kind: "event", event: "click", plain: true }, { path: [0], find: $$e => $$e.firstChild, kind: "slot", key: "href", way: "reflected" }, { path: [0], find: $$e => $$e.firstChild, kind: "attribute" }, { path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "text" }], guards: 3 };
-const $$form3 = { tag: "ul", attributes: [{ key: "className", value: "filters", way: "property" }], children: [{ hole: 0 }, { text: " " }, { hole: 1 }, { text: " " }, { hole: 2 }], holes: [{ path: [0], find: $$e => $$e.firstChild, kind: "subtree" }, { path: [2], find: $$e => $$e.firstChild.nextSibling.nextSibling, kind: "subtree" }, { path: [4], find: $$e => $$e.firstChild.nextSibling.nextSibling.nextSibling.nextSibling, kind: "subtree" }], guards: 3 };
+const $$form3 = { tag: "ul", attributes: [{ key: "className", value: "filters", way: "property" }], children: [{ hole: 0 }, { text: " " }, { hole: 1 }, { text: " " }, { hole: 2 }], holes: [{ path: [0], find: $$e => $$e.firstChild, kind: "subtree" }, { path: [2], find: $$e => $$e.firstChild.nextSibling.nextSibling, kind: "subtree" }, { path: [4], find: $$e => $$e.firstChild.nextSibling.nextSibling.nextSibling.nextSibling, kind: "subtree" }], guards: 1 };
 const $$form4 = { tag: "footer", attributes: [{ key: "className", value: "footer", way: "property" }], children: [{ hole: 1 }, { hole: 2 }, { hole: 3 }], holes: [{ path: [], find: $$e => $$e, kind: "attribute" }, { path: [0], find: $$e => $$e.firstChild, kind: "subtree" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "subtree" }, { path: [2], find: $$e => $$e.firstChild.nextSibling.nextSibling, kind: "subtree" }], guards: 4 };
-const $$form5 = { tag: "li", attributes: [], children: [{ tag: "div", attributes: [{ key: "className", value: "view", way: "property" }], children: [{ tag: "input", attributes: [{ key: "className", value: "toggle", way: "property" }, { key: "type", value: "checkbox", way: "property" }], children: [] }, { tag: "label", attributes: [], children: [{ hole: 4 }] }, { tag: "button", attributes: [{ key: "className", value: "destroy", way: "property" }], children: [] }] }, { tag: "input", attributes: [{ key: "className", value: "edit", way: "property" }, { key: "name", value: "title", way: "property" }], children: [] }], holes: [{ path: [], find: $$e => $$e, kind: "attribute" }, { path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "slot", key: "checked", way: "property" }, { path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "event", event: "click", plain: true }, { path: [0, 1], find: $$e => $$e.firstChild.firstChild.nextSibling, kind: "event", event: "dblclick", plain: true }, { path: [0, 1, 0], find: $$e => $$e.firstChild.firstChild.nextSibling.firstChild, kind: "text" }, { path: [0, 2], find: $$e => $$e.firstChild.firstChild.nextSibling.nextSibling, kind: "event", event: "click", plain: true }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "slot", key: "value", way: "property" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "slot", key: "id", way: "reflected" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "event", event: "blur", plain: true }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }], guards: 11 };
-const $$form6 = { tag: "section", attributes: [{ key: "className", value: "main", way: "property" }], children: [{ tag: "input", attributes: [{ key: "className", value: "toggle-all", way: "property" }, { key: "type", value: "checkbox", way: "property" }, { key: "name", value: "toggle", way: "property" }], children: [] }, { tag: "label", attributes: [{ key: "htmlFor", value: "toggle-all", way: "property" }], children: [{ text: "Mark all as complete" }] }, { tag: "ul", attributes: [{ key: "className", value: "todo-list", way: "property" }], children: [] }], holes: [{ path: [], find: $$e => $$e, kind: "slot", key: "visibility", way: "style" }, { path: [0], find: $$e => $$e.firstChild, kind: "slot", key: "checked", way: "property" }, { path: [0], find: $$e => $$e.firstChild, kind: "event", event: "click", plain: true }, { path: [2], find: $$e => $$e.firstChild.nextSibling.nextSibling, kind: "rows", keyed: true }], guards: 4 };
-const $$form7 = { tag: "header", attributes: [{ key: "className", value: "header", way: "property" }], children: [{ tag: "h1", attributes: [], children: [{ text: "todos" }] }, { tag: "input", attributes: [{ key: "className", value: "new-todo", way: "property" }, { key: "placeholder", value: "What needs to be done?", way: "property" }, { key: "name", value: "newTodo", way: "property" }], children: [] }], holes: [{ path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "slot", key: "value", way: "property" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }], guards: 3 };
-const $$form8 = { tag: "div", attributes: [{ key: "className", value: "todomvc-wrapper", way: "property" }, { key: "visibility", value: "hidden", way: "style" }], children: [{ tag: "section", attributes: [{ key: "className", value: "todoapp", way: "property" }], children: [{ hole: 0 }, { hole: 1 }, { hole: 2 }] }], holes: [{ path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "subtree" }, { path: [0, 1], find: $$e => $$e.firstChild.firstChild.nextSibling, kind: "subtree" }, { path: [0, 2], find: $$e => $$e.firstChild.firstChild.nextSibling.nextSibling, kind: "subtree" }], guards: 5 };
+const $$form5 = { tag: "li", attributes: [], children: [{ tag: "div", attributes: [{ key: "className", value: "view", way: "property" }], children: [{ tag: "input", attributes: [{ key: "className", value: "toggle", way: "property" }, { key: "type", value: "checkbox", way: "property" }], children: [] }, { tag: "label", attributes: [], children: [{ hole: 4 }] }, { tag: "button", attributes: [{ key: "className", value: "destroy", way: "property" }], children: [] }] }, { tag: "input", attributes: [{ key: "className", value: "edit", way: "property" }, { key: "name", value: "title", way: "property" }], children: [] }], holes: [{ path: [], find: $$e => $$e, kind: "attribute" }, { path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "slot", key: "checked", way: "property" }, { path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "event", event: "click", plain: true }, { path: [0, 1], find: $$e => $$e.firstChild.firstChild.nextSibling, kind: "event", event: "dblclick", plain: true }, { path: [0, 1, 0], find: $$e => $$e.firstChild.firstChild.nextSibling.firstChild, kind: "text" }, { path: [0, 2], find: $$e => $$e.firstChild.firstChild.nextSibling.nextSibling, kind: "event", event: "click", plain: true }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "slot", key: "value", way: "property" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "slot", key: "id", way: "reflected" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "event", event: "blur", plain: true }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }], guards: 6 };
+const $$form6 = { tag: "section", attributes: [{ key: "className", value: "main", way: "property" }], children: [{ tag: "input", attributes: [{ key: "className", value: "toggle-all", way: "property" }, { key: "type", value: "checkbox", way: "property" }, { key: "name", value: "toggle", way: "property" }], children: [] }, { tag: "label", attributes: [{ key: "htmlFor", value: "toggle-all", way: "property" }], children: [{ text: "Mark all as complete" }] }, { tag: "ul", attributes: [{ key: "className", value: "todo-list", way: "property" }], children: [] }], holes: [{ path: [], find: $$e => $$e, kind: "slot", key: "visibility", way: "style" }, { path: [0], find: $$e => $$e.firstChild, kind: "slot", key: "checked", way: "property" }, { path: [0], find: $$e => $$e.firstChild, kind: "event", event: "click", plain: true }, { path: [2], find: $$e => $$e.firstChild.nextSibling.nextSibling, kind: "rows", keyed: true }], guards: 3 };
+const $$form7 = { tag: "header", attributes: [{ key: "className", value: "header", way: "property" }], children: [{ tag: "h1", attributes: [], children: [{ text: "todos" }] }, { tag: "input", attributes: [{ key: "className", value: "new-todo", way: "property" }, { key: "placeholder", value: "What needs to be done?", way: "property" }, { key: "name", value: "newTodo", way: "property" }], children: [] }], holes: [{ path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "slot", key: "value", way: "property" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }, { path: [1], find: $$e => $$e.firstChild.nextSibling, kind: "attribute" }], guards: 1 };
+const $$form8 = { tag: "div", attributes: [{ key: "className", value: "todomvc-wrapper", way: "property" }, { key: "visibility", value: "hidden", way: "style" }], children: [{ tag: "section", attributes: [{ key: "className", value: "todoapp", way: "property" }], children: [{ hole: 0 }, { hole: 1 }, { hole: 2 }] }], holes: [{ path: [0, 0], find: $$e => $$e.firstChild.firstChild, kind: "subtree" }, { path: [0, 1], find: $$e => $$e.firstChild.firstChild.nextSibling, kind: "subtree" }, { path: [0, 2], find: $$e => $$e.firstChild.firstChild.nextSibling.nextSibling, kind: "subtree" }], guards: 3 };
 const $$r0 = ($$b, $$put, $$v) => {
   const entriesCompleted = $$v.a0;
   if ($$b.deps[0] !== entriesCompleted) {
@@ -78,9 +78,9 @@ const $$r2 = ($$b, $$put, $$v) => {
     $$put($$b, 0, ChangeVisibility(visibility$1));
   }
   $$put($$b, 1, uri);
-  if (($$b.deps[1] !== visibility$1) || ($$b.deps[2] !== actualVisibility)) {
-    $$b.deps[1] = visibility$1;
-    $$b.deps[2] = actualVisibility;
+  if (($$b.deps[1] !== actualVisibility) || ($$b.deps[2] !== visibility$1)) {
+    $$b.deps[1] = actualVisibility;
+    $$b.deps[2] = visibility$1;
     $$put($$b, 2, Html$Attributes.classList({ hd: ["selected", visibility$1 === actualVisibility], tl: 0 }));
   }
   $$put($$b, 3, visibility$1);
@@ -127,9 +127,9 @@ const $$r5 = ($$b, $$put, $$v) => {
     $$b.deps[2] = todo.completed;
     $$put($$b, 1, Json$Encode.bool(todo.completed));
   }
-  if (($$b.deps[3] !== todo.id) || ($$b.deps[4] !== todo.completed)) {
-    $$b.deps[3] = todo.id;
-    $$b.deps[4] = todo.completed;
+  if (($$b.deps[3] !== todo.completed) || ($$b.deps[4] !== todo.id)) {
+    $$b.deps[3] = todo.completed;
+    $$b.deps[4] = todo.id;
     $$put($$b, 2, Check(todo.id, Basics.not(todo.completed)));
   }
   if ($$b.deps[5] !== todo.id) {
@@ -155,9 +155,9 @@ const $$r6 = ($$b, $$put, $$v) => {
     $$put($$b, 1, Json$Encode.bool(allCompleted));
     $$put($$b, 2, CheckAll(Basics.not(allCompleted)));
   }
-  if (($$b.deps[1] !== isVisible) || ($$b.deps[2] !== entries$1)) {
-    $$b.deps[1] = isVisible;
-    $$b.deps[2] = entries$1;
+  if (($$b.deps[1] !== entries$1) || ($$b.deps[2] !== isVisible)) {
+    $$b.deps[1] = entries$1;
+    $$b.deps[2] = isVisible;
     $$put($$b, 3, [viewKeyedEntry, [], List.filter(isVisible, entries$1)]);
   }
 };
@@ -177,9 +177,9 @@ const $$r8 = ($$b, $$put, $$v) => {
     $$b.deps[0] = model$2.field;
     $$put($$b, 0, Html$Lazy.lazy(viewInput, model$2.field));
   }
-  if (($$b.deps[1] !== model$2.visibility) || ($$b.deps[2] !== model$2.entries)) {
-    $$b.deps[1] = model$2.visibility;
-    $$b.deps[2] = model$2.entries;
+  if (($$b.deps[1] !== model$2.entries) || ($$b.deps[2] !== model$2.visibility)) {
+    $$b.deps[1] = model$2.entries;
+    $$b.deps[2] = model$2.visibility;
     $$put($$b, 1, Html$Lazy.lazy2(viewEntries, model$2.visibility, model$2.entries));
     $$put($$b, 2, Html$Lazy.lazy2(viewControls, model$2.visibility, model$2.entries));
   }

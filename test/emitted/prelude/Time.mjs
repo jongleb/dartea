@@ -26,10 +26,7 @@ const Nov = "Nov";
 const Dec = "Dec";
 const millisToPosix = eta1 => eta1;
 const now = Task.map(millisToPosix, Dartea_browser.$$Time$now);
-const posixToMillis = $p0 => {
-  const millis = $p0;
-  return millis;
-};
+const posixToMillis = $p0 => $p0;
 const utc = Zone(0, 0);
 const here = Task.map(offset => Zone(offset, 0), Dartea_browser.$$Time$offset);
 const toAdjustedMinutesHelp = (defaultOffset, posixMinutes, eras) => {
@@ -56,10 +53,7 @@ const toAdjustedMinutesHelp = (defaultOffset, posixMinutes, eras) => {
 const toAdjustedMinutes = ($p0$1, time) => {
   const defaultOffset$1 = $p0$1._0;
   const eras$1 = $p0$1._1;
-  let $s4;
-  const millis$1 = time;
-  $s4 = millis$1;
-  return toAdjustedMinutesHelp(defaultOffset$1, Basics.floor(Basics.toFloat($s4) / 60000), eras$1);
+  return toAdjustedMinutesHelp(defaultOffset$1, Basics.floor(Basics.toFloat(time) / 60000), eras$1);
 };
 const toCivil = minutes => {
   const rawDay = Basics.floor(Basics.toFloat(minutes) / 1440) + 719468;
@@ -74,8 +68,8 @@ const toCivil = minutes => {
 };
 const toYear = (zone, time$1) => toCivil(toAdjustedMinutes(zone, time$1)).year;
 const toMonth = (zone$1, time$2) => {
-  const $s5 = toCivil(toAdjustedMinutes(zone$1, time$2)).month;
-  switch ($s5) {
+  const $s4 = toCivil(toAdjustedMinutes(zone$1, time$2)).month;
+  switch ($s4) {
     case 1:
       return Jan;
     case 2:
@@ -104,8 +98,8 @@ const toMonth = (zone$1, time$2) => {
 };
 const toDay = (zone$2, time$3) => toCivil(toAdjustedMinutes(zone$2, time$3)).day;
 const toWeekday = (zone$3, time$4) => {
-  const $s6 = Basics.modBy(7, Basics.floor(Basics.toFloat(toAdjustedMinutes(zone$3, time$4)) / 1440));
-  switch ($s6) {
+  const $s5 = Basics.modBy(7, Basics.floor(Basics.toFloat(toAdjustedMinutes(zone$3, time$4)) / 1440));
+  switch ($s5) {
     case 0:
       return Thu;
     case 1:
@@ -124,19 +118,9 @@ const toWeekday = (zone$3, time$4) => {
 };
 const toHour = (zone$4, time$5) => Basics.modBy(24, Basics.floor(Basics.toFloat(toAdjustedMinutes(zone$4, time$5)) / 60));
 const toMinute = (zone$5, time$6) => Basics.modBy(60, toAdjustedMinutes(zone$5, time$6));
-const toSecond = ($p0$2, time$7) => {
-  let $s7;
-  const millis$2 = time$7;
-  $s7 = millis$2;
-  return Basics.modBy(60, Basics.floor(Basics.toFloat($s7) / 1000));
-};
-const toMillis = ($p0$3, time$8) => {
-  let $s8;
-  const millis$3 = time$8;
-  $s8 = millis$3;
-  return Basics.modBy(1000, $s8);
-};
-const every = (interval, tagger) => Dartea_browser.$$Time$every(interval, millis$4 => Dartea_runtime.$$apply1(tagger, millis$4));
+const toSecond = ($p0$2, time$7) => Basics.modBy(60, Basics.floor(Basics.toFloat(time$7) / 1000));
+const toMillis = ($p0$3, time$8) => Basics.modBy(1000, time$8);
+const every = (interval, tagger) => Dartea_browser.$$Time$every(interval, millis => Dartea_runtime.$$apply1(tagger, millis));
 const customZone = (eta1$1, eta2) => Zone(eta1$1, eta2);
 const getZoneName = Dartea_browser.$$Time$getZoneName(Name, Offset);
 export { Apr, Aug, Dec, Feb, Fri, Jan, Jul, Jun, Mar, May, Mon, Name, Nov, Oct, Offset, Sat, Sep, Sun, Thu, Tue, Wed, customZone, every, getZoneName, here, millisToPosix, now, posixToMillis, toDay, toHour, toMillis, toMinute, toMonth, toSecond, toWeekday, toYear, utc };

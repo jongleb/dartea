@@ -11,13 +11,14 @@ module Atom = struct
     | Nullary of Data.Name.t
     | Platform of Data.Kernel.platform
 
-  let of_expr (e : Optimized.Expr.t) : t option =
+  let rec of_expr (e : Optimized.Expr.t) : t option =
     match e.expr with
     | Expr_int i -> Some (Int i)
     | Expr_float f -> Some (Float f)
     | Expr_string s -> Some (String s)
     | Expr_char c -> Some (Char c)
     | Expr_ident name -> Some (Ident name)
+    | Expr_cast held -> of_expr held
     | Expr_constr { name; arguments = [] } -> Some (Nullary name)
     | Expr_kernel (Kernel_value (Platform platform)) -> Some (Platform platform)
     | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
@@ -25,7 +26,7 @@ module Atom = struct
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit
     | Expr_kernel (Kernel_value (Language _ | Port _) | Kernel_unary _ | Kernel_binary _)
-    | Expr_lambda _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
+    | Expr_lambda _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
         None
 
   let to_expr : t -> Optimized.Expr.expr = function
@@ -61,12 +62,13 @@ let rec expression_size (e : Optimized.Expr.t) : int =
   match e.expr with
   | Expr_pattern { expr; pattern_data_items } ->
       1 + expression_size expr + cases_size pattern_data_items
+  | Expr_cast held -> expression_size held
   | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
   | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
   | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-  | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
+  | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
       List.fold_left
         (fun acc child -> acc + expression_size child)
         1
@@ -277,6 +279,7 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
     | (P_T_anything | P_T_unit), _ -> Bound []
     | P_T_var name, _ -> Bound [ (Data.Located.dummy name, scrutinee) ]
     | P_T_alias _, _ -> Undecided
+    | _, Expr_cast held -> match_pattern held p
     | P_T_ctor (name, subs), Expr_constr { name = found; arguments } ->
         if not (Data.Name.equal name found) then Refuted
         else if List.compare_lengths subs arguments = 0 then
@@ -651,5 +654,5 @@ let optimize ~(imports : Import.t list) ~typedecls (decls : Typed.Declaration.t 
   List.map
     (fun d -> Optimized.Declaration.saturate (Optimized.Declaration.of_typed d))
     decls
-  |> rounds ~remaining:3
   |> List.map (Wrappers.erase typedecls)
+  |> rounds ~remaining:3

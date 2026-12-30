@@ -1,8 +1,8 @@
 let erase typedecls =
-  let wrappers =
-    List.filter_map (fun (decl : Optimized.Typedecl.t) -> Optimized.Typedecl.wrapper decl.ctors) typedecls
-    |> List.map fst |> Data.Name.Set.of_list
+  let erased (decl : Optimized.Typedecl.t) =
+    match Optimized.Typedecl.layout decl.ctors with Bare { id; _ } -> Some id | Tagged _ -> None
   in
+  let wrappers = Data.Name.Set.of_list (List.filter_map erased typedecls) in
   let is_wrapper name = Data.Name.Set.mem name wrappers in
   let rec pattern (p : Optimized.Pattern.t) =
     match p.pattern with

@@ -24,6 +24,10 @@ type condition =
   | Is_marked
   | Not_marked
   | Marked_score
+  | Score_as_id
+  | Second
+  | Known_second
+  | Known_twice
   | Above_mark
   | Same_word
   | Helped
@@ -41,9 +45,13 @@ type piece =
 type table = Plain | Indexed | Keyed | Keyed_lazy | Lazy_rows
 type passing = Fields | Whole_model
 
+(** What the rows are known by: a number, or a type of its own around the number. *)
+type ids = Numbers | Wrapped [@@deriving enumerate]
+
 type scenario = {
   table : table;
   passing : passing;
+  ids : ids;
   row : piece list;
   start : row list;
   messages : message list;
@@ -57,6 +65,7 @@ let gen_condition table =
     Gen.oneof_list
       ([
          Is_selected; Selected_first; Not_selected; None_selected; Is_marked; Not_marked; Marked_score;
+         Score_as_id; Second; Known_second; Known_twice;
          Above_mark; Same_word; Helped;
        ]
       @ match table with Indexed -> [ At_mark; At_mark; At_mark ] | Plain | Keyed | Keyed_lazy | Lazy_rows -> [])
@@ -108,15 +117,18 @@ let gen_scenario =
   in
   Gen.bind (Gen.oneof_list [ Plain; Indexed; Keyed; Keyed_lazy; Lazy_rows ]) (fun table ->
       Gen.map3
-        (fun (passing, row) start messages -> { table; passing; row; start; messages })
-        (Gen.pair
+        (fun (passing, ids, row) start messages -> { table; passing; ids; row; start; messages })
+        (Gen.triple
            (Gen.oneof_list [ Fields; Whole_model ])
+           (Gen.oneof_list all_of_ids)
            (Gen.list_size (Gen.int_range 1 3) (gen_piece table 2)))
         (Gen.bind (Gen.pair (Gen.shuffle_list [ 1; 2; 3; 4; 5 ]) (Gen.int_range 0 5)) (fun (ids, count) ->
              Gen.flatten_list (List.map gen_row (List.filteri (fun at _ -> at < count) ids))))
         (Gen.list_size (Gen.int_range 1 10) gen_message))
 
-let program { table; passing; row; start; messages } =
+let program { table; passing; ids; row; start; messages } =
+  let as_id written = match ids with Numbers -> written | Wrapped -> Printf.sprintf "(Id %s)" written in
+  let known id = as_id (string_of_int id) in
   let field name = match passing with Fields -> name | Whole_model -> "model." ^ name in
   let rec condition asked =
     match asked with
@@ -126,11 +138,15 @@ let program { table; passing; row; start; messages } =
     | None_selected -> field "selected" ^ " == Nothing"
     | Is_marked -> field "mark" ^ " == row.id"
     | Not_marked -> "row.id /= " ^ field "mark"
-    | Marked_score -> field "mark" ^ " == row.score"
-    | Above_mark -> "row.id > " ^ field "mark"
+    | Marked_score -> "number " ^ field "mark" ^ " == row.score"
+    | Score_as_id -> field "mark" ^ " == " ^ as_id "row.score"
+    | Second -> "second row.id"
+    | Known_second -> "second " ^ known 2
+    | Known_twice -> Printf.sprintf "(let two = %s in two == row.id || row.id == two)" (known 2)
+    | Above_mark -> "number row.id > number " ^ field "mark"
     | Same_word -> field "word" ^ " == row.label"
     | Helped -> "chosen " ^ field "selected" ^ " row.id"
-    | At_mark -> "index == " ^ field "mark"
+    | At_mark -> "index == number " ^ field "mark"
     | And (one, other) -> Printf.sprintf "(%s) && (%s)" (condition one) (condition other)
     | Or (one, other) -> Printf.sprintf "(%s) || (%s)" (condition one) (condition other)
   in
@@ -147,7 +163,7 @@ let program { table; passing; row; start; messages } =
   in
   let parameters, types =
     match passing with
-    | Fields -> ([ "selected"; "mark"; "word"; "count" ], [ "Maybe Int"; "Int"; "String"; "Int" ])
+    | Fields -> ([ "selected"; "mark"; "word"; "count" ], [ "Maybe Id"; "Id"; "String"; "Int" ])
     | Whole_model -> ([ "model" ], [ "Model" ])
   in
   let given =
@@ -162,19 +178,19 @@ let program { table; passing; row; start; messages } =
     | Whole_model -> "lazy2 viewRow model"
   in
   let elm_row { id; label; score } =
-    Printf.sprintf "{ id = %d, label = \"%s\", score = %d }" id label score
+    Printf.sprintf "{ id = %s, label = \"%s\", score = %d }" (known id) label score
   in
   let elm_message message =
     match message with
-    | Select id -> Printf.sprintf "Select %d" id
+    | Select id -> Printf.sprintf "Select %s" (known id)
     | Clear -> "Clear"
-    | Mark id -> Printf.sprintf "Mark %d" id
-    | Both id -> Printf.sprintf "Both %d" id
+    | Mark id -> Printf.sprintf "Mark %s" (known id)
+    | Both id -> Printf.sprintf "Both %s" (known id)
     | Word word -> Printf.sprintf "Word \"%s\"" word
-    | Relabel (id, label) -> Printf.sprintf "Relabel %d \"%s\"" id label
+    | Relabel (id, label) -> Printf.sprintf "Relabel %s \"%s\"" (known id) label
     | Score id -> Printf.sprintf "Score %d" id
-    | Remove id -> Printf.sprintf "Remove %d" id
-    | Append (id, label) -> Printf.sprintf "Append %d \"%s\"" id label
+    | Remove id -> Printf.sprintf "Remove %s" (known id)
+    | Append (id, label) -> Printf.sprintf "Append %s \"%s\"" (known id) label
     | Turn -> "Turn"
     | Bump -> "Bump"
   in
@@ -189,24 +205,27 @@ import Html.Keyed
 import Html.Lazy exposing (lazy2, lazy5)
 
 
+%s
+
+
 type alias Row =
-    { id : Int, label : String, score : Int }
+    { id : Id, label : String, score : Int }
 
 
 type alias Model =
-    { rows : List Row, selected : Maybe Int, mark : Int, word : String, count : Int }
+    { rows : List Row, selected : Maybe Id, mark : Id, word : String, count : Int }
 
 
 type Msg
-    = Select Int
+    = Select Id
     | Clear
-    | Mark Int
-    | Both Int
+    | Mark Id
+    | Both Id
     | Word String
-    | Relabel Int String
+    | Relabel Id String
     | Score Int
-    | Remove Int
-    | Append Int String
+    | Remove Id
+    | Append Id String
     | Turn
     | Bump
 
@@ -265,7 +284,7 @@ update msg model =
                 model
 
             else
-                { model | rows = model.rows ++ [ { id = id, label = label, score = id } ], selected = Just id }
+                { model | rows = model.rows ++ [ { id = id, label = label, score = number id } ], selected = Just id }
 
         Turn ->
             { model | rows = List.reverse model.rows }
@@ -274,7 +293,17 @@ update msg model =
             { model | count = model.count + 1 }
 
 
-chosen : Maybe Int -> Int -> Bool
+second : Id -> Bool
+second id =
+    case id of
+        %s ->
+            True
+
+        _ ->
+            False
+
+
+chosen : Maybe Id -> Id -> Bool
 chosen selected id =
     selected == Just id
 
@@ -295,11 +324,15 @@ view model =
 main : Program () Model Msg
 main =
     Browser.sandbox
-        { init = { rows = [ %s ], selected = Nothing, mark = 2, word = "ab", count = 0 }
+        { init = { rows = [ %s ], selected = Nothing, mark = %s, word = "ab", count = 0 }
         , update = update
         , view = view
         }
 |}
+    (match ids with
+    | Numbers -> "type alias Id =\n    Int\n\n\nnumber : Id -> Int\nnumber id =\n    id"
+    | Wrapped -> "type Id\n    = Id Int\n\n\nnumber : Id -> Int\nnumber (Id id) =\n    id")
+    (known 2)
     (String.concat " -> " (types @ index_type @ [ "Row"; "Html Msg" ]))
     (String.concat " " (parameters @ index @ [ "row" ]))
     (String.concat ", " (List.map piece row))
@@ -310,10 +343,11 @@ main =
     | Indexed -> Printf.sprintf "ul [] (List.indexedMap (viewRow %s) model.rows)" given
     | Lazy_rows -> Printf.sprintf "ul [] (List.map (\\row -> %s row) model.rows)" lazy_row
     | Keyed ->
-        Printf.sprintf "Html.Keyed.node \"ul\" [] (List.map (\\row -> ( String.fromInt row.id, viewRow %s row )) model.rows)" given
+        Printf.sprintf "Html.Keyed.node \"ul\" [] (List.map (\\row -> ( String.fromInt (number row.id), viewRow %s row )) model.rows)" given
     | Keyed_lazy ->
-        Printf.sprintf "Html.Keyed.node \"ul\" [] (List.map (\\row -> ( String.fromInt row.id, %s row )) model.rows)" lazy_row)
+        Printf.sprintf "Html.Keyed.node \"ul\" [] (List.map (\\row -> ( String.fromInt (number row.id), %s row )) model.rows)" lazy_row)
     (String.concat ", " (List.map elm_row start))
+    (known 2)
 
 let changed model message =
   match message with
@@ -345,7 +379,9 @@ let page { row = pieces; _ } model =
       | None_selected -> model.selected = None
       | Is_marked -> model.mark = row.id
       | Not_marked -> model.mark <> row.id
-      | Marked_score -> model.mark = row.score
+      | Marked_score | Score_as_id -> model.mark = row.score
+      | Second | Known_twice -> row.id = 2
+      | Known_second -> true
       | Above_mark -> row.id > model.mark
       | Same_word -> String.equal model.word row.label
       | At_mark -> index = model.mark
@@ -536,30 +572,13 @@ main =
     (String.concat ", " (List.map (Printf.sprintf "{ label = \"%s\" }") labels))
     (String.concat ", " (List.map (fun edit -> Printf.sprintf "button [ onClick (%s) ] []" (elm_edit edit)) edits))
 
-let visit_stub =
-  Sample.dom
-  ^ {|const print = console.log;
-let runs = 0;
-console.log = () => { runs += 1; };
-const seats = new Map();
-const host = await mounted();
-const look = () => {
-  const rows = found(host, "ul").childNodes.map((row) => {
+let law_a_row_runs_only_for_a_new_item =
+  let rows_shown =
+    {|[runs, ...found(host, "ul").childNodes.map((row) => {
     if (!seats.has(row)) seats.set(row, seats.size);
     return seats.get(row) + ":" + row.childNodes.map(({ text }) => text).join("");
-  });
-  print([runs, ...rows].join(" "));
-  runs = 0;
-};
-look();
-for (const button of tagged(host, "button")) {
-  fired(button, "click");
-  await new Promise((settle) => setTimeout(settle));
-  look();
-}
-|}
-
-let law_a_row_runs_only_for_a_new_item =
+  })].join(" ")|}
+  in
   let rec drawn (state : (int, tea) Models.Rows.t) =
     match state.phase with Drawn -> state | Stale | Walk _ -> drawn (Models.Rows.step (Models.Rows.start state))
   in
@@ -586,8 +605,27 @@ let law_a_row_runs_only_for_a_new_item =
       let shows = List.rev (List.fold_left (fun shows edit -> edited (List.hd shows) edit :: shows) [ first ] edits) in
       let _, _, _, lines = List.fold_left look (Models.Rows.empty 0, [], 0, []) shows in
       let wanted = String.concat "\n" (List.rev lines) in
-      let actual = Dartea_test_delivery.printed_by ~program:(visit_program visit) ~stub:visit_stub in
+      let actual = Dartea_test_delivery.printed_by ~program:(visit_program visit) ~stub:(Sample.runs_of ~look:rows_shown) in
       if String.equal wanted actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
-let suite = QCheck_ounit.to_ounit2_test_list [ law_rows_follow_every_message; law_a_row_runs_only_for_a_new_item ]
+let law_a_wrapper_leaves_no_trace =
+  let emitted scenario =
+    Node_runner.output_of
+      (Dartea.Compiler.compile_modules ~entry:None (Project.Sources.of_list [ Node_runner.source "Main.elm" (program scenario) ]))
+    |> Dartea.Delivery.Esm_folder.files ~entry:None ~output:"." ~size:Readable ~chunks:[]
+    |> List.map (fun (file : Dartea.Delivery.file) -> file.content)
+    |> String.concat "\n"
+  in
+  Test.make ~name:"ids of an own type give the very JavaScript that plain numbers give" ~count:60 ~print:program gen_scenario
+    (fun scenario ->
+      let named_alike = Str.global_replace (Str.regexp "\\$Maybe\\$Id") "$Maybe$Int" in
+      let plain = emitted { scenario with ids = Numbers } in
+      let wrapped = named_alike (emitted { scenario with ids = Wrapped }) in
+      if String.equal plain wrapped then true
+      else
+        let lines text = String.split_on_char '\n' text in
+        let differ = List.filter (fun line -> not (List.mem line (lines plain))) (lines wrapped) in
+        Test.fail_reportf "only with an own type:\n%s" (String.concat "\n" differ))
+
+let suite = QCheck_ounit.to_ounit2_test_list [ law_rows_follow_every_message; law_a_wrapper_leaves_no_trace; law_a_row_runs_only_for_a_new_item ]

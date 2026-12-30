@@ -53,20 +53,16 @@ const $$float = (a$1, b$1) => seed0$1 => {
   return [scaled, next(seed1)];
 };
 const constant = value => seed$1 => [value, seed$1];
-const map2 = (func, $p1, $p2) => {
-  const genA = $p1;
-  const genB = $p2;
-  return seed0$2 => {
-  const $s3 = genA(seed0$2);
+const map2 = (func, $p1, $p2) => seed0$2 => {
+  const $s3 = $p1(seed0$2);
   const a$2 = $s3[0];
   const seed1$1 = $s3[1];
-  const $s4 = genB(seed1$1);
+  const $s4 = $p2(seed1$1);
   const b$2 = $s4[0];
   const seed2 = $s4[1];
   return [Dartea_runtime.$$apply2(func, a$2, b$2), seed2];
 };
-};
-const pair = (genA$1, genB$1) => map2((a$3, b$3) => [a$3, b$3], genA$1, genB$1);
+const pair = (genA, genB) => map2((a$3, b$3) => [a$3, b$3], genA, genB);
 const listHelp = (revList, n, gen, seed$2) => {
   while (true) {
     if (n < 1) {
@@ -87,10 +83,7 @@ const listHelp = (revList, n, gen, seed$2) => {
     }
   }
 };
-const list = (n$1, $p1$1) => {
-  const gen$1 = $p1$1;
-  return seed$3 => listHelp(0, n$1, gen$1, seed$3);
-};
+const list = (n$1, $p1$1) => seed$3 => listHelp(0, n$1, $p1$1, seed$3);
 const addOne = value$2 => [1, value$2];
 const getByWeight = ($p0$2, others, countdown) => {
   while (true) {
@@ -115,14 +108,11 @@ const getByWeight = ($p0$2, others, countdown) => {
     }
   }
 };
-const map = (func$1, $p1$2) => {
-  const genA$2 = $p1$2;
-  return seed0$3 => {
-  const $s13 = genA$2(seed0$3);
+const map = (func$1, $p1$2) => seed0$3 => {
+  const $s13 = $p1$2(seed0$3);
   const a$4 = $s13[0];
   const seed1$2 = $s13[1];
   return [Dartea_runtime.$$apply1(func$1, a$4), seed1$2];
-};
 };
 const weighted = (first, others$1) => {
   const normalize = $p0$3 => {
@@ -133,89 +123,65 @@ const weighted = (first, others$1) => {
   return map($s14 => getByWeight(first, others$1, $s14), $$float(0, total));
 };
 const uniform = (value$4, valueList) => weighted([1, value$4], List.map(addOne, valueList));
-const map3 = (func$2, $p1$3, $p2$1, $p3) => {
-  const genA$3 = $p1$3;
-  const genB$2 = $p2$1;
-  const genC = $p3;
-  return seed0$4 => {
-  const $s15 = genA$3(seed0$4);
+const map3 = (func$2, $p1$3, $p2$1, $p3) => seed0$4 => {
+  const $s15 = $p1$3(seed0$4);
   const a$5 = $s15[0];
   const seed1$3 = $s15[1];
-  const $s16 = genB$2(seed1$3);
+  const $s16 = $p2$1(seed1$3);
   const b$4 = $s16[0];
   const seed2$1 = $s16[1];
-  const $s17 = genC(seed2$1);
+  const $s17 = $p3(seed2$1);
   const c = $s17[0];
   const seed3 = $s17[1];
   return [Dartea_runtime.$$apply3(func$2, a$5, b$4, c), seed3];
 };
-};
-const map4 = (func$3, $p1$4, $p2$2, $p3$1, $p4) => {
-  const genA$4 = $p1$4;
-  const genB$3 = $p2$2;
-  const genC$1 = $p3$1;
-  const genD = $p4;
-  return seed0$5 => {
-  const $s18 = genA$4(seed0$5);
+const map4 = (func$3, $p1$4, $p2$2, $p3$1, $p4) => seed0$5 => {
+  const $s18 = $p1$4(seed0$5);
   const a$6 = $s18[0];
   const seed1$4 = $s18[1];
-  const $s19 = genB$3(seed1$4);
+  const $s19 = $p2$2(seed1$4);
   const b$5 = $s19[0];
   const seed2$2 = $s19[1];
-  const $s20 = genC$1(seed2$2);
+  const $s20 = $p3$1(seed2$2);
   const c$1 = $s20[0];
   const seed3$1 = $s20[1];
-  const $s21 = genD(seed3$1);
+  const $s21 = $p4(seed3$1);
   const d = $s21[0];
   const seed4 = $s21[1];
   return [Dartea_runtime.$$apply4(func$3, a$6, b$5, c$1, d), seed4];
 };
-};
-const map5 = (func$4, $p1$5, $p2$3, $p3$2, $p4$1, $p5) => {
-  const genA$5 = $p1$5;
-  const genB$4 = $p2$3;
-  const genC$2 = $p3$2;
-  const genD$1 = $p4$1;
-  const genE = $p5;
-  return seed0$6 => {
-  const $s22 = genA$5(seed0$6);
+const map5 = (func$4, $p1$5, $p2$3, $p3$2, $p4$1, $p5) => seed0$6 => {
+  const $s22 = $p1$5(seed0$6);
   const a$7 = $s22[0];
   const seed1$5 = $s22[1];
-  const $s23 = genB$4(seed1$5);
+  const $s23 = $p2$3(seed1$5);
   const b$6 = $s23[0];
   const seed2$3 = $s23[1];
-  const $s24 = genC$2(seed2$3);
+  const $s24 = $p3$2(seed2$3);
   const c$2 = $s24[0];
   const seed3$2 = $s24[1];
-  const $s25 = genD$1(seed3$2);
+  const $s25 = $p4$1(seed3$2);
   const d$1 = $s25[0];
   const seed4$1 = $s25[1];
-  const $s26 = genE(seed4$1);
+  const $s26 = $p5(seed4$1);
   const e = $s26[0];
   const seed5 = $s26[1];
   return [Dartea_runtime.$$apply5(func$4, a$7, b$6, c$2, d$1, e), seed5];
 };
-};
-const andThen = (callback, $p1$6) => {
-  const genA$6 = $p1$6;
-  return seed$4 => {
-  const $s27 = genA$6(seed$4);
+const andThen = (callback, $p1$6) => seed$4 => {
+  const $s27 = $p1$6(seed$4);
   const result = $s27[0];
   const newSeed$1 = $s27[1];
   const $s28 = callback(result);
-  const genB$5 = $s28;
-  return genB$5(newSeed$1);
-};
+  const genB$1 = $s28;
+  return genB$1(newSeed$1);
 };
 const lazy = callback$1 => seed$5 => {
   const $s29 = callback$1(null);
-  const gen$2 = $s29;
-  return gen$2(seed$5);
+  const gen$1 = $s29;
+  return gen$1(seed$5);
 };
-const step = ($p0$4, seed$6) => {
-  const generator = $p0$4;
-  return generator(seed$6);
-};
+const step = ($p0$4, seed$6) => $p0$4(seed$6);
 const initialSeed = x$1 => {
   const $s30 = next(Seed(0, 1013904223));
   const state1 = $s30._0;
@@ -224,14 +190,11 @@ const initialSeed = x$1 => {
   return next(Seed(state2, incr$1));
 };
 const independentSeed = seed0$7 => {
-  const gen$3 = $$int(0, 4294967295);
+  const gen$2 = $$int(0, 4294967295);
   const makeIndependentSeed = (state$1, b$7, c$3) => next(Seed(state$1, Bitwise.shiftRightZfBy(0, Bitwise.or(1, Bitwise.xor(b$7, c$3)))));
-  const $s31 = map3(makeIndependentSeed, gen$3, gen$3, gen$3);
-  const generator$1 = $s31;
-  return generator$1(seed0$7);
+  const $s31 = map3(makeIndependentSeed, gen$2, gen$2, gen$2);
+  const generator = $s31;
+  return generator(seed0$7);
 };
-const generate = (tagger, $p1$7) => {
-  const generator$2 = $p1$7;
-  return Dartea_browser.$$Random$generate(initialSeed, generator$2, tagger);
-};
+const generate = (tagger, $p1$7) => Dartea_browser.$$Random$generate(initialSeed, $p1$7, tagger);
 export { andThen, constant, $$float, generate, independentSeed, initialSeed, $$int, lazy, list, map, map2, map3, map4, map5, maxInt, minInt, pair, step, uniform, weighted };

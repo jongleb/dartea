@@ -1575,4 +1575,25 @@ console.log(steps.join(" | ") + " (heard " + heard + ", escaped " + escaped + ",
 
 let setting name ~default = Option.fold ~none:default ~some:int_of_string (Sys.getenv_opt name)
 
+let runs_of ~look =
+  dom
+  ^ Printf.sprintf
+      {|const print = console.log;
+let runs = 0;
+console.log = () => { runs += 1; };
+const seats = new Map();
+const host = await mounted();
+const look = () => {
+  print(%s);
+  runs = 0;
+};
+look();
+for (const button of tagged(host, "button")) {
+  fired(button, "click");
+  await new Promise((settle) => setTimeout(settle));
+  look();
+}
+|}
+      look
+
 let seeded = QCheck_ounit.to_ounit2_test_list ~rand:(Random.State.make [| setting "DARTEA_SEED" ~default:0 |])

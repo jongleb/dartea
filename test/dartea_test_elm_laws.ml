@@ -102,16 +102,26 @@ let by_dartea sources =
 
 let count = Sample.setting "DARTEA_ELM_LAWS" ~default:40
 
-let agree ~elm ~name gen =
+let prints wanted verdict =
+  let wanted = Printf.sprintf "[%s]" (String.concat "," (List.init 3 (fun _ -> Dartea_test_codec_laws.quoted wanted))) in
+  match verdict with
+  | Printed found when String.equal found wanted -> true
+  | Printed found -> Test.fail_reportf "wanted:\n%s\nfound:\n%s" wanted found
+  | Refused report -> Test.fail_reportf "refused:\n%s" report
+  | Set_apart -> Test.fail_report "the compiler broke"
+
+let agree_on ~elm ~name ~count gen ~sources =
   let by_elm = by_elm ~elm in
-  Test.make ~name ~count ~print:Fun.id gen (fun source ->
-      let sources = [ ("Answers.elm", source) ] in
-      match (by_elm sources, by_dartea sources) with
+  let print program = String.concat "\n\n" (List.map snd (sources program)) in
+  Test.make ~name ~count ~print gen (fun program ->
+      match (by_elm (sources program), by_dartea (sources program)) with
       | Set_apart, _ | _, Set_apart | Refused _, Refused _ -> true
       | Printed one, Printed other when String.equal one other -> true
       | Printed one, Printed other -> Test.fail_reportf "elm prints:\n%s\ndartea prints:\n%s" one other
       | Refused report, Printed _ -> Test.fail_reportf "only elm refuses:\n%s" report
       | Printed _, Refused report -> Test.fail_reportf "only dartea refuses:\n%s" report)
+
+let agree = agree_on ~count ~sources:(fun source -> [ ("Answers.elm", source) ])
 
 let gen_lexeme =
   let joined low high pieces =

@@ -4,7 +4,7 @@ type field = Teas | Cart
 module[@tla.model] Model = struct
   type phase =
     | Writing
-    | Walking of (name, field) Reads.walk
+    | Settling of (name, field) Reads.summary list
     | Showing of { page : field Reads.page; before : field list; drawn : bool }
 
   type t = {
@@ -31,7 +31,7 @@ module[@tla.model] Model = struct
     let held = body state name in
     match state.phase with
     | Writing when not (List.mem field held.own || List.mem Teas held.own) -> put state name { held with own = field :: held.own }
-    | Writing | Walking _ | Showing _ -> state
+    | Writing | Settling _ | Showing _ -> state
 
   let call (state : t) name other : t =
     let held = body state name in
@@ -39,7 +39,7 @@ module[@tla.model] Model = struct
     match state.phase with
     | Writing when List.length held.calls < room && not (List.mem other held.calls || List.mem First held.calls) ->
         put state name { held with calls = other :: held.calls }
-    | Writing | Walking _ | Showing _ -> state
+    | Writing | Settling _ | Showing _ -> state
 
   let reads (state : t) field name = List.mem field (body state name).own
 
@@ -54,14 +54,19 @@ module[@tla.model] Model = struct
 
   let compile (state : t) : t =
     match state.phase with
-    | Writing -> { state with phase = Walking (Reads.start First) }
-    | Walking _ | Showing _ -> state
+    | Writing -> { state with phase = Settling (Reads.start [ First; Second; Third ]) }
+    | Settling _ | Showing _ -> state
 
   let step (state : t) : t =
     match state.phase with
-    | Walking { todo = []; found; _ } ->
-        { state with phase = Showing { page = { watched = found; held = []; shown = []; ran = false }; before = []; drawn = true } }
-    | Walking ({ todo = name :: _; _ } as walk) -> { state with phase = Walking (Reads.step (body state name) walk) }
+    | Settling summaries ->
+        let next = List.map (fun (one : (name, field) Reads.summary) -> Reads.grown (body state one.name) summaries one) summaries in
+        if next = summaries then
+          let watched =
+            List.concat_map (fun (one : (name, field) Reads.summary) -> if one.name = First then one.found else []) summaries
+          in
+          { state with phase = Showing { page = { watched; held = []; shown = []; ran = false }; before = []; drawn = true } }
+        else { state with phase = Settling next }
     | Writing | Showing _ -> state
 
   let change (state : t) field : t =
@@ -72,27 +77,27 @@ module[@tla.model] Model = struct
           else List.filter (fun one -> one = field || List.mem one state.on) [ Teas; Cart ]
         in
         { state with on; phase = Showing { page; before = (if drawn then state.on else before); drawn = false } }
-    | Writing | Walking _ -> state
+    | Writing | Settling _ -> state
 
   let draw (state : t) : t =
     match state.phase with
     | Showing { page; before; drawn = false } ->
         { state with phase = Showing { page = Reads.draw ~on:state.on ~fresh:(fresh state) page; before; drawn = true } }
-    | Showing { drawn = true; _ } | Writing | Walking _ -> state
+    | Showing { drawn = true; _ } | Writing | Settling _ -> state
 
   let[@tla.invariant] the_page_shows_the_model (state : t) =
     match state.phase with
     | Showing { page; drawn = true; _ } -> page.shown = fresh state
-    | Showing { drawn = false; _ } | Writing | Walking _ -> true
+    | Showing { drawn = false; _ } | Writing | Settling _ -> true
 
   let[@tla.invariant] only_what_is_read_is_watched (state : t) =
     match state.phase with
     | Showing { page; _ } -> List.for_all (fun field -> reaches state field) page.watched
-    | Writing | Walking _ -> true
+    | Writing | Settling _ -> true
 
   let[@tla.invariant] it_runs_only_for_a_field_it_reads (state : t) =
     match state.phase with
     | Showing { page = { ran = true; _ }; before; drawn = true } ->
         List.exists (fun field -> reaches state field && List.mem field state.on <> List.mem field before) [ Teas; Cart ]
-    | Showing _ | Writing | Walking _ -> true
+    | Showing _ | Writing | Settling _ -> true
 end

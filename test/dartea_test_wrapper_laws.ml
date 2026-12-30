@@ -46,13 +46,17 @@ let rec filled argument typ =
   | Answer held -> Answer (inside held)
   | Kind (at, held) -> Kind (at, inside held)
 
-let gen_type ~declared ~leaves =
+(** Whether a type may hold a function, which has no JSON. *)
+type contents = Anything | Data
+
+let gen_type ~contents ~declared ~leaves =
   let rec sized depth =
     let leaf = Gen.oneof_list leaves in
     if depth = 0 then leaf
     else
       let inside = sized (depth - 1) in
       let own = if declared = 0 then leaf else Gen.map2 (fun at held -> Kind (at, held)) (Gen.int_bound (declared - 1)) inside in
+      let answer = match contents with Anything -> 1 | Data -> 0 in
       Gen.oneof_weighted
         [
           (3, leaf);
@@ -60,14 +64,14 @@ let gen_type ~declared ~leaves =
           (1, Gen.map (fun held -> Perhaps held) inside);
           (1, Gen.map (fun held -> Many held) inside);
           (1, Gen.map (fun held -> Field held) inside);
-          (1, Gen.map (fun held -> Answer held) inside);
+          (answer, Gen.map (fun held -> Answer held) inside);
           (1, Gen.map2 (fun one other -> Both (one, other)) inside inside);
         ]
   in
   sized 2
 
-let gen_kind at =
-  let payload = gen_type ~declared:at ~leaves:[ Number; Text; Parameter ] in
+let gen_kind ~contents at =
+  let payload = gen_type ~contents ~declared:at ~leaves:[ Number; Text; Parameter ] in
   let itself = Gen.return (Perhaps (Kind (at, Parameter))) in
   let payloads count = Gen.list_size (Gen.return count) payload in
   let constructors =
@@ -104,11 +108,11 @@ let rec gen_value ~kinds ~depth typ =
         (Gen.flatten_list (List.map (fun part -> inside (filled argument part)) (List.nth constructors constructor)))
         making
 
-let gen_program =
+let gen_program ~contents =
   Gen.bind (Gen.int_range 1 5) @@ fun count ->
-  Gen.bind (Gen.flatten_list (List.init count gen_kind)) @@ fun kinds ->
+  Gen.bind (Gen.flatten_list (List.init count (gen_kind ~contents))) @@ fun kinds ->
   let question =
-    Gen.bind (gen_type ~declared:count ~leaves:[ Number; Text ]) @@ fun held ->
+    Gen.bind (gen_type ~contents ~declared:count ~leaves:[ Number; Text ]) @@ fun held ->
     Gen.bind (Gen.int_bound (count - 1)) @@ fun at ->
     let typ = Kind (at, held) in
     let value = gen_value ~kinds ~depth:3 typ in
@@ -131,7 +135,25 @@ let rec holds_function ~kinds typ =
       inside argument
       || List.exists (List.exists (fun part -> (not (itself part)) && inside part)) (List.nth kinds at).constructors
 
-let kinds_source kinds =
+let rec teller ~parameter typ =
+  let inside = teller ~parameter in
+  match typ with
+  | Number -> "String.fromInt"
+  | Text -> "identity"
+  | Parameter -> parameter
+  | Perhaps held -> Printf.sprintf "(tellMaybe %s)" (inside held)
+  | Many held -> Printf.sprintf "(tellList %s)" (inside held)
+  | Both (one, other) -> Printf.sprintf "(tellPair %s %s)" (inside one) (inside other)
+  | Field held -> Printf.sprintf "(tellField %s)" (inside held)
+  | Answer held -> Printf.sprintf "(tellAnswer %s)" (inside held)
+  | Kind (at, held) -> Printf.sprintf "(tell%d %s)" at (inside held)
+
+(** Definitions that go into the module of the types. *)
+type beside = { imports : string list; names : string list; definitions : string }
+
+let nothing = { imports = []; names = []; definitions = "" }
+
+let kinds_source ~beside kinds =
   let rec written typ =
     match typ with
     | Number -> "Int"
@@ -144,24 +166,12 @@ let kinds_source kinds =
     | Answer held -> Printf.sprintf "(Int -> %s)" (written held)
     | Kind (at, held) -> Printf.sprintf "(K%d %s)" at (written held)
   in
-  let rec teller typ =
-    match typ with
-    | Number -> "String.fromInt"
-    | Text -> "identity"
-    | Parameter -> "tellA"
-    | Perhaps held -> Printf.sprintf "(tellMaybe %s)" (teller held)
-    | Many held -> Printf.sprintf "(tellList %s)" (teller held)
-    | Both (one, other) -> Printf.sprintf "(tellPair %s %s)" (teller one) (teller other)
-    | Field held -> Printf.sprintf "(tellField %s)" (teller held)
-    | Answer held -> Printf.sprintf "(tellAnswer %s)" (teller held)
-    | Kind (at, held) -> Printf.sprintf "(tell%d %s)" at (teller held)
-  in
   let names payload = List.mapi (fun at _ -> Printf.sprintf "p%d" at) payload in
   let declaration at { constructors; opening; _ } =
     let pattern constructor payload = String.concat " " (constructor_name at constructor :: names payload) in
     let told constructor payload =
       Printf.sprintf "\"%s(\" ++ String.join \",\" [ %s ] ++ \")\"" (constructor_name at constructor)
-        (String.concat ", " (List.map2 (fun typ name -> Printf.sprintf "%s %s" (teller typ) name) payload (names payload)))
+        (String.concat ", " (List.map2 (fun typ name -> Printf.sprintf "%s %s" (teller ~parameter:"tellA" typ) name) payload (names payload)))
     in
     let by_case () =
       Printf.sprintf "tell%d tellA whole =\n    case whole of\n%s" at
@@ -208,6 +218,7 @@ let kinds_source kinds =
   Printf.sprintf
     {|module Kinds exposing (tellMaybe, tellList, tellPair, tellField, tellAnswer, %s)
 
+%s
 
 tellMaybe tell held =
     Maybe.withDefault "no" (Maybe.map tell held)
@@ -230,20 +241,14 @@ tellAnswer tell answer =
 
 
 %s
-|}
-    (String.concat ", " (List.concat (List.mapi exposed kinds)))
-    (String.concat "\n\n\n" (List.mapi declaration kinds))
 
-let rec teller typ =
-  match typ with
-  | Number | Parameter -> "String.fromInt"
-  | Text -> "identity"
-  | Perhaps held -> Printf.sprintf "(tellMaybe %s)" (teller held)
-  | Many held -> Printf.sprintf "(tellList %s)" (teller held)
-  | Both (one, other) -> Printf.sprintf "(tellPair %s %s)" (teller one) (teller other)
-  | Field held -> Printf.sprintf "(tellField %s)" (teller held)
-  | Answer held -> Printf.sprintf "(tellAnswer %s)" (teller held)
-  | Kind (at, held) -> Printf.sprintf "(tell%d %s)" at (teller held)
+
+%s
+|}
+    (String.concat ", " (List.concat (List.mapi exposed kinds) @ beside.names))
+    (String.concat "\n" beside.imports)
+    (String.concat "\n\n\n" (List.mapi declaration kinds))
+    beside.definitions
 
 let rec elm ?(depth = 0) value =
   let elm = elm ~depth:(depth + 1) in
@@ -271,7 +276,7 @@ let rec elm ?(depth = 0) value =
 
 let answers_source { kinds; questions } =
   let answers { typ; one; other } =
-    Printf.sprintf "%s %s" (teller typ) (elm one)
+    Printf.sprintf "%s %s" (teller ~parameter:"String.fromInt" typ) (elm one)
     :: Printf.sprintf "Debug.toString %s" (elm one)
     :: (if holds_function ~kinds typ then []
         else [ Printf.sprintf "Debug.toString (%s == %s)" (elm one) (elm other); Printf.sprintf "Debug.toString (%s /= %s)" (elm one) (elm other) ])
@@ -320,20 +325,12 @@ let wanted { kinds; questions } =
   in
   String.concat "|" (List.concat_map answers questions)
 
-let sources program = [ ("Kinds.elm", kinds_source program.kinds); ("Answers.elm", answers_source program) ]
+let sources program = [ ("Kinds.elm", kinds_source ~beside:nothing program.kinds); ("Answers.elm", answers_source program) ]
 let written program = String.concat "\n\n" (List.map snd (sources program))
 
-let quoted text =
-  let escaped = String.concat "\\\"" (String.split_on_char '"' text) in
-  Printf.sprintf "[%s]" (String.concat "," (List.init 3 (fun _ -> "\"" ^ escaped ^ "\"")))
-
 let law_answers ~name by =
-  Test.make ~name ~count:(Sample.setting "DARTEA_WRAPPER_LAWS" ~default:40) ~print:written gen_program (fun program ->
-      match (by (sources program) : Dartea_test_elm_laws.verdict) with
-      | Printed found when String.equal found (quoted (wanted program)) -> true
-      | Printed found -> Test.fail_reportf "wanted:\n%s\nfound:\n%s" (quoted (wanted program)) found
-      | Refused report -> Test.fail_reportf "refused:\n%s" report
-      | Set_apart -> Test.fail_report "the compiler broke")
+  Test.make ~name ~count:(Sample.setting "DARTEA_WRAPPER_LAWS" ~default:40) ~print:written (gen_program ~contents:Anything) (fun program ->
+      Dartea_test_elm_laws.prints (wanted program) (by (sources program)))
 
 (** What lies under the wrappers of the watched value. *)
 type core = Whole | Words | Pair [@@deriving enumerate]
@@ -418,7 +415,7 @@ let law_a_wrapper_is_watched_by_its_value =
       in
       let _, _, lines = List.fold_left look (1, Models.Wrappers.build layout ~place:0 1, [ "1 1" ]) changes in
       let wanted = String.concat "\n" (List.rev lines) in
-      let found = String.trim (Dartea_test_delivery.printed_by ~program:(watch_source watch) ~stub:Dartea_test_read_laws.stub) in
+      let found = String.trim (Dartea_test_delivery.printed_by ~program:(watch_source watch) ~stub:(Sample.runs_of ~look:{|Math.min(runs, 1) + " " + found(host, "p").childNodes.map(({ text }) => text).join("")|})) in
       String.equal wanted found || Test.fail_reportf "wanted:\n%s\nfound:\n%s" wanted found)
 
 let suite =
