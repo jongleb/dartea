@@ -67,6 +67,11 @@ let emit_hole ~emit_value ~emit_values env (hole : Blocks.hole) =
   | (Rows _ | Text | Attribute | Attributes | Slot _ | Event _ | Children _ | Subtree), (Some _ | None) ->
       emit_value env hole.value
 
+let guard_of env (hole : Blocks.hole) =
+  let declared name = Scope.find_opt name env.Env.declared in
+  let meanings = Scope.mapi (fun name _ -> Reads.Part (Reads.Read.whole name)) env.Env.scope in
+  Blocks.Guard.of_expression ~declared ~meanings hole.value
+
 let emit_watched ~emit_value ~emit_values env index (hole : Blocks.hole) =
   let statements, value = emit_hole ~emit_value ~emit_values env hole in
   let put =
@@ -75,8 +80,9 @@ let emit_watched ~emit_value ~emit_values env index (hole : Blocks.hole) =
          [ Names.local Block_state; J.int index; value ])
   in
   let watched =
-    match Blocks.Guard.of_expression ~local:(fun name -> Scope.mem name env.Env.scope) hole.value with
-    | Blocks.Guard.On inputs -> List.map (fun input -> snd (emit_value env input)) inputs
+    let seen ({ root; fields } : Reads.Read.t) = List.fold_left J.member (Env.jid_env env root) fields in
+    match guard_of env hole with
+    | Blocks.Guard.On reads -> List.map seen reads
     | Blocks.Guard.Once -> [ J.bool true ]
     | Blocks.Guard.Always -> []
   in
@@ -115,8 +121,7 @@ let refresher_of ~emit_value ~emit_values env locals (holes : Blocks.hole list) 
 
 let emit ~emit_value ~emit_values env (e : O.Expr.t) : (J.stmt list * J.expr) option =
   let shape table (form, holes) =
-    let local name = Scope.mem name env.Env.scope in
-    let guards = Blocks.Guard.slots ~local holes in
+    let guards = Blocks.Guard.slots (List.map (guard_of env) holes) in
     let name = Forms.name table (Forms.of_form ~guards form holes) in
     let locals = locals_of env holes in
     let refresher =

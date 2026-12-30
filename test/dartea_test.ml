@@ -48,6 +48,7 @@ let suite =
          "test_package_laws" >::: Dartea_test_package_laws.suite;
          "test_http_laws" >::: Dartea_test_http_laws.suite;
          "test_row_laws" >::: Dartea_test_row_laws.suite;
+         "test_read_laws" >::: Dartea_test_read_laws.suite;
          "test_elm_laws" >::: Dartea_test_elm_laws.suite;
          "test_page_laws" >::: Dartea_test_page_laws.suite;
          "test_webgl_laws" >::: Dartea_test_webgl_laws.suite;

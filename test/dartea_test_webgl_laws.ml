@@ -247,7 +247,7 @@ view model =
         [ node "pre" [] [ text (String.join "," (String.fromInt model.n :: List.sort model.log)) ]
         , node "button" [ onClick (Add 1) ] []
         , node "button" [ onClick (Add 2) ] []
-        , node "div" [] (Maybe.withDefault [] (Maybe.map2 (scene model) model.one model.two))
+        , node "div" [] (List.concatMap (\whole -> Maybe.withDefault [] (Maybe.map2 (scene whole) whole.one whole.two)) [ model ])
         ]
 
 

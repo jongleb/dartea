@@ -331,40 +331,6 @@ and child ~declared ~path (e : Expr.t) : child * hole list =
 let of_expression ~declared (e : Expr.t) = element ~declared ~path:[] e
 
 module Guard = struct
-  let rec chain ~local (e : Expr.t) =
-    match e.expr with
-    | Expr_ident (Local name) when local (Data.Name.local name) -> Some (name, [])
-    | Expr_access { expr; field } ->
-        Option.map
-          (fun (root, fields) -> (root, Data.Located.unwrap field :: fields))
-          (chain ~local expr)
-    | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _
-    | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
-    | Expr_pattern _ | Expr_accessor _ | Expr_record_extend _ | Expr_record_select _
-    | Expr_record_empty | Expr_unit | Expr_lambda _ | Expr_char _ | Expr_string _
-    | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
-        None
-
-  let rec binds (e : Expr.t) =
-    match e.expr with
-    | Expr_let _ | Expr_let_group _ | Expr_lambda _ | Expr_pattern _ -> true
-    | Expr_ident _ | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_if_then_else _
-    | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_accessor _ | Expr_access _
-    | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty | Expr_unit
-    | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _
-    | Expr_tuple _ ->
-        List.exists binds (Expr.children e)
-
-  let inputs ~local (e : Expr.t) =
-    let rec collect found (e : Expr.t) =
-      match chain ~local e with
-      | Some seen ->
-          if List.exists (fun (_, known) -> [%equal: string * string list] known seen) found then found
-          else (e, seen) :: found
-      | None -> List.fold_left collect found (Expr.children e)
-    in
-    List.rev_map fst (collect [] e)
-
   let atomic (e : Expr.t) =
     match e.expr with
     | Expr_ident _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_unit
@@ -376,26 +342,32 @@ module Guard = struct
     | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
         false
 
-  type t = Always | Once | On of Expr.t list
+  type t = Always | Once | On of Reads.Read.t list
 
   let limit = 4
 
-  let of_expression ~local (e : Expr.t) =
-    if binds e || atomic e || Option.is_some (chain ~local e) then Always
+  let of_expression ~declared ~meanings (e : Expr.t) =
+    let within reads =
+      match reads with
+      | [] -> Some Once
+      | _ :: _ when List.compare_length_with reads limit <= 0 -> Some (On reads)
+      | _ :: _ -> None
+    in
+    if atomic e || Option.is_some (Reads.part ~meanings e) then Always
     else
-      match inputs ~local e with
-      | [] -> Once
-      | seen when List.length seen <= limit -> On seen
-      | _ -> Always
+      List.find_map
+        (fun declared -> within (Reads.of_expression ~declared ~meanings e))
+        [ declared; Fun.const None ]
+      |> Option.value ~default:Always
 
-  let slots ~local (holes : hole list) =
+  let slots guards =
     List.fold_left
-      (fun total (hole : hole) ->
-        match of_expression ~local hole.value with
+      (fun total guard ->
+        match guard with
         | Always -> total
         | Once -> total + 1
-        | On seen -> total + List.length seen)
-      0 holes
+        | On reads -> total + List.length reads)
+      0 guards
 end
 
 let rec size (form : t) =
