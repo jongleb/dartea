@@ -47,11 +47,7 @@ let compile ~output ~size ~entry sources =
   | errors -> refuse ~seen errors
 
 let entry_in sources path =
-  match
-    List.find_opt
-      (fun (source : Project.Elm_file.t) -> String.equal source.path path)
-      sources
-  with
+  match Project.Sources.at ~path sources with
   | Some source -> source.name
   | None -> refuse_failure (Diagnostic.Failure.about (Unknown_entry { path }))
 
@@ -68,7 +64,7 @@ let folder_and_entry target =
 let make target output size =
   let folder, entry_file = folder_and_entry target in
   let sources = load (Fpath.v folder) in
-  let entry = Option.map (entry_in (Project.Sources.files sources)) entry_file in
+  let entry = Option.map (entry_in sources) entry_file in
   compile ~output ~size ~entry sources
 
 let count_of picked =

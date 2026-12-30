@@ -68,6 +68,10 @@ type t = Elm_file.t list
 
 let files sources = sources
 
+let at ~path sources =
+  let wanted = Fpath.to_string (Fpath.normalize (Fpath.v path)) in
+  List.find_opt (fun (source : Elm_file.t) -> String.equal source.path wanted) sources
+
 let check sources =
   distinct
     (List.filter (fun source -> Option.is_some (Elm_file.written source)) sources);

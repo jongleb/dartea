@@ -613,8 +613,31 @@ let output_lands_where_the_command_runs =
       && Array.length (Sys.readdir (Filename.concat folder "src")) = 1)
       || QCheck2.Test.fail_report printed)
 
+let a_file_is_found_however_its_path_is_written =
+  let open QCheck2 in
+  let gen_name = Gen.oneof_list [ "Main"; "Page"; "Deep" ] in
+  let gen_detour =
+    Gen.oneof [ Gen.return "./"; Gen.return "/"; Gen.map (Printf.sprintf "%s/../") gen_name ]
+  in
+  let gen_path =
+    Gen.bind (Gen.list_size (Gen.int_range 0 3) gen_name) (fun folders ->
+        let parts = ("src" :: folders) @ [ "Main.elm" ] in
+        let step at part =
+          let detours = if Int.equal at 0 then Gen.oneof_list [ ""; "./"; "x/../" ] else Gen.map (String.concat "") (Gen.list_size (Gen.int_range 0 2) gen_detour) in
+          Gen.map (fun detours -> detours ^ part) detours
+        in
+        Gen.map (fun written -> (String.concat "/" parts, String.concat "/" written)) (Gen.flatten_list (List.mapi step parts)))
+  in
+  Test.make ~name:"a file is found however its path is written" ~count:200
+    ~print:(fun (path, written) -> path ^ " as " ^ written)
+    gen_path
+    (fun (path, written) ->
+      let sources = Project.Sources.of_list [ Node_runner.source path "module Main exposing (..)"; Node_runner.source "src/Other.elm" "" ] in
+      Option.fold ~none:false ~some:(fun (source : Project.Elm_file.t) -> String.equal source.path path) (Project.Sources.at ~path:written sources))
+
 let suite =
   [
+    QCheck_ounit.to_ounit2_test a_file_is_found_however_its_path_is_written;
     QCheck_ounit.to_ounit2_test output_lands_where_the_command_runs;
     "source_folder" >:: test_source_folder;
     "folder_without_src" >:: test_folder_without_src;
