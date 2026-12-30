@@ -647,6 +647,112 @@ let law_in_answers ~name by =
       | Misplaced _, (Printed _ | Set_apart) -> Test.fail_report "it was not refused"
       | Fits _, verdict -> Dartea_test_elm_laws.prints (string_of_int (nest_value nest)) verdict)
 
+type kind = Custom | Alias | Outward | Number | Identity | Absent [@@deriving enumerate]
+
+(** The words of one declaration. *)
+type words = {
+  before : string list;  (** Up to the sign that opens the body. *)
+  needed : string list;  (** From that sign to the first place where the declaration may end. *)
+  rest : string list;
+}
+
+(** What is wrong with a declaration. *)
+type flaw =
+  | Cut of int  (** Only so many words are written. *)
+  | Fallen of int  (** The word at this place starts a line at the left edge. *)
+
+type written = { kind : kind; margins : int option list;  (** The new line before each word but the first. *) flaw : flaw option }
+
+let words_of kind ~at =
+  let name word = Printf.sprintf "%s%d" word at in
+  let parameter = name "p" in
+  match kind with
+  | Custom -> { before = [ "type"; name "T"; parameter ]; needed = [ "="; name "A" ]; rest = [ parameter; "|"; name "B"; "Int" ] }
+  | Alias -> { before = [ "type"; "alias"; name "T"; parameter ]; needed = [ "="; "List" ]; rest = [ parameter ] }
+  | Outward -> { before = [ "port"; name "send" ]; needed = [ ":"; "Int" ]; rest = [ "->"; "Cmd"; "msg" ] }
+  | Number -> { before = [ name "value"; parameter ]; needed = [ "="; parameter ]; rest = [ "+"; "1" ] }
+  | Identity -> { before = [ name "value"; parameter ]; needed = [ "="; parameter ]; rest = [] }
+  | Absent -> { before = [ name "value" ]; needed = [ "="; "Nothing" ]; rest = [] }
+
+let written_gen =
+  let open Gen in
+  let* kind = oneof_list all_of_kind in
+  let { before; needed; rest } = words_of kind ~at:0 in
+  let needed = List.length (before @ needed) in
+  let count = needed + List.length rest in
+  let* margins = list_size (return (count - 1)) (option ~ratio:0.4 (int_range 1 9)) in
+  let+ flaw =
+    oneof_weighted
+      [
+        (8, return None);
+        (1, map (fun place -> Some (Cut place)) (int_range 1 (needed - 1)));
+        (1, map (fun place -> Some (Fallen place)) (int_range 1 (count - 1)));
+      ]
+  in
+  { kind; margins; flaw }
+
+let written_lines ~at { kind; margins; flaw } =
+  let { before; needed; rest } = words_of kind ~at in
+  let shown place margin word =
+    match (flaw, margin) with
+    | Some (Fallen fallen), _ when Int.equal fallen place -> "\n" ^ word
+    | _, Some margin -> "\n" ^ pad margin ^ word
+    | _, None -> " " ^ word
+  in
+  let shown = List.mapi (fun place (margin, word) -> if Int.equal place 0 then word else shown place margin word)
+      (List.combine (None :: margins) (before @ needed @ rest))
+  in
+  let kept = match flaw with Some (Cut count) -> List.take count shown | Some (Fallen _) | None -> shown in
+  String.split_on_char '\n' (String.concat "" kept)
+
+let written_source parts =
+  let outward { kind; _ } = match kind with Outward -> true | Custom | Alias | Number | Identity | Absent -> false in
+  let head = if List.exists outward parts then "port module" else "module" in
+  String.concat "\n"
+    ([ head ^ " Answers exposing (answers)"; "" ]
+    @ List.concat (List.mapi (fun at part -> written_lines ~at part) parts)
+    @ [ "answers : Int -> String"; "answers _ ="; "    \"done\""; "" ])
+
+(** Where the first flaw of the declarations shows. *)
+type blame =
+  | Starts_at of int  (** The declaration that starts at this line never got a body. *)
+  | After of int  (** Some line below the start of the declaration. *)
+
+let blame parts =
+  let rec first line = function
+    | [] -> None
+    | (at, ({ kind; flaw; _ } as part)) :: rest ->
+        let { before; _ } = words_of kind ~at in
+        let blame flaw =
+          let bare = match flaw with Cut kept | Fallen kept -> kept <= List.length before in
+          if bare then Starts_at line else After line
+        in
+        Option.fold flaw
+          ~none:(fun () -> first (line + List.length (written_lines ~at part)) rest)
+          ~some:(fun flaw () -> Some (blame flaw))
+          ()
+  in
+  first 3 (List.mapi (fun at part -> (at, part)) parts)
+
+let parts_gen = Gen.list_size (Gen.int_range 1 5) written_gen
+
+let law_declaration_ends_where_it_may =
+  Test.make ~count:2000 ~name:"a declaration without its body never takes the next one" ~print:written_source parts_gen
+    (fun parts ->
+      match (blame parts, Parse.Main.parse ~file:"Answers.elm" (written_source parts)) with
+      | None, Ok _ -> true
+      | Some (Starts_at line), Error error -> Int.equal line error.region.start.line
+      | Some (After line), Error error -> error.region.start.line >= line
+      | None, Error error -> Test.fail_report (Reporting.Error.show error)
+      | Some _, Ok _ -> Test.fail_report "it parsed")
+
+let law_declarations_compile ~name by =
+  Test.make ~count:(Sample.setting "DARTEA_LAYOUT_LAWS" ~default:20) ~name ~print:written_source parts_gen (fun parts ->
+      match (blame parts, (by [ ("Answers.elm", written_source parts) ] : Dartea_test_elm_laws.verdict)) with
+      | Some _, Refused _ -> true
+      | Some _, (Printed _ | Set_apart) -> Test.fail_report "it was not refused"
+      | None, verdict -> Dartea_test_elm_laws.prints "done" verdict)
+
 let suite =
   QCheck_ounit.to_ounit2_test_list
     [
@@ -664,7 +770,13 @@ let suite =
       law_a_line_keeps_what_it_is_inside;
       law_state_is_a_resumption_point;
       law_in_stands_inside_the_block_around;
+      law_declaration_ends_where_it_may;
     ]
   @ Sample.seeded
       (law_in_answers ~name:"nested lets answer wherever their in may stand" Dartea_test_elm_laws.by_dartea
-      :: Dartea_test_elm_laws.in_elm (fun by -> [ law_in_answers ~name:"Elm refuses the same places for in" by ]))
+      :: law_declarations_compile ~name:"declarations compile when each is whole" Dartea_test_elm_laws.by_dartea
+      :: Dartea_test_elm_laws.in_elm (fun by ->
+             [
+               law_in_answers ~name:"Elm refuses the same places for in" by;
+               law_declarations_compile ~name:"Elm refuses the same declarations" by;
+             ]))

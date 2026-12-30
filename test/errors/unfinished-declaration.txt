@@ -1,0 +1,9 @@
+-- PARSE ERROR -------------------------------------------------------- Main.elm
+
+This `type` declaration stops before it is finished:
+
+1| type T
+   ^^^^
+
+I was expecting more of it. Lines that continue it must be indented further than
+its first line.

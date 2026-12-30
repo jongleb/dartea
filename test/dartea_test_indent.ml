@@ -1146,6 +1146,51 @@ x =
 |};
   ]
 
+let unfinished_declaration_tests =
+  [
+    rejects_at ~line:2 "type_stops_at_its_name" {|
+type T
+x = A
+|};
+    rejects_at ~line:2 "alias_stops_at_its_name" {|
+type alias T
+x = { a : x }
+|};
+    rejects_at ~line:4 "port_stops_at_its_keyword" {|
+port module Main exposing (..)
+
+port
+save : String -> Cmd msg
+|};
+    rejects_at ~line:2 "type_stops_before_a_blank_line" {|
+type T
+
+x = 1
+|};
+    rejects_at ~line:2 "type_stops_at_the_end" "\ntype T\n";
+    ok "type_over_many_lines" {|
+type T
+    x
+    = A x
+|};
+    ok "alias_over_many_lines" {|
+type alias T
+    = Int
+|};
+    ok "port_name_on_its_own_line" {|
+port module Main exposing (..)
+
+port
+    save : String -> Cmd msg
+|};
+    ok "port_type_on_its_own_line" {|
+port module Main exposing (..)
+
+port save
+    : String -> Cmd msg
+|};
+  ]
+
 (* -------------------------------------------------------------------------- *)
 (* known limitations                                                          *)
 (* -------------------------------------------------------------------------- *)
@@ -1206,5 +1251,6 @@ let suite =
       comment_tests;
       rejected_tests;
       in_column_tests;
+      unfinished_declaration_tests;
       known_limitations;
     ]

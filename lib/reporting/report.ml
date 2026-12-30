@@ -81,7 +81,7 @@ type t = {
 
 let title_of_syntax (problem : Syntax_error.t) : Title.t =
   match problem with
-  | Unexpected_input _ -> Parse_error
+  | Unexpected_input _ | Unfinished _ -> Parse_error
   | Unknown_character _ -> Unknown_character
   | Unterminated _ -> Endless_literal
   | Empty_character -> Empty_char
@@ -1213,6 +1213,10 @@ let of_syntax_problem source region (problem : Syntax_error.t) =
   | Unexpected_input { found } ->
       explain "I got stuck here:"
         (Printf.sprintf "I was not expecting %s at this point." (quote found))
+  | Unfinished { what } ->
+      explain
+        (Printf.sprintf "This %s stops before it is finished:" (Syntax_error.string_of_unfinished what))
+        "I was expecting more of it. Lines that continue it must be indented further than its first line."
   | Unknown_character { found } ->
       explain
         (Printf.sprintf "I do not know what %s means here:" (quote found))

@@ -24,6 +24,7 @@ type scope = {
   column : int;  (** The leftmost column that still belongs to the scope. *)
   context : context;
   block : block;
+  start : Data.Region.t;  (** The token that opened the scope. *)
 }
 
 type next = Anything | Declaration  (** What a documentation comment stands before. *)
@@ -49,13 +50,9 @@ let initial =
     next = Anything;
   }
 
-let current state =
-  match state.scopes with
-  | [] -> { column = 0; context = Top_level; block = Unopened }
-  | scope :: _ -> scope
-
-let context state = (current state).context
-let column state = (current state).column
+let context state = List.nth_opt state.scopes 0 |> Option.fold ~none:Top_level ~some:(fun scope -> scope.context)
+let column state = List.nth_opt state.scopes 0 |> Option.fold ~none:0 ~some:(fun scope -> scope.column)
+let block state = List.nth_opt state.scopes 0 |> Option.fold ~none:Unopened ~some:(fun scope -> scope.block)
 let debt scopes = List.length (List.filter (fun scope -> equal_block scope.block Opened) scopes)
 
 let via change state =
@@ -72,8 +69,8 @@ let ( let* ) (tokens, state) step =
 
 let ( +> ) token (tokens, state) = (token :: tokens, state)
 
-let mark ~column ~context state =
-  { state with scopes = { column; context; block = Unopened } :: state.scopes }
+let mark lexbuf ~column ~context state =
+  { state with scopes = { column; context; block = Unopened; start = Lexer.region lexbuf } :: state.scopes }
 
 let retag ~context state =
   { state with scopes = head (fun scope -> { scope with context }) state.scopes }
@@ -95,13 +92,24 @@ let rec layout state ~indent =
     let* state = via (List.drop 1) state in
     layout state ~indent
 
-let layout_line state ~indent ~refuse =
-  let unfinished scope =
-    match scope with
-    | { context = Binding | Case_arm; block = Unopened; column } -> column > indent
-    | _ -> false
+let layout_line state ~indent =
+  let unfinished scope : Reporting.Syntax_error.unfinished option =
+    match (scope.block, scope.context) with
+    | _ when scope.column <= indent -> None
+    | Unopened, Binding -> Some Definition
+    | Unopened, Case_arm -> Some Branch
+    | Unopened, Type_decl -> Some Custom_type
+    | Unopened, Type_alias -> Some Type_alias
+    | Unopened, Port -> Some Port
+    | Unopened, (Top_level | Header | Import | Let | If | Case | Case_head | Type_annotation | Delimited) | Opened, _ -> None
   in
-  if List.exists unfinished state.scopes then refuse () else layout state ~indent
+  let refuse scope =
+    Option.iter
+      (fun what -> Reporting.Error.raise_syntax ~region:scope.start (Unfinished { what }))
+      (unfinished scope)
+  in
+  List.iter refuse state.scopes;
+  layout state ~indent
 
 let column_of state (position : Lexing.position) = position.pos_cnum - state.line_start
 let token_column state lexbuf = column_of state lexbuf.Lexing.lex_start_p
@@ -133,16 +141,16 @@ let opens = function
 
 let offside state lexbuf token =
   let indent = token_column state lexbuf in
-  let layout () = layout_line state ~indent ~refuse:(fun () -> misplace lexbuf) in
+  let line = layout_line state ~indent in
   match token with
-  | EOF -> ([], state)
+  | EOF -> line
   | IN when indent > 0 ->
       let around = { state with scopes = List.drop 1 (innermost Let state.scopes) } in
       if indent < column around then misplace lexbuf else ([], state)
-  | _ when indent > 0 -> layout ()
+  | _ when indent > 0 -> line
   | _ when inside_brackets state -> misplace lexbuf
-  | LCNAME _ -> layout ()
-  | _ when Option.is_some (opens token) -> layout ()
+  | LCNAME _ -> line
+  | _ when Option.is_some (opens token) -> line
   | _ -> misplace lexbuf
 
 let remark state lexbuf start =
@@ -153,7 +161,7 @@ let remark state lexbuf start =
   | Declaration, _ | Anything, Type_annotation -> refuse ()
   | Anything, _ when column_of state start > 0 || inside_brackets state -> refuse ()
   | Anything, context ->
-      let* state = layout_line state ~indent:0 ~refuse in
+      let* state = layout_line state ~indent:0 in
       ([], { state with next = (if equal_context context Header then Anything else Declaration) })
 
 let meet_declaration state lexbuf token =
@@ -172,8 +180,8 @@ let begin_clause state lexbuf =
   let column = token_column state lexbuf in
   match context state with
   | Top_level when column > 0 -> misplace lexbuf
-  | Top_level | Let -> mark ~column:(column + 1) ~context:Binding state
-  | Case -> mark ~column:(column + 1) ~context:Case_arm state
+  | Top_level | Let -> mark lexbuf ~column:(column + 1) ~context:Binding state
+  | Case -> mark lexbuf ~column:(column + 1) ~context:Case_arm state
   | Header | Import | Binding | Port | If | Case_head | Case_arm | Type_alias | Type_decl
   | Type_annotation | Delimited ->
       state
@@ -183,19 +191,19 @@ let handle state lexbuf token =
   | EQUAL, (Binding | Type_alias | Type_decl) | COLON, Port -> token +> open_block state
   | COLON, Binding -> COLON +> open_block (retag ~context:Type_annotation state)
   | (EQUAL | COLON), _ -> ([ token ], state)
-  | ARROW, Case_arm when equal_block (current state).block Unopened -> ARROW +> open_block state
-  | CASE, _ -> ([ CASE ], mark ~column:(column state) ~context:Case_head state)
+  | ARROW, Case_arm when equal_block (block state) Unopened -> ARROW +> open_block state
+  | CASE, _ -> ([ CASE ], mark lexbuf ~column:(column state) ~context:Case_head state)
   | OF, _ ->
       let* state = close_through Case_head OF state in
-      ([], mark ~column:(column state) ~context:Case state)
-  | LET, _ -> ([ LET ], mark ~column:(token_column state lexbuf + 1) ~context:Let state)
+      ([], mark lexbuf ~column:(column state) ~context:Case state)
+  | LET, _ -> ([ LET ], mark lexbuf ~column:(token_column state lexbuf + 1) ~context:Let state)
   | IN, _ -> close_through Let IN state
-  | IF, _ -> ([ IF ], mark ~column:(column state) ~context:If state)
+  | IF, _ -> ([ IF ], mark lexbuf ~column:(column state) ~context:If state)
   | THEN, _ -> close_until If THEN state
   | ELSE, _ -> close_through If ELSE state
   | (LPAREN | LBRACKET | LBRACE), _ ->
       let state = begin_clause state lexbuf in
-      ([ token ], mark ~column:(column state) ~context:Delimited state)
+      ([ token ], mark lexbuf ~column:(column state) ~context:Delimited state)
   | COMMA, _ -> close_until Delimited COMMA state
   | (RPAREN | RBRACKET | RBRACE), _ -> close_through Delimited token state
   | ALIAS, _ -> ([ ALIAS ], retag ~context:Type_alias state)
@@ -206,7 +214,7 @@ let handle state lexbuf token =
         ~none:([ token ], begin_clause state lexbuf)
         ~some:(fun context ->
           if token_column state lexbuf > 0 then misplace lexbuf
-          else ([ token ], mark ~column:1 ~context state))
+          else ([ token ], mark lexbuf ~column:1 ~context state))
 
 let in_place state lexbuf token =
   match (token, state.prev_token) with
@@ -231,8 +239,8 @@ let rec next_token state lexbuf =
             let token = in_place state lexbuf written in
             let settled = { (meet_declaration state lexbuf token) with after_space = false; after_line_break = false } in
             let* state =
-              match current settled with
-              | { context = Let | Case; block = Unopened; _ } -> begin_block settled lexbuf
+              match (context settled, block settled) with
+              | (Let | Case), Unopened -> begin_block settled lexbuf
               | _ when state.after_line_break -> offside settled lexbuf token
               | _ -> ([], settled)
             in

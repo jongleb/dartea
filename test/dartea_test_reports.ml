@@ -192,6 +192,9 @@ let sample_of_syntax (problem : Reporting.Syntax_error.t) =
   match problem with
   | Unexpected_input _ -> main {|x = )
 |}
+  | Unfinished _ -> main {|type T
+x = A
+|}
   | Reserved_word _ -> main {|x = where
 |}
   | Unknown_character _ -> main {|x = ?
@@ -337,6 +340,7 @@ let name_kinds : (string * Reporting.Name_error.t) list =
 let syntax_kinds : (string * Reporting.Syntax_error.t) list =
   [
     ("unexpected-input", Unexpected_input { found = ")" });
+    ("unfinished-declaration", Unfinished { what = Custom_type });
     ("unknown-character", Unknown_character { found = "?" });
     ("unterminated", Unterminated { what = Text });
     ("empty-character", Empty_character);

@@ -5,8 +5,17 @@ type unterminated =
   | Block_comment [@rename "block comment"]
 [@@deriving show, to_string]
 
+type unfinished =
+  | Definition [@rename "definition"]
+  | Branch [@rename "`case` branch"]
+  | Custom_type [@rename "`type` declaration"]
+  | Type_alias [@rename "`type alias` declaration"]
+  | Port [@rename "`port` declaration"]
+[@@deriving show, to_string]
+
 type t =
   | Unexpected_input of { found : string }
+  | Unfinished of { what : unfinished }
   | Unknown_character of { found : string }
   | Unterminated of { what : unterminated }
   | Empty_character
