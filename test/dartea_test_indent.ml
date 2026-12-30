@@ -61,6 +61,13 @@ let rejects name input =
   | Error _ -> assert_bool "rejected" true
   | Ok _ -> assert_failure "expected a layout/parse error, but it parsed"
 
+let rejects_at ~line name input =
+  name >:: fun _ ->
+  Main.parse ~file:"Main.elm" input
+  |> Result.fold
+       ~ok:(fun _ -> assert_failure "expected a layout/parse error, but it parsed")
+       ~error:(fun (error : Reporting.Error.t) -> assert_equal ~printer:string_of_int line error.region.start.line)
+
 (** A documented layout limitation: the input is valid Dartea but the current
     indenter cannot lay it out yet, so parsing fails. Pinned as a test so the
     day it starts working (or regresses further) we notice. *)
@@ -1089,6 +1096,56 @@ f = case x of
 |};
   ]
 
+let in_column_tests =
+  [
+    rejects_at ~line:7 "in_left_of_the_binding_around_it"
+      {|
+x =
+    let
+        a =
+            let
+                b = 1
+      in b
+    in a
+|};
+    rejects_at ~line:6 "in_left_of_the_branch_around_it"
+      {|
+x y =
+    case y of
+        z ->
+          let a = 1
+        in a
+        w -> 2
+|};
+    rejects_at ~line:7 "inner_in_forgotten"
+      {|
+x =
+    let
+        a =
+            let
+                b = 1
+    in
+    a
+|};
+    ok "in_left_of_its_let" {|
+x =
+    let a = 1
+  in a
+|};
+    ok "nested_lets_with_every_in"
+      {|
+x =
+    let
+        a =
+            let
+                b = 1
+            in
+            b
+    in
+    a
+|};
+  ]
+
 (* -------------------------------------------------------------------------- *)
 (* known limitations                                                          *)
 (* -------------------------------------------------------------------------- *)
@@ -1148,5 +1205,6 @@ let suite =
       operator_tests;
       comment_tests;
       rejected_tests;
+      in_column_tests;
       known_limitations;
     ]

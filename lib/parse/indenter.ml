@@ -136,7 +136,9 @@ let offside state lexbuf token =
   let layout () = layout_line state ~indent ~refuse:(fun () -> misplace lexbuf) in
   match token with
   | EOF -> ([], state)
-  | IN when indent > 0 -> ([], state)
+  | IN when indent > 0 ->
+      let around = { state with scopes = List.drop 1 (innermost Let state.scopes) } in
+      if indent < column around then misplace lexbuf else ([], state)
   | _ when indent > 0 -> layout ()
   | _ when inside_brackets state -> misplace lexbuf
   | LCNAME _ -> layout ()

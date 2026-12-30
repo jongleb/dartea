@@ -567,6 +567,86 @@ let law_state_is_a_resumption_point =
           let rest = String.sub source position (String.length source - position) in
           resume state rest = expected)
 
+(** A number written over many lines, with every [in] at a column of its own. *)
+type nest =
+  | Sum of int  (** The literal and every name in scope. *)
+  | Bound of { bound : nest; body : nest; shift : int }  (** [shift] is how far [in] stands from the block around. *)
+  | Branch of nest
+  | Bracketed of nest
+
+type placed = Fits of string list | Misplaced of { lines : string list; first : int }
+
+let nest_gen =
+  let rec gen depth =
+    let leaf = Gen.map (fun number -> Sum number) (Gen.int_range 0 99) in
+    if depth <= 0 then leaf
+    else
+      let smaller = gen (depth - 1) in
+      let shift_gen = Gen.oneof_weighted [ (6, Gen.int_range 1 6); (1, Gen.int_range (-3) 0) ] in
+      Gen.oneof_weighted
+        [
+          (1, leaf);
+          (4, Gen.map3 (fun bound body shift -> Bound { bound; body; shift }) smaller smaller shift_gen);
+          (2, Gen.map (fun inner -> Branch inner) smaller);
+          (1, Gen.map (fun inner -> Bracketed inner) smaller);
+        ]
+  in
+  gen 4
+
+let placed nest =
+  let rec lines nest ~around ~names =
+    let at = around + 4 in
+    let line text = (pad at ^ text, `Fits) in
+    match nest with
+    | Sum number -> [ line (String.concat " + " (string_of_int number :: names)) ]
+    | Bound { bound; body; shift } ->
+        let name = "v" ^ string_of_int (List.length names + around) in
+        let column = Int.max 1 (around + shift) in
+        let fit = if column > around then `Fits else `Misplaced in
+        [ line "let"; (pad (at + 4) ^ name ^ " =", `Fits) ]
+        @ lines bound ~around:(at + 4) ~names
+        @ [ (pad column ^ "in", fit) ]
+        @ lines body ~around ~names:(name :: names)
+    | Branch inner ->
+        [ line "case 0 of"; (pad (at + 4) ^ "_ ->", `Fits) ] @ lines inner ~around:(at + 4) ~names
+    | Bracketed inner -> (line "(" :: lines inner ~around ~names) @ [ line ")" ]
+  in
+  let written = lines nest ~around:0 ~names:[] in
+  let lines = List.map fst written in
+  List.find_index (function _, `Misplaced -> true | _, `Fits -> false) written
+  |> Option.fold ~none:(Fits lines) ~some:(fun first -> Misplaced { lines; first })
+
+let nest_source nest =
+  let (Fits lines | Misplaced { lines; _ }) = placed nest in
+  String.concat "\n" ([ "module Answers exposing (answers)"; ""; ""; "number ="] @ lines
+    @ [ ""; ""; "answers : Int -> String"; "answers _ ="; "    String.fromInt number"; "" ])
+
+let nest_value nest =
+  let rec value nest ~scope =
+    match nest with
+    | Sum number -> List.fold_left ( + ) number scope
+    | Bound { bound; body; _ } -> value body ~scope:(value bound ~scope :: scope)
+    | Branch inner | Bracketed inner -> value inner ~scope
+  in
+  value nest ~scope:[]
+
+let law_in_stands_inside_the_block_around =
+  Test.make ~count:2000 ~name:"the first in that leaves the block around its let is where parsing stops"
+    ~print:nest_source nest_gen
+    (fun nest ->
+      match (placed nest, Parse.Main.parse ~file:"Answers.elm" (nest_source nest)) with
+      | Fits _, Ok _ -> true
+      | Misplaced { first; _ }, Error error -> Int.equal (first + 5) error.region.start.line
+      | Fits _, Error error -> Test.fail_report (Reporting.Error.show error)
+      | Misplaced _, Ok _ -> Test.fail_report "it parsed")
+
+let law_in_answers ~name by =
+  Test.make ~count:(Sample.setting "DARTEA_LAYOUT_LAWS" ~default:20) ~name ~print:nest_source nest_gen (fun nest ->
+      match (placed nest, (by [ ("Answers.elm", nest_source nest) ] : Dartea_test_elm_laws.verdict)) with
+      | Misplaced _, Refused _ -> true
+      | Misplaced _, (Printed _ | Set_apart) -> Test.fail_report "it was not refused"
+      | Fits _, verdict -> Dartea_test_elm_laws.prints (string_of_int (nest_value nest)) verdict)
+
 let suite =
   QCheck_ounit.to_ounit2_test_list
     [
@@ -583,4 +663,8 @@ let suite =
       law_emission_is_debt_change;
       law_a_line_keeps_what_it_is_inside;
       law_state_is_a_resumption_point;
+      law_in_stands_inside_the_block_around;
     ]
+  @ Sample.seeded
+      (law_in_answers ~name:"nested lets answer wherever their in may stand" Dartea_test_elm_laws.by_dartea
+      :: Dartea_test_elm_laws.in_elm (fun by -> [ law_in_answers ~name:"Elm refuses the same places for in" by ]))
