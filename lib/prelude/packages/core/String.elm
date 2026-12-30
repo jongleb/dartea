@@ -89,12 +89,7 @@ concat chunks =
 
 join : String -> List String -> String
 join sep chunks =
-    case chunks of
-        [] ->
-            ""
-
-        first :: rest ->
-            List.foldl (\chunk acc -> append (append acc sep) chunk) first rest
+    Elm.Kernel.String.join sep chunks
 
 
 replace : String -> String -> String -> String
@@ -102,42 +97,9 @@ replace before after text =
     join after (split before text)
 
 
-isSpace : Char -> Bool
-isSpace char =
-    let
-        code =
-            Char.toCode char
-    in
-    if code < 0xA0 then
-        code == 32 || (9 <= code && code <= 13)
-
-    else
-        List.member code [ 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF ]
-            || (0x2000 <= code && code <= 0x200A)
-
-
 words : String -> List String
-words text =
-    case List.filter (\chunk -> chunk /= "") (List.foldr wordStep [ "" ] (toList text)) of
-        [] ->
-            [ "" ]
-
-        chunks ->
-            chunks
-
-
-wordStep : Char -> List String -> List String
-wordStep letter chunks =
-    if isSpace letter then
-        "" :: chunks
-
-    else
-        case chunks of
-            current :: rest ->
-                append (fromChar letter) current :: rest
-
-            [] ->
-                [ fromChar letter ]
+words =
+    Elm.Kernel.String.words
 
 
 lines : String -> List String

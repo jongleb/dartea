@@ -180,6 +180,9 @@ and stmt_to_string ?(indent_lvl = 0) (s : J.stmt) : string =
       ^ stmts_to_string ~indent_lvl:(indent_lvl + 1) body
       ^ ind ^ "}"
   | J.Continue -> ind ^ "continue;"
+  | J.Labeled { label; body } ->
+      ind ^ label ^ ": {\n" ^ stmts_to_string ~indent_lvl:(indent_lvl + 1) body ^ ind ^ "}"
+  | J.Break label -> ind ^ "break " ^ label ^ ";"
   | J.Throw e -> ind ^ "throw " ^ expr_to_string e ^ ";"
   | J.Import_namespace { local; from } ->
       ind ^ "import * as " ^ local ^ " from \"" ^ from ^ "\";"

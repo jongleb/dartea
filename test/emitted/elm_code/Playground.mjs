@@ -444,103 +444,105 @@ const simplify = e$5 => {
       const a$32 = e$5._0;
       const b$29 = e$5._1;
       const $s23 = [simplify(a$32), simplify(b$29)];
-      const $dt0 = () => {
-  const sb$1 = $s23[1];
-  const sa$2 = $s23[0];
-  return Add(sa$2, sb$1);
-};
-      if ($s23[0].TAG === "Lit") {
-        if ($s23[0]._0 === 0) {
-          const sb = $s23[1];
-          return sb;
+      $dt0: {
+        if ($s23[0].TAG === "Lit") {
+          if ($s23[0]._0 === 0) {
+            const sb = $s23[1];
+            return sb;
+          } else {
+            if ($s23[1].TAG === "Lit") {
+              if ($s23[1]._0 === 0) {
+                const sa$1 = $s23[0];
+                return sa$1;
+              } else {
+                const y$5 = $s23[1]._0;
+                const x$11 = $s23[0]._0;
+                return Lit(x$11 + y$5);
+              }
+            } else {
+              break $dt0;
+            }
+          }
         } else {
           if ($s23[1].TAG === "Lit") {
             if ($s23[1]._0 === 0) {
-              const sa$1 = $s23[0];
-              return sa$1;
+              const sa = $s23[0];
+              return sa;
             } else {
-              const y$5 = $s23[1]._0;
-              const x$11 = $s23[0]._0;
-              return Lit(x$11 + y$5);
+              break $dt0;
             }
           } else {
-            return $dt0();
+            break $dt0;
           }
-        }
-      } else {
-        if ($s23[1].TAG === "Lit") {
-          if ($s23[1]._0 === 0) {
-            const sa = $s23[0];
-            return sa;
-          } else {
-            return $dt0();
-          }
-        } else {
-          return $dt0();
         }
       }
+      const sb$1 = $s23[1];
+      const sa$2 = $s23[0];
+      return Add(sa$2, sb$1);
     case "Mul":
       const a$33 = e$5._0;
       const b$30 = e$5._1;
       const $s24 = [simplify(a$33), simplify(b$30)];
-      const $dt0$1 = () => Lit(0);
-      const $dt1 = () => {
-  const sb$5 = $s24[1];
-  const sa$5 = $s24[0];
-  return Mul(sa$5, sb$5);
-};
-      if ($s24[0].TAG === "Lit") {
-        switch ($s24[0]._0) {
-          case 0:
-            return Lit(0);
-          case 1:
+      $dt0$1: {
+        $dt1: {
+          if ($s24[0].TAG === "Lit") {
+            switch ($s24[0]._0) {
+              case 0:
+                return Lit(0);
+              case 1:
+                if ($s24[1].TAG === "Lit") {
+                  switch ($s24[1]._0) {
+                    case 0:
+                      break $dt0$1;
+                    case 1:
+                      const sb$4 = $s24[1];
+                      return sb$4;
+                    default:
+                      const sb$3 = $s24[1];
+                      return sb$3;
+                  }
+                } else {
+                  const sb$2 = $s24[1];
+                  return sb$2;
+                }
+              default:
+                if ($s24[1].TAG === "Lit") {
+                  switch ($s24[1]._0) {
+                    case 0:
+                      break $dt0$1;
+                    case 1:
+                      const sa$4 = $s24[0];
+                      return sa$4;
+                    default:
+                      const y$6 = $s24[1]._0;
+                      const x$12 = $s24[0]._0;
+                      return Lit(x$12 * y$6);
+                  }
+                } else {
+                  break $dt1;
+                }
+            }
+          } else {
             if ($s24[1].TAG === "Lit") {
               switch ($s24[1]._0) {
                 case 0:
-                  return $dt0$1();
+                  break $dt0$1;
                 case 1:
-                  const sb$4 = $s24[1];
-                  return sb$4;
+                  const sa$3 = $s24[0];
+                  return sa$3;
                 default:
-                  const sb$3 = $s24[1];
-                  return sb$3;
+                  break $dt1;
               }
             } else {
-              const sb$2 = $s24[1];
-              return sb$2;
+              break $dt1;
             }
-          default:
-            if ($s24[1].TAG === "Lit") {
-              switch ($s24[1]._0) {
-                case 0:
-                  return $dt0$1();
-                case 1:
-                  const sa$4 = $s24[0];
-                  return sa$4;
-                default:
-                  const y$6 = $s24[1]._0;
-                  const x$12 = $s24[0]._0;
-                  return Lit(x$12 * y$6);
-              }
-            } else {
-              return $dt1();
-            }
-        }
-      } else {
-        if ($s24[1].TAG === "Lit") {
-          switch ($s24[1]._0) {
-            case 0:
-              return $dt0$1();
-            case 1:
-              const sa$3 = $s24[0];
-              return sa$3;
-            default:
-              return $dt1();
           }
-        } else {
-          return $dt1();
         }
+        const sb$5 = $s24[1];
+        const sa$5 = $s24[0];
+        return Mul(sa$5, sb$5);
       }
+      return Lit(0);
     case "Sub":
       const a$34 = e$5._0;
       const b$31 = e$5._1;
@@ -696,7 +698,14 @@ const lsum = xs$4 => Dartea_runtime.$$apply2(xs$4, (x$25, acc$7) => x$25 + acc$7
 const llen = xs$5 => Dartea_runtime.$$apply2(xs$5, ($p0$1, acc$8) => acc$8 + 1, 0);
 const lall = (p$2, xs$6) => Dartea_runtime.$$apply2(xs$6, (x$26, acc$9) => p$2(x$26) && acc$9, true);
 const lany = (p$3, xs$7) => Dartea_runtime.$$apply2(xs$7, (x$27, acc$10) => p$3(x$27) || acc$10, false);
-const lrange = (lo$2, hi$2, eta1$6, eta2$4) => Dartea_runtime.$$apply2((lo$2 > hi$2) ? nil : ($s29, $s30) => cons(lo$2, ($s27, $s28) => lrange(lo$2 + 1, hi$2, $s27, $s28), $s29, $s30), eta1$6, eta2$4);
+const lrange = (lo$2, hi$2) => {
+  if (lo$2 > hi$2) {
+    return nil;
+  } else {
+    const $s27 = lrange(lo$2 + 1, hi$2);
+    return ($s28, $s29) => cons(lo$2, $s27, $s28, $s29);
+  }
+};
 const ljoin = (sep, xs$8) => Dartea_runtime.$$apply2(xs$8, (x$28, acc$11) => {
   if (acc$11 === "") {
     return x$28;
@@ -704,9 +713,15 @@ const ljoin = (sep, xs$8) => Dartea_runtime.$$apply2(xs$8, (x$28, acc$11) => {
     return x$28 + (sep + acc$11);
   }
 }, "");
-const lshow = xs$9 => "[" + (ljoin(", ", ($s31, $s32) => lmap($$String.fromInt, xs$9, $s31, $s32)) + "]");
-const primesTo = (n$19, eta1$7, eta2$5) => lfilter(isPrime, ($s33, $s34) => lrange(2, n$19, $s33, $s34), eta1$7, eta2$5);
-const squares = (n$20, eta1$8, eta2$6) => lmap(x$29 => x$29 * x$29, ($s35, $s36) => lrange(1, n$20, $s35, $s36), eta1$8, eta2$6);
+const lshow = xs$9 => "[" + (ljoin(", ", ($s30, $s31) => lmap($$String.fromInt, xs$9, $s30, $s31)) + "]");
+const primesTo = n$19 => {
+  const $s32 = lrange(2, n$19);
+  return ($s33, $s34) => lfilter(isPrime, $s32, $s33, $s34);
+};
+const squares = n$20 => {
+  const $s35 = lrange(1, n$20);
+  return ($s36, $s37) => lmap(x$29 => x$29 * x$29, $s35, $s36, $s37);
+};
 const fizzbuzz = n$21 => {
   if (rem(n$21, 15) === 0) {
     return "FizzBuzz";
@@ -722,41 +737,54 @@ const fizzbuzz = n$21 => {
     }
   }
 };
-const fizzbuzzTo = n$22 => ljoin(" ", ($s39, $s40) => lmap(fizzbuzz, ($s37, $s38) => lrange(1, n$22, $s37, $s38), $s39, $s40));
+const fizzbuzzTo = n$22 => {
+  const $s38 = lrange(1, n$22);
+  return ljoin(" ", ($s39, $s40) => lmap(fizzbuzz, $s38, $s39, $s40));
+};
 const polyTest = Tuple.pair(Tuple.pair(Basics.identity(1), Basics.identity("str")), Tuple.pair(Basics.always(true, "x"), Basics.always("y", 42)));
 const line = (label, value) => label + (" = " + value);
-const report = ljoin("; ", ($s57, $s58) => cons("fib 25" + (" = " + $$String.fromInt(fib(25))), ($s55, $s56) => cons("fact 10" + (" = " + $$String.fromInt(fact(10))), ($s53, $s54) => cons("gcd 462 1071" + (" = " + $$String.fromInt(gcd(462, 1071))), ($s51, $s52) => cons("2^16" + (" = " + $$String.fromInt(powFast(2, 16))), ($s49, $s50) => cons("collatz 27" + (" = " + $$String.fromInt(collatzSteps(27))), ($s47, $s48) => cons("primes<100" + (" = " + $$String.fromInt(countPrimes(100))), ($s45, $s46) => cons("ack 2 3" + (" = " + $$String.fromInt(ack(2, 3))), ($s43, $s44) => cons("sumDigits 987654" + (" = " + $$String.fromInt(sumDigits(987654))), ($s41, $s42) => cons("palindrome 12321" + (" = " + $$String.fromInt(reverseInt(12321))), nil, $s41, $s42), $s43, $s44), $s45, $s46), $s47, $s48), $s49, $s50), $s51, $s52), $s53, $s54), $s55, $s56), $s57, $s58));
-const $s59 = $$eval(expr1);
-let $s60;
-if (typeof $s59 === "object") {
-  const v$14 = $s59._0;
-  $s60 = v$14;
+const $s41 = "palindrome 12321" + (" = " + $$String.fromInt(reverseInt(12321)));
+const $s44 = "sumDigits 987654" + (" = " + $$String.fromInt(sumDigits(987654)));
+const $s47 = "ack 2 3" + (" = " + $$String.fromInt(ack(2, 3)));
+const $s50 = "primes<100" + (" = " + $$String.fromInt(countPrimes(100)));
+const $s53 = "collatz 27" + (" = " + $$String.fromInt(collatzSteps(27)));
+const $s56 = "2^16" + (" = " + $$String.fromInt(powFast(2, 16)));
+const $s59 = "gcd 462 1071" + (" = " + $$String.fromInt(gcd(462, 1071)));
+const $s62 = "fact 10" + (" = " + $$String.fromInt(fact(10)));
+const $s65 = "fib 25" + (" = " + $$String.fromInt(fib(25)));
+const report = ljoin("; ", ($s66, $s67) => cons($s65, ($s63, $s64) => cons($s62, ($s60, $s61) => cons($s59, ($s57, $s58) => cons($s56, ($s54, $s55) => cons($s53, ($s51, $s52) => cons($s50, ($s48, $s49) => cons($s47, ($s45, $s46) => cons($s44, ($s42, $s43) => cons($s41, nil, $s42, $s43), $s45, $s46), $s48, $s49), $s51, $s52), $s54, $s55), $s57, $s58), $s60, $s61), $s63, $s64), $s66, $s67));
+const $s68 = $$eval(expr1);
+let $s69;
+if (typeof $s68 === "object") {
+  const v$14 = $s68._0;
+  $s69 = v$14;
 } else {
-  $s60 = 0;
+  $s69 = 0;
 }
-const demoExpr1 = show(simplify(expr1)) + (" -> " + $$String.fromInt($s60));
+const demoExpr1 = show(simplify(expr1)) + (" -> " + $$String.fromInt($s69));
 const demoExpr2 = showRes(evalR(expr2));
 const demoExpr3 = show(simplify(expr3));
 const demoVec = vshow(vadd(Tuple.pair(3, 4), vscale(2, Tuple.pair(1, 1))));
-const demoList = lshow(($s61, $s62) => squares(10, $s61, $s62)) + (" sum=" + $$String.fromInt(squares(10, (x$30, acc$12) => x$30 + acc$12, 0)));
-const demoPrimes = lshow(($s63, $s64) => primesTo(50, $s63, $s64));
+const demoList = lshow(squares(10)) + (" sum=" + $$String.fromInt(squares(10)((x$30, acc$12) => x$30 + acc$12, 0)));
+const $s70 = lrange(2, 50);
+const demoPrimes = lshow(($s71, $s72) => lfilter(isPrime, $s70, $s71, $s72));
 const demoFizz = fizzbuzzTo(20);
-const $s65 = addStrings("40", "2");
-let $s66;
-if (typeof $s65 === "object") {
-  const v$15 = $s65._0;
-  $s66 = v$15;
+const $s73 = addStrings("40", "2");
+let $s74;
+if (typeof $s73 === "object") {
+  const v$15 = $s73._0;
+  $s74 = v$15;
 } else {
-  $s66 = 0;
+  $s74 = 0;
 }
-const demoMaybe = $s66;
-const $s67 = mapMaybe(x$31 => x$31 * 6, $$String.toInt("7"));
-let $s68;
-if (typeof $s67 === "object") {
-  const v$16 = $s67._0;
-  $s68 = v$16;
+const demoMaybe = $s74;
+const $s75 = mapMaybe(x$31 => x$31 * 6, $$String.toInt("7"));
+let $s76;
+if (typeof $s75 === "object") {
+  const v$16 = $s75._0;
+  $s76 = v$16;
 } else {
-  $s68 = 0;
+  $s76 = 0;
 }
-const demoChain = $$String.fromInt($s68);
+const demoChain = $$String.fromInt($s76);
 export { Add, Div, Err, Lit, Mul, Neg, Ok, Sub, abs, ack, addStrings, andThen, andThenRes, apply, binop, clamp, collatzSteps, compose, cons, countPrimes, demoChain, demoExpr1, demoExpr2, demoExpr3, demoFizz, demoList, demoMaybe, demoPrimes, demoVec, depth, digitCount, divides, $$eval, evalR, even, expr1, expr2, expr3, fact, fib, fizzbuzz, fizzbuzzTo, flip, foldRange, foldr, gcd, isJust, isPalindromeInt, isPrime, keepIf, lall, lany, lcm, lfilter, line, ljoin, llen, lmap, lrange, lshow, lsum, manhattan, map2, mapMaybe, mapRes, max, maybeToRes, min, neg, nil, odd, on, orElse, polyTest, powFast, primesTo, quot, rem, report, resToMaybe, reverseInt, safeDiv, show, showRes, sign, simplify, size, squares, sumDigits, sumTo, swap, thrice, twice, vadd, vdot, vec, vlen2, vscale, vshow, vsub, vx, vy, withDefault };

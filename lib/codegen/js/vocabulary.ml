@@ -218,6 +218,7 @@ module Member = struct
     | To_lower_case [@rename "toLowerCase"]
     | To_locale_lower_case [@rename "toLocaleLowerCase"]
     | Slice [@rename "slice"]
+    | Push [@rename "push"]
     | Is_integer [@rename "isInteger"]
   [@@deriving to_string]
 end

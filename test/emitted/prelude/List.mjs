@@ -155,147 +155,220 @@ const map2Help = (f$5, xs$11, ys$1, acc$5) => {
   }
 };
 const map2 = (f$6, xs$12, ys$2) => Dartea_runtime.$$listReverse(map2Help(f$6, xs$12, ys$2, 0));
-const map3 = (f$7, xs$13, ys$3, zs) => Dartea_runtime.$$listReverse(map2Help((g, z) => Dartea_runtime.$$apply1(g, z), Dartea_runtime.$$listReverse(map2Help(f$7, xs$13, ys$3, 0)), zs, 0));
-const map4 = (f$8, xs$14, ys$4, zs$1, ws) => Dartea_runtime.$$listReverse(map2Help((g$1, w) => Dartea_runtime.$$apply1(g$1, w), map3(f$8, xs$14, ys$4, zs$1), ws, 0));
-const map5 = (f$9, xs$15, ys$5, zs$2, ws$1, vs) => Dartea_runtime.$$listReverse(map2Help((g$2, v) => Dartea_runtime.$$apply1(g$2, v), map4(f$9, xs$15, ys$5, zs$2, ws$1), vs, 0));
-const drop = (n$2, list$10) => {
+const map3Help = (f$7, xs$13, ys$3, zs, acc$6) => {
   while (true) {
-    if (n$2 <= 0) {
-      return list$10;
-    } else {
-      if (list$10 === 0) {
-        return list$10;
-      } else {
-        const xs$16 = list$10.tl;
-        const $s19 = n$2 - 1;
-        const $s20 = xs$16;
-        n$2 = $s19;
-        list$10 = $s20;
-        continue;
-      }
-    }
-  }
-};
-const mergeHelp = (ordering, left, right, acc$6) => {
-  while (true) {
-    if (left === 0) {
-      return foldl(cons, acc$6, right);
-    } else {
-      const l = left.hd;
-      const lrest = left.tl;
-      if (right === 0) {
-        return foldl(cons, acc$6, left);
-      } else {
-        const r = right.hd;
-        const rrest = right.tl;
-        if (ordering(r, l) === Basics.LT) {
-          const $s25 = ordering;
-          const $s26 = left;
-          const $s27 = rrest;
-          const $s28 = { hd: r, tl: acc$6 };
-          ordering = $s25;
-          left = $s26;
-          right = $s27;
-          acc$6 = $s28;
-          continue;
-        } else {
-          const $s21 = ordering;
-          const $s22 = lrest;
-          const $s23 = right;
-          const $s24 = { hd: l, tl: acc$6 };
-          ordering = $s21;
-          left = $s22;
-          right = $s23;
+    const $s19 = [xs$13, ys$3, zs];
+    if ($s19[0] !== 0) {
+      if ($s19[1] !== 0) {
+        if ($s19[2] !== 0) {
+          const z = $s19[2].hd;
+          const zrest = $s19[2].tl;
+          const yrest$1 = $s19[1].tl;
+          const xrest$1 = $s19[0].tl;
+          const x$9 = $s19[0].hd;
+          const y$1 = $s19[1].hd;
+          const $s20 = f$7;
+          const $s21 = xrest$1;
+          const $s22 = yrest$1;
+          const $s23 = zrest;
+          const $s24 = { hd: Dartea_runtime.$$apply3(f$7, x$9, y$1, z), tl: acc$6 };
+          f$7 = $s20;
+          xs$13 = $s21;
+          ys$3 = $s22;
+          zs = $s23;
           acc$6 = $s24;
           continue;
+        } else {
+          return acc$6;
         }
-      }
-    }
-  }
-};
-const takeHelp = (n$3, list$11, acc$7) => {
-  while (true) {
-    if (n$3 <= 0) {
-      return acc$7;
-    } else {
-      if (list$11 === 0) {
-        return acc$7;
       } else {
-        const x$9 = list$11.hd;
-        const xs$17 = list$11.tl;
-        const $s29 = n$3 - 1;
-        const $s30 = xs$17;
-        const $s31 = { hd: x$9, tl: acc$7 };
-        n$3 = $s29;
-        list$11 = $s30;
-        acc$7 = $s31;
-        continue;
+        return acc$6;
       }
-    }
-  }
-};
-const sortWith = (ordering$1, xs$18) => {
-  if (xs$18 === 0) {
-    return 0;
-  } else {
-    if (xs$18.tl === 0) {
-      return xs$18;
     } else {
-      const wanted = (Dartea_runtime.$$listLength(xs$18) / 2) | 0;
-      return Dartea_runtime.$$listReverse(mergeHelp(ordering$1, sortWith(ordering$1, Dartea_runtime.$$listReverse(takeHelp(wanted, xs$18, 0))), sortWith(ordering$1, drop(wanted, xs$18)), 0));
+      return acc$6;
     }
   }
 };
-const sort = xs$19 => sortWith(Basics.compare, xs$19);
-const sortBy = (toKey, xs$20) => sortWith((a$2, b) => {
-  const $s32 = Dartea_runtime.$$apply1(toKey, a$2);
-  const $s33 = Dartea_runtime.$$apply1(toKey, b);
-  const $s34 = Dartea_runtime.$$cmp($s32, $s33);
-  return ($s34 < 0) ? "LT" : ($s34 === 0) ? "EQ" : "GT";
-}, xs$20);
-const isEmpty = xs$21 => {
-  if (xs$21 === 0) {
+const map3 = (f$8, xs$14, ys$4, zs$1) => Dartea_runtime.$$listReverse(map3Help(f$8, xs$14, ys$4, zs$1, 0));
+const map4Help = (f$9, xs$15, ys$5, zs$2, ws, acc$7) => {
+  while (true) {
+    const $s25 = [[xs$15, ys$5], [zs$2, ws]];
+    if ($s25[1][0] !== 0) {
+      if ($s25[1][1] !== 0) {
+        if ($s25[0][1] !== 0) {
+          if ($s25[0][0] !== 0) {
+            const x$10 = $s25[0][0].hd;
+            const xrest$2 = $s25[0][0].tl;
+            const yrest$2 = $s25[0][1].tl;
+            const wrest = $s25[1][1].tl;
+            const zrest$1 = $s25[1][0].tl;
+            const z$1 = $s25[1][0].hd;
+            const w = $s25[1][1].hd;
+            const y$2 = $s25[0][1].hd;
+            const $s26 = f$9;
+            const $s27 = xrest$2;
+            const $s28 = yrest$2;
+            const $s29 = zrest$1;
+            const $s30 = wrest;
+            const $s31 = { hd: Dartea_runtime.$$apply4(f$9, x$10, y$2, z$1, w), tl: acc$7 };
+            f$9 = $s26;
+            xs$15 = $s27;
+            ys$5 = $s28;
+            zs$2 = $s29;
+            ws = $s30;
+            acc$7 = $s31;
+            continue;
+          } else {
+            return acc$7;
+          }
+        } else {
+          return acc$7;
+        }
+      } else {
+        return acc$7;
+      }
+    } else {
+      return acc$7;
+    }
+  }
+};
+const map4 = (f$10, xs$16, ys$6, zs$3, ws$1) => Dartea_runtime.$$listReverse(map4Help(f$10, xs$16, ys$6, zs$3, ws$1, 0));
+const map5Help = (f$11, xs$17, ys$7, zs$4, ws$2, vs, acc$8) => {
+  while (true) {
+    const $s32 = [[xs$17, ys$7], [zs$4, ws$2, vs]];
+    if ($s32[1][0] !== 0) {
+      if ($s32[1][1] !== 0) {
+        if ($s32[1][2] !== 0) {
+          if ($s32[0][1] !== 0) {
+            if ($s32[0][0] !== 0) {
+              const x$11 = $s32[0][0].hd;
+              const xrest$3 = $s32[0][0].tl;
+              const yrest$3 = $s32[0][1].tl;
+              const vrest = $s32[1][2].tl;
+              const wrest$1 = $s32[1][1].tl;
+              const zrest$2 = $s32[1][0].tl;
+              const z$2 = $s32[1][0].hd;
+              const w$1 = $s32[1][1].hd;
+              const v = $s32[1][2].hd;
+              const y$3 = $s32[0][1].hd;
+              const $s33 = f$11;
+              const $s34 = xrest$3;
+              const $s35 = yrest$3;
+              const $s36 = zrest$2;
+              const $s37 = wrest$1;
+              const $s38 = vrest;
+              const $s39 = { hd: Dartea_runtime.$$apply5(f$11, x$11, y$3, z$2, w$1, v), tl: acc$8 };
+              f$11 = $s33;
+              xs$17 = $s34;
+              ys$7 = $s35;
+              zs$4 = $s36;
+              ws$2 = $s37;
+              vs = $s38;
+              acc$8 = $s39;
+              continue;
+            } else {
+              return acc$8;
+            }
+          } else {
+            return acc$8;
+          }
+        } else {
+          return acc$8;
+        }
+      } else {
+        return acc$8;
+      }
+    } else {
+      return acc$8;
+    }
+  }
+};
+const map5 = (f$12, xs$18, ys$8, zs$5, ws$3, vs$1) => Dartea_runtime.$$listReverse(map5Help(f$12, xs$18, ys$8, zs$5, ws$3, vs$1, 0));
+const sort = xs$19 => Dartea_runtime.$$listSortBy(Basics.identity, xs$19);
+const sortBy = (toKey, xs$20) => Dartea_runtime.$$listSortBy(toKey, xs$20);
+const sortWith = (ordering, xs$21) => Dartea_runtime.$$listSortWith(ordering, xs$21);
+const isEmpty = xs$22 => {
+  if (xs$22 === 0) {
     return true;
   } else {
     return false;
   }
 };
-const head = list$12 => {
-  if (list$12 !== 0) {
-    const x$10 = list$12.hd;
-    return Maybe.Just(x$10);
+const head = list$10 => {
+  if (list$10 !== 0) {
+    const x$12 = list$10.hd;
+    return Maybe.Just(x$12);
   } else {
     return Maybe.Nothing;
   }
 };
-const tail = list$13 => {
-  if (list$13 !== 0) {
-    const xs$22 = list$13.tl;
-    return Maybe.Just(xs$22);
+const tail = list$11 => {
+  if (list$11 !== 0) {
+    const xs$23 = list$11.tl;
+    return Maybe.Just(xs$23);
   } else {
     return Maybe.Nothing;
   }
 };
-const take = (n$4, list$14) => Dartea_runtime.$$listReverse(takeHelp(n$4, list$14, 0));
+const takeHelp = (n$2, list$12, acc$9) => {
+  while (true) {
+    if (n$2 <= 0) {
+      return acc$9;
+    } else {
+      if (list$12 === 0) {
+        return acc$9;
+      } else {
+        const x$13 = list$12.hd;
+        const xs$24 = list$12.tl;
+        const $s40 = n$2 - 1;
+        const $s41 = xs$24;
+        const $s42 = { hd: x$13, tl: acc$9 };
+        n$2 = $s40;
+        list$12 = $s41;
+        acc$9 = $s42;
+        continue;
+      }
+    }
+  }
+};
+const take = (n$3, list$13) => Dartea_runtime.$$listReverse(takeHelp(n$3, list$13, 0));
+const drop = (n$4, list$14) => {
+  while (true) {
+    if (n$4 <= 0) {
+      return list$14;
+    } else {
+      if (list$14 === 0) {
+        return list$14;
+      } else {
+        const xs$25 = list$14.tl;
+        const $s43 = n$4 - 1;
+        const $s44 = xs$25;
+        n$4 = $s43;
+        list$14 = $s44;
+        continue;
+      }
+    }
+  }
+};
 const partition = (pred, list$15) => {
-  const step$1 = (x$11, $p1) => {
+  const step$1 = (x$14, $p1) => {
   const trues = $p1[0];
   const falses = $p1[1];
-  if (pred(x$11)) {
-    return [{ hd: x$11, tl: trues }, falses];
+  if (pred(x$14)) {
+    return [{ hd: x$14, tl: trues }, falses];
   } else {
-    return [trues, { hd: x$11, tl: falses }];
+    return [trues, { hd: x$14, tl: falses }];
   }
 };
   return foldl(step$1, [0, 0], Dartea_runtime.$$listReverse(list$15));
 };
 const unzip = pairs => {
   const step$2 = ($p0, $p1$1) => {
-  const x$12 = $p0[0];
-  const y$1 = $p0[1];
-  const xs$23 = $p1$1[0];
-  const ys$6 = $p1$1[1];
-  return [{ hd: x$12, tl: xs$23 }, { hd: y$1, tl: ys$6 }];
+  const x$15 = $p0[0];
+  const y$4 = $p0[1];
+  const xs$26 = $p1$1[0];
+  const ys$9 = $p1$1[1];
+  return [{ hd: x$15, tl: xs$26 }, { hd: y$4, tl: ys$9 }];
 };
   return foldl(step$2, [0, 0], Dartea_runtime.$$listReverse(pairs));
 };

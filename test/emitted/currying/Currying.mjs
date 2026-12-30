@@ -12,17 +12,17 @@ const sharesWorkThenReturns = (n, eta1) => {
   return doubled + eta1;
 };
 const etaExpanded = -1 + sharesWorkThenReturns(3, 4);
-const notAnIdentifier = (true ? $s3 => add(1, $s3) : $s4 => mul(2, $s4))(5) + ({ go: $s5 => add(7, $s5) }).go(5);
+const notAnIdentifier = (true ? 6 : 10) + ({ go: $s3 => add(7, $s3) }).go(5);
 const overApplied = Basics.identity(add)(3, 4);
-const $s6 = Maybe.Just(add);
-let $s7;
-if (typeof $s6 === "object") {
-  const f$1 = $s6._0;
-  $s7 = f$1(1, 2) + mul(1, 2);
+const $s4 = Maybe.Just(add);
+let $s5;
+if (typeof $s4 === "object") {
+  const f$1 = $s4._0;
+  $s5 = f$1(1, 2) + mul(1, 2);
 } else {
-  $s7 = 0;
+  $s5 = 0;
 }
-const throughAGenericSlot = $s7;
+const throughAGenericSlot = $s5;
 const line = (name, value) => name + ("=" + $$String.fromInt(value));
 const report = line("saturated", 3) + ("; " + (line("partial", partial) + ("; " + (line("concreteHigherOrder", concreteHigherOrder) + ("; " + (line("etaExpanded", etaExpanded) + ("; " + (line("notAnIdentifier", notAnIdentifier) + ("; " + (line("overApplied", overApplied) + ("; " + (line("nestedLambda", 7) + ("; " + (line("polymorphicParameter", 14) + ("; " + line("throughAGenericSlot", throughAGenericSlot))))))))))))))));
 export { report };

@@ -226,7 +226,17 @@ map2Help f xs ys acc =
 
 map3 : (a -> b -> c -> result) -> List a -> List b -> List c -> List result
 map3 f xs ys zs =
-    map2 (\g z -> g z) (map2 f xs ys) zs
+    reverse (map3Help f xs ys zs [])
+
+
+map3Help : (a -> b -> c -> result) -> List a -> List b -> List c -> List result -> List result
+map3Help f xs ys zs acc =
+    case ( xs, ys, zs ) of
+        ( x :: xrest, y :: yrest, z :: zrest ) ->
+            map3Help f xrest yrest zrest (cons (f x y z) acc)
+
+        _ ->
+            acc
 
 
 map4 :
@@ -237,7 +247,24 @@ map4 :
     -> List d
     -> List result
 map4 f xs ys zs ws =
-    map2 (\g w -> g w) (map3 f xs ys zs) ws
+    reverse (map4Help f xs ys zs ws [])
+
+
+map4Help :
+    (a -> b -> c -> d -> result)
+    -> List a
+    -> List b
+    -> List c
+    -> List d
+    -> List result
+    -> List result
+map4Help f xs ys zs ws acc =
+    case ( ( xs, ys ), ( zs, ws ) ) of
+        ( ( x :: xrest, y :: yrest ), ( z :: zrest, w :: wrest ) ) ->
+            map4Help f xrest yrest zrest wrest (cons (f x y z w) acc)
+
+        _ ->
+            acc
 
 
 map5 :
@@ -249,60 +276,40 @@ map5 :
     -> List e
     -> List result
 map5 f xs ys zs ws vs =
-    map2 (\g v -> g v) (map4 f xs ys zs ws) vs
+    reverse (map5Help f xs ys zs ws vs [])
+
+
+map5Help :
+    (a -> b -> c -> d -> e -> result)
+    -> List a
+    -> List b
+    -> List c
+    -> List d
+    -> List e
+    -> List result
+    -> List result
+map5Help f xs ys zs ws vs acc =
+    case ( ( xs, ys ), ( zs, ws, vs ) ) of
+        ( ( x :: xrest, y :: yrest ), ( z :: zrest, w :: wrest, v :: vrest ) ) ->
+            map5Help f xrest yrest zrest wrest vrest (cons (f x y z w v) acc)
+
+        _ ->
+            acc
 
 
 sort : List comparable -> List comparable
 sort xs =
-    sortWith compare xs
+    sortBy identity xs
 
 
 sortBy : (a -> comparable) -> List a -> List a
 sortBy toKey xs =
-    sortWith (\a b -> compare (toKey a) (toKey b)) xs
+    Elm.Kernel.List.sortBy toKey xs
 
 
 sortWith : (a -> a -> Order) -> List a -> List a
 sortWith ordering xs =
-    case xs of
-        [] ->
-            []
-
-        _ :: [] ->
-            xs
-
-        _ ->
-            let
-                wanted =
-                    length xs // 2
-            in
-            mergeWith ordering
-                (sortWith ordering (take wanted xs))
-                (sortWith ordering (drop wanted xs))
-
-
-mergeWith : (a -> a -> Order) -> List a -> List a -> List a
-mergeWith ordering left right =
-    reverse (mergeHelp ordering left right [])
-
-
-mergeHelp : (a -> a -> Order) -> List a -> List a -> List a -> List a
-mergeHelp ordering left right acc =
-    case left of
-        [] ->
-            foldl cons acc right
-
-        l :: lrest ->
-            case right of
-                [] ->
-                    foldl cons acc left
-
-                r :: rrest ->
-                    if ordering r l == LT then
-                        mergeHelp ordering left rrest (cons r acc)
-
-                    else
-                        mergeHelp ordering lrest right (cons l acc)
+    Elm.Kernel.List.sortWith ordering xs
 
 
 isEmpty : List a -> Bool

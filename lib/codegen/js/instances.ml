@@ -141,18 +141,35 @@ let structurally instances ~budget operand ~in_place ~combining ~otherwise =
     | Some parts -> combining ~budget:(budget - List.length parts) parts
     | None -> otherwise ()
 
-let arrow_declaration name (parameters, body) =
-  J.ConstDecl
-    {
-      name;
-      init = J.Arrow { params = List.map Runtime.Local.to_string parameters; body = J.ArrowBlock body };
-    }
+let arrow parameters body =
+  J.Arrow { params = List.map Runtime.Local.to_string parameters; body = J.ArrowBlock body }
 
 let define instances name body =
-  instance instances name (fun () -> arrow_declaration name (body ()))
+  instance instances name (fun () -> J.ConstDecl { name; init = body () })
 
 let define_for instances prefix ~keyed_by body =
   Option.map (fun found -> define instances (Runtime.Instance.to_string prefix ^ found) body) (key keyed_by)
+
+type recursion = Itself | Through_others | Absent  (** How a part of a type leads back to the type. *)
+
+let recursion_of instances (operand : O.Type.t) part =
+  let rec reaches wanted seen ty =
+    match O.Type.head ty with
+    | O.Type.TCustom (name, _) when Data.Name.equal name wanted -> true
+    | O.Type.TCustom (name, arguments) when not (Data.Name.Set.mem name seen) ->
+        let held =
+          match layout_of instances name arguments with
+          | Some (O.Typedecl.Bare { held; _ }) -> [ held ]
+          | Some (O.Typedecl.Tagged ctors) -> List.concat_map (fun (ctor : O.Typedecl.ctor) -> ctor.payload) ctors
+          | None -> []
+        in
+        List.exists (reaches wanted (Data.Name.Set.add name seen)) (arguments @ held)
+    | inner -> List.exists (reaches wanted seen) (O.Type.children inner)
+  in
+  match operand with
+  | O.Type.TCustom (wanted, _) when reaches wanted Data.Name.Set.empty part ->
+      if Option.equal String.equal (key operand) (key part) then Itself else Through_others
+  | _ -> Absent
 
 let head_of subject = Names.field (Names.local subject) Head
 
@@ -186,7 +203,8 @@ let list_append () =
   let assign target value =
     J.ExprStmt (J.Assignment { left = target; right = value })
   in
-  ( Runtime.Local.[ Xs; Ys ],
+  arrow
+    Runtime.Local.[ Xs; Ys ]
     [
       J.returning_when
         (J.binary J.StrictEqual (Names.local Xs) (J.int 0))
@@ -212,7 +230,7 @@ let list_append () =
             ];
         };
       J.Return (Some (Names.local Root));
-    ] )
+    ]
 
 let rec equality_of instances ~budget (operand : O.Type.t) left right =
   structurally instances ~budget operand
@@ -286,10 +304,14 @@ and equality_instance instances (operand : O.Type.t) =
         (list_equality instances element)
   | O.Type.TCustom (name, arguments) ->
       Option.bind (layout_of instances name arguments) (fun layout ->
-          define_for instances Equality ~keyed_by:operand
-            (match layout with
-            | O.Typedecl.Bare { held; _ } -> product_equality instances [ (Fun.id, held) ]
-            | O.Typedecl.Tagged ctors -> variant_equality instances ctors))
+          match layout with
+          | O.Typedecl.Tagged ctors ->
+              define_for instances Equality ~keyed_by:operand (variant_equality instances operand ctors)
+          | O.Typedecl.Bare { held; _ } -> begin
+              match recursion_of instances operand held with
+              | Itself | Through_others -> None
+              | Absent -> define_for instances Equality ~keyed_by:operand (product_equality instances [ (Fun.id, held) ])
+            end)
   | O.Type.TTup _ | O.Type.TRecord _ ->
       Option.bind (product_parts operand) (fun parts ->
           define_for instances Equality ~keyed_by:operand
@@ -314,8 +336,9 @@ and ordering_instance instances (operand : O.Type.t) =
       None
 
 and list_equality instances element () =
-  ( Runtime.Local.[ Xs; Ys ],
-    walking_both_lists
+  arrow
+    Runtime.Local.[ Xs; Ys ]
+    (walking_both_lists
       [
         J.returning_when
           (J.Unary
@@ -332,7 +355,7 @@ and list_equality instances element () =
           (Some
              (J.binary J.StrictEqual (Names.local Left)
                 (Names.local Right)));
-      ] )
+      ])
 
 and list_order instances element () =
   let exhaustion subject other =
@@ -349,11 +372,12 @@ and list_order instances element () =
             };
       }
   in
-  ( Runtime.Local.[ Xs; Ys ],
-    walking_both_lists
+  arrow
+    Runtime.Local.[ Xs; Ys ]
+    (walking_both_lists
       (returning_first_difference (Runtime.Local.to_string Ordering)
          (three_way_of instances element (head_of Left) (head_of Right)))
-    @ [ J.Return (Some (exhaustion Left Right)) ] )
+    @ [ J.Return (Some (exhaustion Left Right)) ])
 
 and product_equality instances parts () =
   let compare (read, part) =
@@ -361,7 +385,7 @@ and product_equality instances parts () =
       (read (Names.local A))
       (read (Names.local B))
   in
-  (Runtime.Local.[ A; B ], [ J.Return (Some (conjunction (List.map compare parts))) ])
+  arrow Runtime.Local.[ A; B ] [ J.Return (Some (conjunction (List.map compare parts))) ]
 
 and product_order instances parts () =
   let compare index (read, part) =
@@ -371,23 +395,47 @@ and product_order instances parts () =
          (read (Names.local A))
          (read (Names.local B)))
   in
-  ( Runtime.Local.[ A; B ],
-    List.concat (List.mapi compare parts) @ [ J.Return (Some (J.int 0)) ] )
+  arrow
+    Runtime.Local.[ A; B ]
+    (List.concat (List.mapi compare parts) @ [ J.Return (Some (J.int 0)) ])
 
-and payload_equality instances (ctor : O.Typedecl.ctor) =
-  let compare index part =
-    let payload subject =
-      J.member (Names.local subject) (Runtime.Family.member Payload index)
-    in
-    equality_of instances ~budget:expansion_budget part (payload A)
-      (payload B)
-  in
-  conjunction (List.mapi compare ctor.payload)
-
-and variant_equality instances ctors () =
+and variant_equality instances operand ctors () =
   let identical = J.binary J.StrictEqual (Names.local A) (Names.local B) in
   let returning_unless test result =
     J.returning_when (J.Unary { op = J.Not; arg = test }) result
+  in
+  let compared (ctor : O.Typedecl.ctor) =
+    let sides index =
+      let payload subject = J.member (Names.local subject) (Runtime.Family.member Payload index) in
+      (payload A, payload B)
+    in
+    let compare index part =
+      let left, right = sides index in
+      match recursion_of instances operand part with
+      | Itself -> Either.Right [ left; right ]
+      | Through_others -> Either.Left (J.call (Names.runtime_reference Equal) [ left; right ])
+      | Absent -> Either.Left (equality_of instances ~budget:expansion_budget part left right)
+    in
+    let now, later = List.partition_map Fun.id (List.mapi compare ctor.payload) in
+    (conjunction now, List.concat later)
+  in
+  let carrying = List.map (fun (ctor : O.Typedecl.ctor) -> (ctor, compared ctor)) (List.filter carries_payload ctors) in
+  let whole = List.for_all (fun (_, (_, later)) -> List.is_empty later) carrying in
+  let returned (_, (now, later)) =
+    if List.is_empty later then [ J.Return (Some now) ]
+    else
+      [
+        returning_unless now (J.bool false);
+        J.ExprStmt (J.call (J.read (Names.local Pending) Push) later);
+        J.Return (Some (J.bool true));
+      ]
+  in
+  let tag subject = Names.field (Names.local subject) Tag in
+  let rec cases = function
+    | [] -> []
+    | [ last ] -> [ { J.test = None; consequent = returned last } ]
+    | (((ctor : O.Typedecl.ctor), _) as carried) :: rest ->
+        { J.test = Some (J.string (Data.Name.base ctor.id)); consequent = returned carried } :: cases rest
   in
   let guards =
     [
@@ -395,32 +443,19 @@ and variant_equality instances ctors () =
       returning_unless (J.is_of_kind Object (Names.local B)) (J.bool false);
     ]
   in
-  let tag subject = Names.field (Names.local subject) Tag in
-  let case (ctor : O.Typedecl.ctor) =
-    {
-      J.test = Some (J.string (Data.Name.base ctor.id));
-      consequent = [ J.Return (Some (payload_equality instances ctor)) ];
-    }
-  in
-  let rec cases = function
-    | [] -> []
-    | [ last ] -> [ { (case last) with J.test = None } ]
-    | ctor :: rest -> case ctor :: cases rest
-  in
   let body =
-    match List.filter carries_payload ctors with
+    match carrying with
     | [] -> [ J.Return (Some identical) ]
-    | [ only ] -> guards @ [ J.Return (Some (payload_equality instances only)) ]
-    | carrying ->
+    | [ only ] -> guards @ returned only
+    | _ :: _ :: _ ->
         guards
         @ [
-            J.returning_when
-              (J.binary J.StrictNotEqual (tag A) (tag B))
-              (J.bool false);
+            J.returning_when (J.binary J.StrictNotEqual (tag A) (tag B)) (J.bool false);
             J.Switch { discriminant = tag A; cases = cases carrying };
           ]
   in
-  (Runtime.Local.[ A; B ], body)
+  if whole then arrow Runtime.Local.[ A; B ] body
+  else J.call (Names.runtime_reference Deep_equal) [ arrow Runtime.Local.[ A; B; Pending ] body ]
 
 let append_instance instances (operand : O.Type.t) =
   match operand with

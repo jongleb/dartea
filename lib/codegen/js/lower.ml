@@ -16,6 +16,15 @@ let shared_operand env expression =
     ([ J.ConstDecl { name; init = expression } ], J.Identifier name)
   else ([], expression)
 
+let rec worked_once env expression =
+  match expression with
+  | J.Arrow _ | J.Function _ | J.Identifier _ | J.Literal _ -> ([], expression)
+  | J.Member { object_; property; computed } ->
+      let once, object_ = worked_once env object_ in
+      (once, J.Member { object_; property; computed })
+  | J.Binary _ | J.Unary _ | J.Call _ | J.New _ | J.Conditional _ | J.Object _ | J.Array _ | J.Assignment _ ->
+      shared_operand env expression
+
 let shared_operands env ~when_duplicated left right =
   if when_duplicated then
     let left_bindings, left = shared_operand env left in

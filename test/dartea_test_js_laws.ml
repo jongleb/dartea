@@ -141,6 +141,10 @@ and gen_block names size =
         third within;
       Gen.map2 (fun value rest -> Codegen_js.Ast.ExprStmt value :: rest) third within;
       Gen.map (fun value -> Codegen_js.Ast.[ Throw value ]) third;
+      Gen.map3
+        (fun test early rest ->
+          Codegen_js.Ast.(Labeled { label = "out"; body = If { test; consequent = [ Break "out" ]; alternate = None } :: early } :: rest))
+        third (returned third) within;
     ]
 
 let rec explicit (e : Codegen_js.Ast.expr) =
@@ -222,6 +226,8 @@ and explicit_statement (statement : Codegen_js.Ast.stmt) =
       ^ "}"
   | While { test; body } -> "while(" ^ explicit test ^ "){" ^ explicit_block body ^ "}"
   | Continue -> "continue;"
+  | Labeled { label; body } -> label ^ ":{" ^ explicit_block body ^ "}"
+  | Break label -> "break " ^ label ^ ";"
   | Throw value -> "throw " ^ explicit value ^ ";"
   | Import_namespace _ | Export _ | Comment _ -> ""
 

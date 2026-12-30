@@ -425,8 +425,12 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
   bottom_up e
 
 let rec reduce_beta (e : Optimized.Expr.t) : Optimized.Expr.t =
-  match Optimized.Expr.spine e with
-  | { expr = Expr_lambda { params; body }; typ }, (_ :: _ as arguments) ->
+  let copied_freely = List.for_all (fun argument -> Option.is_some (Atom.of_expr argument)) in
+  let ((head, _) as spine) = Optimized.Expr.spine e in
+  match (Option.bind (Optimized.Expr.ident_of head) Data.Library.Function.of_name, spine) with
+  | Some Compose_right, (_, first :: second :: value :: rest) | Some Compose_left, (_, second :: first :: value :: rest) ->
+      reduce_beta (Optimized.Expr.apply second (Optimized.Expr.apply first [ value ] :: rest))
+  | _, ({ expr = Expr_lambda { params; body }; typ }, (_ :: _ as arguments)) ->
       let arguments = List.map reduce_beta arguments in
       let taken = Int.min (List.length params) (List.length arguments) in
       let bound_params = List.take taken params in
@@ -455,12 +459,25 @@ let rec reduce_beta (e : Optimized.Expr.t) : Optimized.Expr.t =
           (bind_arguments bindings applied_body)
           (List.drop taken arguments)
       else Optimized.Expr.map_children e ~f:reduce_beta
-  | { expr = Expr_let { binding; body }; _ }, (_ :: _ as arguments)
+  | _, ({ expr = Expr_let { binding; body }; _ }, (_ :: _ as arguments))
     when not
            (Data.Name.Set.mem
               (Optimized.Expr.let_name binding)
               (arguments_free arguments)) ->
       { e with expr = Expr_let { binding; body = Optimized.Expr.apply body arguments } }
+  | _, ({ expr = Expr_if_then_else { if_exp; then_exp; else_exp }; _ }, (_ :: _ as arguments)) when copied_freely arguments ->
+      let applied branch = reduce_beta (Optimized.Expr.apply branch arguments) in
+      { e with expr = Expr_if_then_else { if_exp = reduce_beta if_exp; then_exp = applied then_exp; else_exp = applied else_exp } }
+  | _, ({ expr = Expr_pattern { expr; pattern_data_items }; _ }, (_ :: _ as arguments))
+    when copied_freely arguments
+         && List.for_all
+              (fun (case : Optimized.Expr.expr_pattern_case) ->
+                Data.Name.Set.disjoint (Optimized.Pattern.bound case.pattern) (arguments_free arguments))
+              pattern_data_items ->
+      let applied (case : Optimized.Expr.expr_pattern_case) =
+        { case with expr = reduce_beta (Optimized.Expr.apply case.expr arguments) }
+      in
+      { e with expr = Expr_pattern { expr = reduce_beta expr; pattern_data_items = List.map applied pattern_data_items } }
   | _ -> Optimized.Expr.map_children e ~f:reduce_beta
 
 let rec eliminate_dead_lets (e : Optimized.Expr.t) : Optimized.Expr.t =
@@ -623,7 +640,7 @@ let inline_calls ~(table : unfolding Data.Name.Map.t) ~(bound : Data.Name.Set.t)
   in
   inline ~bound e
 
-let optimize ~(imports : Import.t list) ~typedecls (decls : Typed.Declaration.t list) :
+let optimize ~(imports : Import.t list) ~arities ~typedecls (decls : Typed.Declaration.t list) :
     Optimized.Declaration.t list =
   let import_table =
     Data.Name.Map.of_list (List.concat_map Import.unfoldings imports)
@@ -651,8 +668,6 @@ let optimize ~(imports : Import.t list) ~typedecls (decls : Typed.Declaration.t 
   let rec rounds ~remaining decls =
     if remaining = 0 then decls else rounds ~remaining:(remaining - 1) (round decls)
   in
-  List.map
-    (fun d -> Optimized.Declaration.saturate (Optimized.Declaration.of_typed d))
-    decls
+  Optimized.Declaration.saturate_all ~arities (List.map Optimized.Declaration.of_typed decls)
   |> List.map (Wrappers.erase typedecls)
   |> rounds ~remaining:3

@@ -1,3 +1,4 @@
+import * as Dartea_runtime from "./Dartea_runtime.mjs";
 import * as Basics from "./Basics.mjs";
 import * as Char from "./Char.mjs";
 import * as Maybe from "./Maybe.mjs";
@@ -74,15 +75,19 @@ const $eq$Shape = (a, b) => {
       return a._0 === b._0;
   }
 };
-const $eq$Tree = (a, b) => {
+const $eq$Tree = Dartea_runtime.$$deepEqual((a, b, pending) => {
   if (!(typeof a === "object")) {
     return a === b;
   }
   if (!(typeof b === "object")) {
     return false;
   }
-  return ($eq$Tree(a._0, b._0) && (a._1 === b._1)) && $eq$Tree(a._2, b._2);
-};
+  if (!(a._1 === b._1)) {
+    return false;
+  }
+  pending.push(a._0, b._0, a._2, b._2);
+  return true;
+});
 const $eq$Maybe$Maybe$number = (a, b) => {
   if (!(typeof a === "object")) {
     return a === b;

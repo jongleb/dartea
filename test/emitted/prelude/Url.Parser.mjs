@@ -89,25 +89,31 @@ const fragment = toFrag => $p0$6 => {
   return { hd: State(visited$5, unvisited$5, params$5, frag$5, Dartea_runtime.$$apply1(value$5, Dartea_runtime.$$apply1(toFrag, frag$5))), tl: 0 };
 };
 const getFirstMatch = states => {
-  if (states === 0) {
-    return Maybe.Nothing;
-  } else {
-    const state$4 = states.hd;
-    const rest$2 = states.tl;
-    const $s3 = state$4.unvisited;
-    const $dt0 = () => getFirstMatch(rest$2);
-    if ($s3 === 0) {
-      return Maybe.Just(state$4.value);
+  while (true) {
+    if (states === 0) {
+      return Maybe.Nothing;
     } else {
-      if ($s3.hd === "") {
-        if ($s3.tl === 0) {
+      const state$4 = states.hd;
+      const rest$2 = states.tl;
+      const $s3 = state$4.unvisited;
+      $dt0: {
+        if ($s3 === 0) {
           return Maybe.Just(state$4.value);
         } else {
-          return $dt0();
+          if ($s3.hd === "") {
+            if ($s3.tl === 0) {
+              return Maybe.Just(state$4.value);
+            } else {
+              break $dt0;
+            }
+          } else {
+            break $dt0;
+          }
         }
-      } else {
-        return $dt0();
       }
+      const $s4 = rest$2;
+      states = $s4;
+      continue;
     }
   }
 };
@@ -131,21 +137,21 @@ const removeFinalEmpty = segments => {
   }
 };
 const preparePath = path => {
-  const $s4 = $$String.split("/", path);
-  const $dt0$1 = () => {
-  const segments$2 = $s4;
-  return removeFinalEmpty(segments$2);
-};
-  if ($s4 !== 0) {
-    if ($s4.hd === "") {
-      const segments$1 = $s4.tl;
-      return removeFinalEmpty(segments$1);
+  const $s5 = $$String.split("/", path);
+  $dt0$1: {
+    if ($s5 !== 0) {
+      if ($s5.hd === "") {
+        const segments$1 = $s5.tl;
+        return removeFinalEmpty(segments$1);
+      } else {
+        break $dt0$1;
+      }
     } else {
-      return $dt0$1();
+      break $dt0$1;
     }
-  } else {
-    return $dt0$1();
   }
+  const segments$2 = $s5;
+  return removeFinalEmpty(segments$2);
 };
 const addToParametersHelp = (value$6, maybeList) => {
   if (maybeList === "Nothing") {
@@ -156,23 +162,23 @@ const addToParametersHelp = (value$6, maybeList) => {
   }
 };
 const addParam = (segment$2, dict) => {
-  const $s5 = $$String.split("=", segment$2);
-  if ($s5 !== 0) {
-    if ($s5.tl !== 0) {
-      if ($s5.tl.tl === 0) {
-        const rawValue = $s5.tl.hd;
-        const rawKey = $s5.hd;
-        const $s6 = Url.percentDecode(rawKey);
-        if ($s6 === "Nothing") {
+  const $s6 = $$String.split("=", segment$2);
+  if ($s6 !== 0) {
+    if ($s6.tl !== 0) {
+      if ($s6.tl.tl === 0) {
+        const rawValue = $s6.tl.hd;
+        const rawKey = $s6.hd;
+        const $s7 = Url.percentDecode(rawKey);
+        if ($s7 === "Nothing") {
           return dict;
         } else {
-          const key = $s6._0;
-          const $s7 = Url.percentDecode(rawValue);
-          if ($s7 === "Nothing") {
+          const key = $s7._0;
+          const $s8 = Url.percentDecode(rawValue);
+          if ($s8 === "Nothing") {
             return dict;
           } else {
-            const value$7 = $s7._0;
-            return Dict.update(key, $s8 => addToParametersHelp(value$7, $s8), dict);
+            const value$7 = $s8._0;
+            return Dict.update(key, $s9 => addToParametersHelp(value$7, $s9), dict);
           }
         }
       } else {

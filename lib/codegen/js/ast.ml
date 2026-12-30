@@ -86,6 +86,8 @@ and stmt =
   | Switch of { discriminant : expr; cases : case list }
   | While of { test : expr; body : stmt list }
   | Continue
+  | Labeled of { label : identifier; body : stmt list }
+  | Break of identifier
   | Throw of expr
   | Import_namespace of { local : identifier; from : string }
   | Export of identifier list
@@ -132,10 +134,10 @@ and fold_statement (visit : 'a -> expr -> 'a) (found : 'a) (s : stmt) : 'a =
   | VarDecl { init = Some e; _ }
   | Return (Some e) ->
       inside found e
-  | Return None | VarDecl { init = None; _ } | Continue | Import_namespace _
+  | Return None | VarDecl { init = None; _ } | Continue | Break _ | Import_namespace _
   | Export _ | Comment _ ->
       found
-  | FunctionDecl { body; _ } | Block body | While { body; _ } -> block found body
+  | FunctionDecl { body; _ } | Block body | While { body; _ } | Labeled { body; _ } -> block found body
   | If { test; consequent; alternate } ->
       let found = block (inside found test) consequent in
       Option.fold ~none:found ~some:(block found) alternate
@@ -205,7 +207,8 @@ and map_statement (f : expr -> expr) (s : stmt) : stmt =
               cases;
         }
   | While { test; body } -> While { test = inside test; body = block body }
-  | (Continue | Import_namespace _ | Export _ | Comment _) as leaf -> leaf
+  | Labeled { label; body } -> Labeled { label; body = block body }
+  | (Continue | Break _ | Import_namespace _ | Export _ | Comment _) as leaf -> leaf
 
 let map_program (f : expr -> expr) (p : program) : program =
   List.map (map_statement f) p

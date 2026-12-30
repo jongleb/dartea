@@ -597,55 +597,122 @@ module Expr = struct
     in
     List.of_seq (Seq.zip fresh (List.to_seq items))
 
-  let rec saturate_lets (e : t) : t =
-    let e = map_children e ~f:saturate_lets in
-    let saturated (bind_body : expr_let_binding_body) =
-      let short lambda =
-        if Type.arrows bind_body.body.typ > List.length lambda.params then Some lambda else None
+  (** How many arguments a function takes before it does any work, where that is fewer than its type says. *)
+  type arities = int Data.Name.Map.t
+
+  type callees = { short : arities; brief : Names.t  (** Functions that call nothing unknown and never loop. *) }
+
+  (** What evaluating an expression costs. *)
+  type cost =
+    | Work
+    | Ready of int  (** A value at once, and so is what it gives for this many more arguments. *)
+
+  let rec cost ~callees (e : t) =
+    let ready = Ready (Type.arrows e.typ) in
+    let after expressions rest =
+      if List.exists (fun part -> match cost ~callees part with Work -> true | Ready _ -> false) expressions then Work
+      else rest ()
+    in
+    let scalars operands =
+      let scalar operand =
+        match Type.head operand.typ with
+        | Type.TInt | Type.TFloat | Type.TChar | Type.TBool | Type.TStr -> true
+        | Type.TUnit | Type.TVar _ | Type.TFun _ | Type.TTup _ | Type.TCustom _ | Type.TRecord _ | Type.TRowExtend _
+        | Type.TRowEmpty ->
+            false
       in
-      let widened lambda =
-        let given = List.length lambda.params in
-        let taken =
-          Names.union
-            (free_variables ~bound:Names.empty bind_body.body)
-            (bound_by_lambda lambda.params)
-        in
-        let gap = Type.parameters (Type.result_after ~applied:given bind_body.body.typ) in
-        let extra = with_fresh_names ~taken gap in
-        let parameter (name, typ) = { name = Data.Located.at bind_body.name.region name; typ } in
-        let argument (name, typ) = { typ; expr = Expr_ident (Data.Name.local name) } in
-        {
-          bind_body with
-          body =
-            {
-              bind_body.body with
-              expr =
-                Expr_lambda
-                  {
-                    params = lambda.params @ List.map parameter extra;
-                    body = apply lambda.body (List.map argument extra);
-                  };
-            };
-        }
-      in
-      Option.fold ~none:bind_body ~some:widened (Option.bind (lambda_of bind_body.body) short)
+      if List.for_all scalar operands then ready else Work
+    in
+    let arithmetic = function
+      | Data.Name.Global { module_name; _ } -> String.equal module_name (Prelude.name Basics)
+      | Data.Name.Local _ -> false
+    in
+    let cheapest branches =
+      List.fold_left
+        (fun least branch ->
+          match (least, cost ~callees branch) with
+          | Ready least, Ready branch -> Ready (Int.min least branch)
+          | Work, _ | _, Work -> Work)
+        ready branches
     in
     match e.expr with
-    | Expr_let ({ binding = { bind_body }; _ } as written) ->
-        { e with expr = Expr_let { written with binding = { bind_body = saturated bind_body } } }
+    | Expr_lambda { params; body } -> begin
+        let given = List.length params in
+        match cost ~callees body with Work -> Ready given | Ready more -> Ready (given + more)
+      end
+    | Expr_ident name -> Option.fold ~none:ready ~some:(fun arity -> Ready arity) (Data.Name.Map.find_opt name callees.short)
+    | Expr_kernel (Kernel_unary _ | Kernel_binary _) -> Work
+    | Expr_binop { operands = left, right; _ } -> after [ left; right ] (fun () -> scalars [ left ])
+    | Expr_apply _ ->
+        let head, arguments = spine e in
+        let brief = Option.fold ~none:false ~some:(fun name -> Names.mem name callees.brief) (ident_of head) in
+        after arguments (fun () ->
+            match (operator_application e, record_extend_of head, cost ~callees head) with
+            | Some (_, left, _), _, _ -> scalars [ left ]
+            | None, Some _, _ -> ready
+            | None, None, Ready taken when List.compare_length_with arguments taken < 0 -> Ready (taken - List.length arguments)
+            | None, None, Ready _ when brief -> ready
+            | None, None, Ready _ when Option.fold ~none:false ~some:arithmetic (ident_of head) -> scalars (e :: arguments)
+            | None, None, (Ready _ | Work) -> Work)
+    | Expr_let { binding; body } ->
+        Option.fold ~none:Work ~some:(fun callees -> cost ~callees body) (with_callee callees binding)
     | Expr_let_group { bindings; body } ->
-        let bindings =
-          Non_empty_list.map bindings ~f:(fun (binding : expr_let_binding) ->
-              { bind_body = saturated binding.bind_body })
+        Option.fold ~none:Work ~some:(fun callees -> cost ~callees body) (with_callees callees bindings)
+    | Expr_if_then_else { if_exp; then_exp; else_exp } -> after [ if_exp ] (fun () -> cheapest [ then_exp; else_exp ])
+    | Expr_pattern { expr; pattern_data_items } ->
+        after [ expr ] (fun () -> cheapest (List.map (fun (case : expr_pattern_case) -> case.expr) pattern_data_items))
+    | Expr_constr _ | Expr_record _ | Expr_record_update _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
+    | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel (Kernel_value _) | Expr_char _ | Expr_string _
+    | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
+        after (children e) (fun () -> ready)
+
+  and with_callee callees (binding : expr_let_binding) =
+    let { bind_body = { body; _ } } = binding in
+    match cost ~callees body with
+    | Work -> None
+    | Ready arity when arity < Type.arrows body.typ ->
+        Some { callees with short = Data.Name.Map.add (let_name binding) arity callees.short }
+    | Ready _ -> Some callees
+
+  and with_callees callees bindings =
+    List.fold_left
+      (fun callees binding -> Option.bind callees (fun callees -> with_callee callees binding))
+      (Some callees) (Non_empty_list.to_list bindings)
+
+  let spare_arguments ~callees ~taken ~given ~typ body =
+    let missing = Type.parameters (Type.result_after ~applied:given typ) in
+    let free = match cost ~callees body with Work -> 0 | Ready more -> more in
+    with_fresh_names ~taken (List.take free missing)
+
+  let rec saturate_lambdas ~callees (e : t) : t =
+    let binding ~callees { bind_body } = { bind_body = { bind_body with body = saturate_lambdas ~callees bind_body.body } } in
+    let widened ({ params; body } as lambda) =
+      let taken = Names.union (free_variables ~bound:Names.empty e) (bound_by_lambda params) in
+      let parameter (name, typ) = { name = Data.Located.at (List.hd params).name.region name; typ } in
+      let argument (name, typ) = { typ; expr = Expr_ident (Data.Name.local name) } in
+      match spare_arguments ~callees ~taken ~given:(List.length params) ~typ:e.typ body with
+      | [] -> lambda
+      | extra -> { params = params @ List.map parameter extra; body = apply body (List.map argument extra) }
+    in
+    match e.expr with
+    | Expr_let { binding = written; body } ->
+        let binding = binding ~callees written in
+        { e with expr = Expr_let { binding; body = saturate_lambdas ~callees:(Option.value (with_callee callees binding) ~default:callees) body } }
+    | Expr_let_group { bindings; body } ->
+        let rec settled callees =
+          let bindings = Non_empty_list.map bindings ~f:(binding ~callees) in
+          let grown = Option.value (with_callees callees bindings) ~default:callees in
+          if Data.Name.Map.equal Int.equal callees.short grown.short then
+            { e with expr = Expr_let_group { bindings; body = saturate_lambdas ~callees body } }
+          else settled grown
         in
-        { e with expr = Expr_let_group { bindings; body } }
-    | Expr_constr _ | Expr_binop _ | Expr_if_then_else _ | Expr_record _
-    | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_pattern _
-    | Expr_accessor _ | Expr_access _ | Expr_record_extend _
-    | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
-    | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-    | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
-        e
+        settled callees
+    | Expr_lambda { params; body } -> { e with expr = Expr_lambda (widened { params; body = saturate_lambdas ~callees body }) }
+    | Expr_constr _ | Expr_binop _ | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_ident _
+    | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty
+    | Expr_unit | Expr_kernel _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _
+    | Expr_tuple _ | Expr_cast _ ->
+        map_children e ~f:(saturate_lambdas ~callees)
 
   let rec merge_nested_lambdas (e : t) : t =
     let e = map_children e ~f:merge_nested_lambdas in
@@ -729,32 +796,49 @@ module Declaration = struct
     in
     List.length decl.params + from_kernel
 
-  let saturate (decl : t) : t =
+  let saturate ~callees (decl : t) : t =
     let decl =
       merge_lambdas
-        { decl with body = Expr.saturate_lets (Expr.merge_nested_lambdas decl.body) }
+        { decl with body = Expr.saturate_lambdas ~callees (Expr.merge_nested_lambdas decl.body) }
     in
-    let given = arity decl in
-    if Type.arrows decl.typ <= given then decl
-    else
-      let taken =
-        Expr.Names.union
-          (free decl)
-          (bound decl)
-      in
-      let gap = Type.parameters (Type.result_after ~applied:given decl.typ) in
-      let extra = Expr.with_fresh_names ~taken gap in
-      let parameter (name, typ) =
-        { name = Data.Located.at decl.name.region name; typ }
-      in
-      let argument (name, typ) =
-        { Expr.typ; expr = Expr.Expr_ident (Data.Name.local name) }
-      in
-      {
-        decl with
-        params = decl.params @ List.map parameter extra;
-        body = Expr.apply decl.body (List.map argument extra);
-      }
+    let taken = Expr.Names.union (free decl) (bound decl) in
+    let parameter (name, typ) = { name = Data.Located.at decl.name.region name; typ } in
+    let argument (name, typ) = { Expr.typ; expr = Expr.Expr_ident (Data.Name.local name) } in
+    match Expr.spare_arguments ~callees ~taken ~given:(arity decl) ~typ:decl.typ decl.body with
+    | [] -> decl
+    | extra -> { decl with params = decl.params @ List.map parameter extra; body = Expr.apply decl.body (List.map argument extra) }
+
+  let short_arities ~name declarations : Expr.arities =
+    let short decl = if arity decl < Type.arrows decl.typ then Some (name decl, arity decl) else None in
+    Data.Name.Map.of_list (List.filter_map short declarations)
+
+  let saturate_all ~(arities : Expr.arities) declarations =
+    let own = Expr.Names.of_list (List.map name_of declarations) in
+    let with_short (callees : Expr.callees) whole =
+      { callees with short = Data.Name.Map.union (fun _ _ latest -> Some latest) callees.short (short_arities ~name:name_of whole) }
+    in
+    let rec settled callees grouped =
+      let whole = List.map (saturate ~callees) grouped in
+      let grown = with_short callees whole in
+      if Data.Name.Map.equal Int.equal callees.short grown.short then (callees, whole) else settled grown grouped
+    in
+    let component callees = function
+      | Data.Components.Cyclic grouped -> settled callees grouped
+      | Data.Components.Acyclic decl ->
+          let whole = saturate ~callees decl in
+          let callees = with_short callees [ whole ] in
+          begin
+            match Expr.cost ~callees whole.body with
+            | Work -> (callees, [ whole ])
+            | Ready _ -> ({ callees with brief = Expr.Names.add (name_of whole) callees.brief }, [ whole ])
+          end
+    in
+    let _, whole =
+      Data.Components.of_graph ~name:name_of ~depends_on:(fun decl -> Expr.Names.inter (free decl) own) declarations
+      |> List.fold_left_map component { Expr.short = arities; brief = Expr.Names.empty }
+    in
+    let found = Data.Name.Map.of_list (List.map (fun decl -> (name_of decl, decl)) (List.concat whole)) in
+    List.filter_map (fun decl -> Data.Name.Map.find_opt (name_of decl) found) declarations
 
   type error = Bad_recursion of Data.Name.t list
 

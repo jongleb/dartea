@@ -588,10 +588,10 @@ result = f (L B)
   in
   assert_js ~src ~expr:"Main.result" ~expected:"30";
   let js = main_source src in
-  assert_bool "the reused non-trivial default body is emitted once as a thunk"
-    (contains ~needle:"const $dt0 = () => fallback(10);" js);
-  assert_bool "both branches call the shared thunk, not the body"
-    (contains ~needle:"return $dt0();" js)
+  assert_bool "the reused non-trivial default body is written once, after the labelled match"
+    (contains ~needle:"  }\n  return fallback(10);" js);
+  assert_bool "both branches leave the match for the shared body"
+    (contains ~needle:"break $dt0;" js)
 
 let index_of ~needle hay =
   let nl = String.length needle and hl = String.length hay in
@@ -1858,12 +1858,12 @@ checks =
   let js = main_source src in
   assert_bool "a custom type gets its own equality instance"
     (contains ~needle:"const $eq$Shape =" js);
-  assert_bool "a recursive type gets a self-recursive instance"
-    (contains ~needle:"const $eq$Tree =" js);
+  assert_bool "a recursive type leaves its inner values for later instead of calling itself"
+    (contains ~needle:"const $eq$Tree = Dartea_runtime.$$deepEqual((a, b, pending) =>" js);
   assert_bool "an all-nullary type compares in place, with no instance at all"
     (not (contains ~needle:"$eq$Color" js));
-  assert_bool "a module comparing only concrete types never loads the runtime"
-    (not (contains ~needle:"Dartea_runtime" js));
+  assert_bool "no concrete type is compared by the general equality"
+    (not (contains ~needle:"Dartea_runtime.$$eq" js));
   assert_js ~src ~expr:"Main.checks"
     ~expected:
       (let flags =

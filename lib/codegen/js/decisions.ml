@@ -86,80 +86,59 @@ let match_failure =
          });
   ]
 
-let thunk_names env plan =
-  List.map
-    (fun (id, _) -> (id, Names.fresh env.Env.names ("$dt" ^ string_of_int id)))
-    (DS.nodes plan)
+(** Where control goes after a branch of a match. *)
+type exit = Leaves | Falls_through
 
-let rec lower env root ~terminating ~leaf ~fail ~sink ~plan ~tnames
-    (tree : DT.t) : J.stmt list =
-  match DS.id_of plan tree with
-  | Some id -> sink (J.call (J.Identifier (List.assoc id tnames)) [])
-  | None -> lower_node env root ~terminating ~leaf ~fail ~sink ~plan ~tnames tree
-
-and lower_node env root ~terminating ~leaf ~fail ~sink ~plan ~tnames
-    (tree : DT.t) : J.stmt list =
-  match tree with
-  | DT.Fail -> fail
-  | DT.Leaf { action; bindings } ->
-      let jbinds =
-        List.map (fun (v, o) -> (Data.Name.local v, occ_expr root o)) bindings
-      in
-      let env', bstmts = Env.bind_binds env jbinds in
-      bstmts @ leaf env' action
-  | DT.Switch { occurrence; branches; default } -> begin
-      let occ_e = occ_expr root occurrence in
-      let go tr =
-        lower env root ~terminating ~leaf ~fail ~sink ~plan ~tnames tr
-      in
-      let many_cases (disc, cases) =
-        if List.length cases >= 2 then Some (disc, cases) else None
-      in
-      let switch_of =
-        if terminating then switch_plan env occ_e branches else None
-      in
-      match Option.bind switch_of many_cases with
-      | Some (disc, cases) ->
-          let default_case =
-            default
-            |> Option.map (fun t -> { J.test = None; consequent = go t })
-            |> Option.to_list
-          in
-          let js_cases =
-            List.map
-              (fun (lit, tr) ->
-                { J.test = Some (J.Literal lit); consequent = go tr })
-              cases
-          in
-          [ J.Switch { discriminant = disc; cases = js_cases @ default_case } ]
-      | None ->
-          let rec build = function
-            | [] -> Option.fold ~none:fail ~some:go default
-            | [ (_, tr) ] when Option.is_none default -> go tr
-            | (test, tr) :: rest ->
-                [
-                  J.If
-                    {
-                      test = test_expr env occ_e test;
-                      consequent = go tr;
-                      alternate = Some (build rest);
-                    };
-                ]
-          in
-          build branches
-    end
-
-let shared_thunks env root ~plan ~tnames clause_expr =
-  let sink e = [ J.Return (Some e) ] in
-  let leaf env action =
-    let sa, ea = clause_expr env action in
-    sa @ [ J.Return (Some ea) ]
+let lower env root ~exit ~taken (plan : DS.t) (tree : DT.t) : J.stmt list =
+  let fresh family index = Names.fresh env.Env.names (Runtime.Family.member family index) in
+  let shared = List.map (fun (id, node) -> (id, fresh Shared_branch id, node)) (DS.nodes plan) in
+  let exit, taken, close =
+    match (exit, shared) with
+    | Leaves, _ | Falls_through, [] -> (exit, taken, Fun.id)
+    | Falls_through, _ :: _ ->
+        let label = fresh Match_end 0 in
+        ( Leaves,
+          (fun env action -> taken env action @ [ J.Break label ]),
+          fun body -> [ J.Labeled { label; body } ] )
   in
-  List.map
-    (fun (id, sub) ->
-      let body =
-        lower_node env root ~terminating:true ~leaf ~fail:match_failure ~sink
-          ~plan ~tnames sub
-      in
-      J.ConstDecl { name = List.assoc id tnames; init = J.arrow_of_body [] body })
-    (DS.nodes plan)
+  let rec reached node =
+    match DS.id_of plan node with
+    | Some wanted -> List.filter_map (fun (id, label, _) -> if Int.equal id wanted then Some (J.Break label) else None) shared
+    | None -> written node
+  and written = function
+    | DT.Fail -> match_failure
+    | DT.Leaf { action; bindings } ->
+        let env, bound =
+          Env.bind_binds env (List.map (fun (name, occurrence) -> (Data.Name.local name, occ_expr root occurrence)) bindings)
+        in
+        bound @ taken env action
+    | DT.Switch { occurrence; branches; default } -> begin
+        let subject = occ_expr root occurrence in
+        let plan = match exit with Leaves -> switch_plan env subject branches | Falls_through -> None in
+        match plan with
+        | Some (discriminant, (_ :: _ :: _ as cases)) ->
+            let case (literal, node) = { J.test = Some (J.Literal literal); consequent = reached node } in
+            let default_case node = { J.test = None; consequent = reached node } in
+            let default = Option.to_list (Option.map default_case default) in
+            [ J.Switch { discriminant; cases = List.map case cases @ default } ]
+        | Some _ | None ->
+            let rec chain = function
+              | [] -> Option.fold ~none:match_failure ~some:reached default
+              | [ (_, node) ] when Option.is_none default -> reached node
+              | (test, node) :: rest ->
+                  [
+                    J.If
+                      {
+                        test = test_expr env subject test;
+                        consequent = reached node;
+                        alternate = Some (chain rest);
+                      };
+                  ]
+            in
+            chain branches
+      end
+  in
+  close
+    (List.fold_right
+       (fun (_, label, node) inside -> J.Labeled { label; body = inside } :: written node)
+       shared (written tree))

@@ -220,15 +220,19 @@ module Type = struct
 
   let zonk_scheme (Scheme (quantified, body)) = Scheme (quantified, zonk body)
 
+  let children ty =
+    match head ty with
+    | TVar _ | TInt | TFloat | TChar | TBool | TStr | TUnit | TRowEmpty -> []
+    | TFun (parameter, result) -> [ parameter; result ]
+    | TTup items | TCustom (_, items) -> items
+    | TRecord row -> [ row ]
+    | TRowExtend (_, field, rest) -> [ field; rest ]
+
   let rec fold_variables f collected ty =
-    let across collected types = List.fold_left (fold_variables f) collected types in
     match head ty with
     | TVar variable -> f collected variable
-    | TInt | TFloat | TChar | TBool | TStr | TUnit | TRowEmpty -> collected
-    | TFun (parameter, result) -> across collected [ parameter; result ]
-    | TTup items | TCustom (_, items) -> across collected items
-    | TRecord row -> fold_variables f collected row
-    | TRowExtend (_, field, rest) -> across collected [ field; rest ]
+    | TInt | TFloat | TChar | TBool | TStr | TUnit | TRowEmpty | TFun _ | TTup _ | TCustom _ | TRecord _ | TRowExtend _ ->
+        List.fold_left (fold_variables f) collected (children ty)
 
   let iter_variables f ty = fold_variables (fun () variable -> f variable) () ty
 

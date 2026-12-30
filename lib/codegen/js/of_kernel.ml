@@ -16,7 +16,7 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   match kernel with
   | String_length -> J.read subject Length
   | String_from_number -> call String [ subject ]
-  | String_to_int_unsafe -> call Number [ subject ]
+  | String_to_int_unsafe -> runtime String_to_int [ subject ]
   | String_is_int -> runtime String_is_int [ subject ]
   | String_to_float_unsafe -> call Number [ subject ]
   | String_is_float -> runtime String_is_float [ subject ]
@@ -45,6 +45,7 @@ let unary_operation (kernel : Data.Kernel.unary) (subject : J.expr) : J.expr =
   | Basics_not -> J.Unary { op = J.Not; arg = subject }
   | Char_to_code -> runtime Char_to_code [ subject ]
   | Char_from_code -> runtime Char_from_code [ subject ]
+  | String_words -> runtime String_words [ subject ]
   | String_trim -> method_call subject Trim []
   | String_trim_left -> method_call subject Trim_start []
   | String_trim_right -> method_call subject Trim_end []
@@ -63,6 +64,7 @@ let binary_operation (kernel : Data.Kernel.binary) (left : J.expr)
   match kernel with
   | String_append -> binary left J.Plus right
   | String_split -> runtime String_split [ left; right ]
+  | String_join -> runtime String_join [ left; right ]
   | String_take_left ->
       method_call right Slice [ J.Literal (J.Int 0); left ]
   | String_drop_left -> method_call right Slice [ left ]
@@ -70,6 +72,8 @@ let binary_operation (kernel : Data.Kernel.binary) (left : J.expr)
   | List_map -> runtime List_map [ left; right ]
   | List_indexed_map -> runtime List_indexed_map [ left; right ]
   | List_filter -> runtime List_filter [ left; right ]
+  | List_sort_by -> runtime List_sort_by [ left; right ]
+  | List_sort_with -> runtime List_sort_with [ left; right ]
   | Basics_mod_by -> runtime Mod_by [ left; right ]
   | Basics_remainder_by -> binary right J.Modulo left
   | Basics_atan2 -> math Atan2 [ left; right ]

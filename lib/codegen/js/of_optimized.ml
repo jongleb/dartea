@@ -69,10 +69,7 @@ let accessor_arrow field =
 
 let rec emit_value env (e : O.Expr.t) : J.stmt list * J.expr =
   let statements, expression = emit_raw env e in
-  ( statements,
-    coerce env expression
-      ~expected:(Lower.arity_of_type e.O.Expr.typ)
-      ~actual:(emitted_arity env e) )
+  (statements, coerce env expression ~expected:(Lower.arity_of_type e.O.Expr.typ) ~actual:(emitted_arity env e))
 
 and coerce env expression ~expected ~actual =
   match (expected, actual) with
@@ -279,11 +276,17 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
     Data.Name.Set.mem src (O.Expr.free_variables ~bound:Data.Name.Set.empty bound)
   in
   match bound.expr with
-  | O.Expr.Expr_lambda { params; body } when recursive ->
+  | O.Expr.Expr_lambda { params; body } ->
       let env' = Env.with_local_arity env' src (Exactly (List.length params)) in
-      let env_fn, param_names = bind_lambda_params env' params in
-      let tc = { fn = src; js = name; params = param_names; triggered = false } in
-      (env', [ J.ConstDecl { name; init = emit_function env_fn tc body } ])
+      let init =
+        if recursive then begin
+          let env_fn, param_names = bind_lambda_params env' params in
+          let tc = { fn = src; js = name; params = param_names; triggered = false } in
+          emit_function env_fn tc body
+        end
+        else emit_lambda env' params body
+      in
+      (env', [ J.ConstDecl { name; init } ])
   | _ ->
       let sv, ev = emit_value env' bound in
       let own =
@@ -413,7 +416,9 @@ and apply env callee ~arity ~result_type ~statements ~arguments =
   let given_count = List.length arguments in
   if given_count = arity then (statements, J.call callee arguments)
   else if given_count < arity then
-    (statements, Lower.closure_partial env callee arguments (arity - given_count))
+    let callee_once, callee = Lower.worked_once env callee in
+    let arguments_once, arguments = fold_emit (Lower.worked_once env) arguments in
+    (statements @ callee_once @ arguments_once, Lower.closure_partial env callee arguments (arity - given_count))
   else
     let first, extra = Lower.split_at arity arguments in
     let head_call = J.call callee first in
@@ -429,18 +434,12 @@ and emit_generic env callee args =
   let ss, es = emit_values env args in
   match Lower.arity_of_type callee.O.Expr.typ with
   | Exactly arity when arity >= 1 ->
-      let bound, target =
-        if List.length es < arity && Lower.needs_temp_var ec then
-          let t = Env.temp env in
-          ([ J.ConstDecl { name = t; init = ec } ], J.Identifier t)
-        else ([], ec)
-      in
       let statements, expression =
-        apply env target ~arity
+        apply env ec ~arity
           ~result_type:(O.Type.result_after ~applied:arity callee.O.Expr.typ)
           ~statements:ss ~arguments:es
       in
-      (sc @ bound @ statements, expression)
+      (sc @ statements, expression)
   | Exactly _ | At_least _ -> (sc @ ss, Lower.curry_call ec es)
 
 and emit_record_apply env fn arg =
@@ -594,32 +593,20 @@ and shareable (clause_arr : O.Expr.expr_pattern_case array) (tree : DT.t) =
   | DT.Leaf { action; _ } -> not (trivial_action clause_arr.(action).expr)
   | DT.Fail -> false
 
-and emit_match env (occ : J.expr) (clauses : O.Expr.expr_pattern_case list)
-    ~terminating ~taken ~sink : J.stmt list =
+and emit_match env (occ : J.expr) (clauses : O.Expr.expr_pattern_case list) ~exit ~taken : J.stmt list =
   let tree, clause_arr = match_tree env clauses in
-  let plan = DS.analyze ~shareable:(shareable clause_arr) tree in
-  let clause_expr env action =
-    emit_value env clause_arr.(action).O.Expr.expr
-  in
-  let leaf env action = taken env clause_arr.(action).O.Expr.expr in
-  let tnames = Decisions.thunk_names env plan in
-  Decisions.shared_thunks env occ ~plan ~tnames clause_expr
-  @ Decisions.lower env occ ~terminating ~leaf ~fail:Decisions.match_failure ~sink ~plan ~tnames
-      tree
+  Decisions.lower env occ ~exit
+    ~taken:(fun env action -> taken env clause_arr.(action).O.Expr.expr)
+    (DS.analyze ~shareable:(shareable clause_arr) tree)
+    tree
 
-and emit_match_return env tc (occ : J.expr)
-    (clauses : O.Expr.expr_pattern_case list) : J.stmt list =
-  emit_match env occ clauses ~terminating:true
-    ~taken:(fun env chosen -> emit_return env tc chosen)
-    ~sink:(fun e -> [ J.Return (Some e) ])
+and emit_match_return env tc (occ : J.expr) (clauses : O.Expr.expr_pattern_case list) : J.stmt list =
+  emit_match env occ clauses ~exit:Leaves ~taken:(fun env chosen -> emit_return env tc chosen)
 
-and emit_match_assign env (r : string) (occ : J.expr)
-    (clauses : O.Expr.expr_pattern_case list) : J.stmt list =
-  emit_match env occ clauses ~terminating:false
-    ~taken:(fun env chosen ->
-      let sa, ea = emit_value env chosen in
-      sa @ [ J.assign r ea ])
-    ~sink:(fun e -> [ J.assign r e ])
+and emit_match_assign env (r : string) (occ : J.expr) (clauses : O.Expr.expr_pattern_case list) : J.stmt list =
+  emit_match env occ clauses ~exit:Falls_through ~taken:(fun env chosen ->
+      let stmts, value = emit_value env chosen in
+      stmts @ [ J.assign r value ])
 
 let decl_stmts env (decl : O.Declaration.t) : J.stmt list =
   let name = Names.of_loc decl.name in

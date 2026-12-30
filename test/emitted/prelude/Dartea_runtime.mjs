@@ -1,7 +1,16 @@
 const $$curry = (f, args) => {
   const n = f.length === 0 ? 1 : f.length;
   if (args.length === n) return f(...args);
-  if (args.length < n) return (...more) => $$curry(f, [...args, ...more]);
+  if (args.length < n) {
+    const missing = n - args.length;
+    if (missing === 3) return (x, y, z) => f(...args, x, y, z);
+    if (missing === 4) return (w, x, y, z) => f(...args, w, x, y, z);
+    if (missing > 4) return (...more) => $$curry(f, [...args, ...more]);
+    const [first, second] = args;
+    if (n === 2) return (x) => f(first, x);
+    if (n === 3) return missing === 1 ? (x) => f(first, second, x) : (x, y) => f(first, x, y);
+    return missing === 1 ? (x) => f(...args, x) : (x, y) => f(...args, x, y);
+  }
   return $$curry(f(...args.slice(0, n)), args.slice(n));
 };
 
@@ -72,9 +81,10 @@ const $$entries = (dict) => {
 };
 
 const $$eq = (x, y) => {
-  const pending = [[x, y]];
+  const pending = [x, y];
   while (pending.length > 0) {
-    const [left, right] = pending.pop();
+    const right = pending.pop();
+    const left = pending.pop();
     if (left === right) continue;
     if (typeof left === "function") throw new Error("Functions cannot be compared");
     if (typeof left !== "object" || left === null) return false;
@@ -83,10 +93,10 @@ const $$eq = (x, y) => {
       const these = $$entries(left);
       const those = $$entries(right);
       if (these.length !== those.length) return false;
-      for (let index = 0; index < these.length; index += 1) pending.push([these[index], those[index]]);
+      for (let index = 0; index < these.length; index += 1) pending.push(these[index], those[index]);
       continue;
     }
-    for (const key of Object.keys(left)) pending.push([left[key], right[key]]);
+    for (const key in left) pending.push(left[key], right[key]);
   }
   return true;
 };
@@ -96,8 +106,8 @@ const $$cmp = (x, y) => {
     return x === y ? 0 : x < y ? -1 : 1;
   }
   if (Array.isArray(x)) {
-    for (const [index, item] of x.entries()) {
-      const ordering = $$cmp(item, y[index]);
+    for (let index = 0; index < x.length; index += 1) {
+      const ordering = $$cmp(x[index], y[index]);
       if (ordering !== 0) return ordering;
     }
     return 0;
@@ -125,11 +135,55 @@ const $$charToCode = (char) => char.codePointAt(0);
 
 const $$listOf = (items) => {
   let list = 0;
-  for (const item of items.toReversed()) list = { hd: item, tl: list };
+  for (let index = items.length - 1; index >= 0; index -= 1) list = { hd: items[index], tl: list };
   return list;
 };
 
-const $$stringIsInt = (text) => /^[+-]?[0-9]+$/.test(text);
+const $$listItems = (xs) => {
+  const items = [];
+  for (let rest = xs; rest !== 0; rest = rest.tl) items.push(rest.hd);
+  return items;
+};
+
+const $$unary = (f) => (f.length === 1 ? f : (x) => $$curry(f, [x]));
+const $$binary = (f) => (f.length === 2 ? f : (x, y) => $$curry(f, [x, y]));
+
+const $$listSortBy = (key, xs) => {
+  const keyOf = $$unary(key);
+  return $$listOf($$listItems(xs).sort((one, other) => $$cmp(keyOf(one), keyOf(other))));
+};
+
+const $$listSortWith = (ordering, xs) => {
+  const orderOf = $$binary(ordering);
+  return $$listOf(
+    $$listItems(xs).sort((one, other) => {
+      const order = orderOf(one, other);
+      return order === "EQ" ? 0 : order === "LT" ? -1 : 1;
+    }),
+  );
+};
+
+const $$digitsFrom = (text) => {
+  const first = text.charCodeAt(0);
+  return first === 43 || first === 45 ? 1 : 0;
+};
+
+const $$stringIsInt = (text) => {
+  const start = $$digitsFrom(text);
+  for (let index = start; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 48 || 57 < code) return false;
+  }
+  return text.length > start;
+};
+
+const $$stringToInt = (text) => {
+  let total = 0;
+  for (let index = $$digitsFrom(text); index < text.length; index += 1) {
+    total = 10 * total + text.charCodeAt(index) - 48;
+  }
+  return text.charCodeAt(0) === 45 ? -total : total;
+};
 
 const $$stringIsFloat = (text) => text !== "" && !/[\sxbo]/.test(text) && !Number.isNaN(+text);
 
@@ -142,6 +196,10 @@ const $$stringFromList = (chars) => {
 };
 
 const $$stringSplit = (separator, text) => $$listOf(text.split(separator));
+
+const $$stringWords = (text) => $$listOf(text.trim().split(/\s+/));
+
+const $$stringJoin = (separator, chunks) => $$listItems(chunks).join(separator);
 
 const $$charFromCode = (code) =>
   0 <= code && code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
@@ -227,6 +285,8 @@ export {
   $$listFilter,
   $$listReverse,
   $$listLength,
+  $$listSortBy,
+  $$listSortWith,
   $$eq,
   $$cmp,
   $$modBy,
@@ -234,9 +294,12 @@ export {
   $$charFromCode,
   $$stringToList,
   $$stringIsInt,
+  $$stringToInt,
   $$stringIsFloat,
   $$stringFromList,
   $$stringSplit,
+  $$stringJoin,
+  $$stringWords,
   $$debugToString,
   $$debugLog,
   $$debugTodo,
