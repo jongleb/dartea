@@ -402,4 +402,192 @@ let law_rows_follow_every_message =
       if String.equal wanted actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
-let suite = QCheck_ounit.to_ounit2_test_list [ law_rows_follow_every_message ]
+type probe = Count_runs | Leave_alone
+type tea = { label : string; copy : int }
+type edit = Rebuild of int | Rebuild_all | Drop of int | Insert of int * string | Reverse | Look of int | Look_again of int | Again
+
+let edited (view, teas, copies) edit =
+  let fresh label at = { label; copy = copies + at } in
+  let teas =
+    match edit with
+    | Rebuild at -> List.mapi (fun index tea -> if index = at then fresh (tea.label ^ "+") 0 else tea) teas
+    | Rebuild_all -> List.mapi (fun index tea -> fresh tea.label index) teas
+    | Drop at -> List.filteri (fun index _ -> index <> at) teas
+    | Insert (at, label) -> List.take at teas @ (fresh label 0 :: List.drop at teas)
+    | Reverse -> List.rev teas
+    | Look _ | Look_again _ | Again -> teas
+  in
+  let view = match edit with Look view | Look_again view -> view | Rebuild _ | Rebuild_all | Drop _ | Insert _ | Reverse | Again -> view in
+  (view, teas, copies + List.length teas + 1)
+
+let gen_visit =
+  let label = Gen.oneof_list [ "ab"; "cd"; "ef" ] in
+  let at = Gen.int_range 0 6 in
+  Gen.triple
+    (Gen.oneof_list [ Count_runs; Leave_alone ])
+    (Gen.list_size (Gen.int_range 0 6) label)
+    (Gen.list_size (Gen.int_range 1 10)
+       (Gen.oneof
+          [
+            Gen.map (fun at -> Rebuild at) at;
+            Gen.return Rebuild_all;
+            Gen.map (fun at -> Drop at) at;
+            Gen.map2 (fun at label -> Insert (at, label)) at label;
+            Gen.return Reverse;
+            Gen.map (fun view -> Look view) (Gen.int_range 0 2);
+            Gen.map (fun view -> Look_again view) (Gen.int_range 0 2);
+            Gen.return Again;
+          ]))
+
+let visit_program (probe, labels, edits) =
+  let elm_edit edit =
+    match edit with
+    | Rebuild at -> Printf.sprintf "Rebuild %d" at
+    | Rebuild_all -> "RebuildAll"
+    | Drop at -> Printf.sprintf "Drop %d" at
+    | Insert (at, label) -> Printf.sprintf "Insert %d \"%s\"" at label
+    | Reverse -> "Reverse"
+    | Look view -> Printf.sprintf "Look %d" view
+    | Look_again view -> Printf.sprintf "LookAgain %d" view
+    | Again -> "Again"
+  in
+  Printf.sprintf
+    {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+
+
+type alias Tea =
+    { label : String }
+
+
+type alias Model =
+    { view : Int, teas : List Tea }
+
+
+type Msg
+    = Rebuild Int
+    | RebuildAll
+    | Drop Int
+    | Insert Int String
+    | Reverse
+    | Look Int
+    | LookAgain Int
+    | Again
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Rebuild at ->
+            { model
+                | teas =
+                    List.indexedMap
+                        (\index tea ->
+                            if index == at then
+                                { tea | label = tea.label ++ "+" }
+
+                            else
+                                tea
+                        )
+                        model.teas
+            }
+
+        RebuildAll ->
+            { model | teas = List.map (\tea -> { tea | label = tea.label }) model.teas }
+
+        Drop at ->
+            { model | teas = List.take at model.teas ++ List.drop (at + 1) model.teas }
+
+        Insert at label ->
+            { model | teas = List.take at model.teas ++ ({ label = label } :: List.drop at model.teas) }
+
+        Reverse ->
+            { model | teas = List.reverse model.teas }
+
+        Look at ->
+            { model | view = at }
+
+        LookAgain at ->
+            { model | view = at, teas = List.map identity model.teas }
+
+        Again ->
+            { model | teas = List.map identity model.teas }
+
+
+viewTea : Int -> Tea -> Html Msg
+viewTea view tea =
+%s    li [] [ text (String.fromInt view), text tea.label ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox
+        { init = { view = 0, teas = [ %s ] }
+        , update = update
+        , view = \model -> div [] [ div [] [ %s ], ul [] (List.map (viewTea model.view) model.teas) ]
+        }
+|}
+    (match probe with
+    | Count_runs -> "    let\n        _ =\n            Debug.log \"run\" ()\n    in\n"
+    | Leave_alone -> "")
+    (String.concat ", " (List.map (Printf.sprintf "{ label = \"%s\" }") labels))
+    (String.concat ", " (List.map (fun edit -> Printf.sprintf "button [ onClick (%s) ] []" (elm_edit edit)) edits))
+
+let visit_stub =
+  Sample.dom
+  ^ {|const print = console.log;
+let runs = 0;
+console.log = () => { runs += 1; };
+const seats = new Map();
+const host = await mounted();
+const look = () => {
+  const rows = found(host, "ul").childNodes.map((row) => {
+    if (!seats.has(row)) seats.set(row, seats.size);
+    return seats.get(row) + ":" + row.childNodes.map(({ text }) => text).join("");
+  });
+  print([runs, ...rows].join(" "));
+  runs = 0;
+};
+look();
+for (const button of tagged(host, "button")) {
+  fired(button, "click");
+  await new Promise((settle) => setTimeout(settle));
+  look();
+}
+|}
+
+let law_a_row_runs_only_for_a_new_item =
+  let rec drawn (state : (int, tea) Models.Rows.t) =
+    match state.phase with Drawn -> state | Stale | Walk _ -> drawn (Models.Rows.step (Models.Rows.start state))
+  in
+  Test.make ~name:"a list draws again only the rows the model says, in the nodes it had"
+    ~count:(Sample.setting "DARTEA_ROW_LAWS" ~default:80)
+    ~print:visit_program gen_visit
+    (fun ((probe, labels, edits) as visit) ->
+      let line (state : (int, tea) Models.Rows.t) seats =
+        let runs = match probe with Count_runs -> state.runs | Leave_alone -> 0 in
+        String.concat " "
+          (string_of_int runs
+          :: List.map2
+               (fun seat ({ shown = view, { label; _ }; _ } : (int, tea) Models.Rows.row) -> Printf.sprintf "%d:%d%s" seat view label)
+               seats state.rows)
+      in
+      let look (state, seats, next, lines) (view, teas, _) =
+        let state = drawn (Models.Rows.want view teas state) in
+        let count = List.length teas in
+        let grown = Int.max 0 (count - List.length seats) in
+        let seats = List.take count seats @ List.init grown (fun at -> next + at) in
+        (state, seats, next + grown, line state seats :: lines)
+      in
+      let first = (0, List.mapi (fun copy label -> { label; copy }) labels, List.length labels) in
+      let shows = List.rev (List.fold_left (fun shows edit -> edited (List.hd shows) edit :: shows) [ first ] edits) in
+      let _, _, _, lines = List.fold_left look (Models.Rows.empty 0, [], 0, []) shows in
+      let wanted = String.concat "\n" (List.rev lines) in
+      let actual = Dartea_test_delivery.printed_by ~program:(visit_program visit) ~stub:visit_stub in
+      if String.equal wanted actual then true
+      else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
+
+let suite = QCheck_ounit.to_ounit2_test_list [ law_rows_follow_every_message; law_a_row_runs_only_for_a_new_item ]
