@@ -31,6 +31,7 @@ let rec part ~meanings (e : Optimized.Expr.t) =
       Option.bind (Data.Name.Map.find_opt name meanings) (function Part read -> Some read | Made -> None)
   | Expr_access { expr; field } ->
       Option.map (fun read -> Read.field read (Data.Located.unwrap field)) (part ~meanings expr)
+  | Expr_cast held -> part ~meanings held
   | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
   | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
   | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _

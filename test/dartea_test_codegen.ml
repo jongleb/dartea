@@ -56,10 +56,10 @@ result = toInt Green
 
 let test_ctor_is_defined _ =
   let src = {|
-type Wrap = Wrap Int
+type Pair = Pair Int Int
 
-w : Wrap
-w = Wrap 7
+w : Pair
+w = Pair 7 8
 |} in
   assert_js ~src ~expr:"Main.w._0" ~expected:"7"
 

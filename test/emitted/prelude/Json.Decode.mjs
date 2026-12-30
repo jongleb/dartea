@@ -13,82 +13,81 @@ const Field = (_0, _1) => ({ TAG: "Field", _0: _0, _1: _1 });
 const Index = (_0, _1) => ({ TAG: "Index", _0: _0, _1: _1 });
 const OneOf = _0 => ({ TAG: "OneOf", _0: _0 });
 const Failure = (_0, _1) => ({ TAG: "Failure", _0: _0, _1: _1 });
-const Decoder = _0 => ({ _0: _0 });
 const decodeValue = (eta1, eta2) => {
-  const decode = eta1._0;
+  const decode = eta1;
   return decode(eta2);
 };
 const decodeString = (decoder, text) => {
   if (Dartea_json.$$Json$isValid(text)) {
-    const decode$1 = decoder._0;
+    const decode$1 = decoder;
     return decode$1(Dartea_json.$$Json$unsafeParse(text));
   } else {
     return Result.Err(Failure("This is not valid JSON! " + Dartea_json.$$Json$problem(text), Json$Encode.string(text)));
   }
 };
-const succeed = given => Decoder($p0 => Result.Ok(given));
-const fail = message => Decoder(input => Result.Err(Failure(message, input)));
-const value = Decoder(input$1 => Result.Ok(input$1));
-const primitive = (fits, take, expected) => Decoder(input$2 => {
+const succeed = given => $p0 => Result.Ok(given);
+const fail = message => input => Result.Err(Failure(message, input));
+const value = input$1 => Result.Ok(input$1);
+const primitive = (fits, take, expected) => input$2 => {
   if (fits(input$2)) {
     return Result.Ok(Dartea_runtime.$$apply1(take, input$2));
   } else {
     return Result.Err(Failure("Expecting " + expected, input$2));
   }
-});
+};
 const string = primitive(Dartea_json.$$Json$isString, Dartea_json.$$Json$identity, "a STRING");
 const bool = primitive(Dartea_json.$$Json$isBool, Dartea_json.$$Json$identity, "a BOOL");
 const $$int = primitive(Dartea_json.$$Json$isInt, Dartea_json.$$Json$identity, "an INT");
 const $$float = primitive(Dartea_json.$$Json$isNumber, Dartea_json.$$Json$identity, "a FLOAT");
-const $$null = given$1 => Decoder(input$3 => {
+const $$null = given$1 => input$3 => {
   if (Dartea_json.$$Json$isNull(input$3)) {
     return Result.Ok(given$1);
   } else {
     return Result.Err(Failure("Expecting null", input$3));
   }
-});
-const map = (change, decoder$1) => Decoder(input$4 => {
+};
+const map = (change, decoder$1) => input$4 => {
   let $s1;
-  const decode$2 = decoder$1._0;
+  const decode$2 = decoder$1;
   $s1 = decode$2(input$4);
   return Result.map(change, $s1);
-});
-const map2 = (combine, first, second) => Decoder(input$5 => {
+};
+const map2 = (combine, first, second) => input$5 => {
   let $s2;
-  const decode$3 = first._0;
+  const decode$3 = first;
   $s2 = decode$3(input$5);
   switch ($s2.TAG) {
     case "Ok":
       const one = $s2._0;
       let $s3;
-      const decode$4 = second._0;
+      const decode$4 = second;
       $s3 = decode$4(input$5);
       return Result.map(Dartea_runtime.$$apply1(combine, one), $s3);
     case "Err":
       const error = $s2._0;
       return Result.Err(error);
   }
-});
+};
 const map3 = (combine$1, first$1, second$1, third) => map2((apply, given$2) => Dartea_runtime.$$apply1(apply, given$2), map2(combine$1, first$1, second$1), third);
-const andThen = (next, decoder$2) => Decoder(input$6 => {
+const andThen = (next, decoder$2) => input$6 => {
   let $s4;
-  const decode$5 = decoder$2._0;
+  const decode$5 = decoder$2;
   $s4 = decode$5(input$6);
   switch ($s4.TAG) {
     case "Ok":
       const given$3 = $s4._0;
       const $s5 = next(given$3);
-      const decode$6 = $s5._0;
+      const decode$6 = $s5;
       return decode$6(input$6);
     case "Err":
       const error$1 = $s4._0;
       return Result.Err(error$1);
   }
-});
-const field = (name, decoder$3) => Decoder(input$7 => {
+};
+const field = (name, decoder$3) => input$7 => {
   if (Dartea_json.$$Json$isObject(input$7) && Dartea_json.$$Json$hasField(name, input$7)) {
     let $s6;
-    const decode$7 = decoder$3._0;
+    const decode$7 = decoder$3;
     $s6 = decode$7(Dartea_json.$$Json$unsafeField(name, input$7));
     switch ($s6.TAG) {
       case "Ok":
@@ -101,9 +100,9 @@ const field = (name, decoder$3) => Decoder(input$7 => {
   } else {
     return Result.Err(Failure("Expecting an OBJECT with a field named `" + (name + "`"), input$7));
   }
-});
+};
 const at = (names, decoder$4) => List.foldr(field, decoder$4, names);
-const index = (wanted, decoder$5) => Decoder(input$8 => {
+const index = (wanted, decoder$5) => input$8 => {
   if (Basics.not(Dartea_json.$$Json$isArray(input$8))) {
     return Result.Err(Failure("Expecting an ARRAY", input$8));
   } else {
@@ -111,7 +110,7 @@ const index = (wanted, decoder$5) => Decoder(input$8 => {
       return Result.Err(Failure("Expecting a LONGER array. Need index " + ($$String.fromInt(wanted) + (" but only see " + ($$String.fromInt(Dartea_json.$$Json$length(input$8)) + " entries"))), input$8));
     } else {
       let $s7;
-      const decode$8 = decoder$5._0;
+      const decode$8 = decoder$5;
       $s7 = decode$8(Dartea_json.$$Json$unsafeIndex(wanted, input$8));
       switch ($s7.TAG) {
         case "Ok":
@@ -123,14 +122,14 @@ const index = (wanted, decoder$5) => Decoder(input$8 => {
       }
     }
   }
-});
+};
 const firstFailure = (decoder$6, input$9, at_, last, lastError) => {
   while (true) {
     if (at_ >= last) {
       return Result.Err(Index(last, lastError));
     } else {
       let $s8;
-      const decode$9 = decoder$6._0;
+      const decode$9 = decoder$6;
       $s8 = decode$9(Dartea_json.$$Json$unsafeIndex(at_, input$9));
       switch ($s8.TAG) {
         case "Ok":
@@ -158,7 +157,7 @@ const items = (decoder$7, input$10, at_$1, collected) => {
       return Result.Ok(collected);
     } else {
       let $s14;
-      const decode$10 = decoder$7._0;
+      const decode$10 = decoder$7;
       $s14 = decode$10(Dartea_json.$$Json$unsafeIndex(at_$1, input$10));
       switch ($s14.TAG) {
         case "Ok":
@@ -179,13 +178,13 @@ const items = (decoder$7, input$10, at_$1, collected) => {
     }
   }
 };
-const array = decoder$8 => Decoder(input$11 => {
+const array = decoder$8 => input$11 => {
   if (Dartea_json.$$Json$isArray(input$11)) {
     return Result.map($$Array.fromList, items(decoder$8, input$11, Dartea_json.$$Json$length(input$11) - 1, 0));
   } else {
     return Result.Err(Failure("Expecting an ARRAY", input$11));
   }
-});
+};
 const pairs = (decoder$9, input$12, keys, collected$1) => {
   while (true) {
     if (keys === 0) {
@@ -194,7 +193,7 @@ const pairs = (decoder$9, input$12, keys, collected$1) => {
       const key = keys.hd;
       const rest = keys.tl;
       let $s19;
-      const decode$11 = decoder$9._0;
+      const decode$11 = decoder$9;
       $s19 = decode$11(Dartea_json.$$Json$unsafeField(key, input$12));
       switch ($s19.TAG) {
         case "Ok":
@@ -215,21 +214,21 @@ const pairs = (decoder$9, input$12, keys, collected$1) => {
     }
   }
 };
-const keyValuePairs = decoder$10 => Decoder(input$13 => {
+const keyValuePairs = decoder$10 => input$13 => {
   if (Dartea_json.$$Json$isObject(input$13) && Basics.not(Dartea_json.$$Json$isArray(input$13))) {
     return pairs(decoder$10, input$13, Dartea_json.$$Json$keys(input$13), 0);
   } else {
     return Result.Err(Failure("Expecting an OBJECT", input$13));
   }
-});
+};
 const dict = decoder$11 => map(Dict.fromList, keyValuePairs(decoder$11));
-const list = decoder$12 => Decoder(input$14 => {
+const list = decoder$12 => input$14 => {
   if (Dartea_json.$$Json$isArray(input$14)) {
     return items(decoder$12, input$14, Dartea_json.$$Json$length(input$14) - 1, 0);
   } else {
     return Result.Err(Failure("Expecting a LIST", input$14));
   }
-});
+};
 const tried = (decoders, input$15, failures) => {
   while (true) {
     if (decoders === 0) {
@@ -238,7 +237,7 @@ const tried = (decoders, input$15, failures) => {
       const decoder$13 = decoders.hd;
       const rest$1 = decoders.tl;
       let $s24;
-      const decode$12 = decoder$13._0;
+      const decode$12 = decoder$13;
       $s24 = decode$12(input$15);
       switch ($s24.TAG) {
         case "Ok":
@@ -257,10 +256,10 @@ const tried = (decoders, input$15, failures) => {
     }
   }
 };
-const oneOf = decoders$1 => Decoder(input$16 => tried(decoders$1, input$16, 0));
-const maybe = decoder$14 => Decoder(input$17 => {
+const oneOf = decoders$1 => input$16 => tried(decoders$1, input$16, 0);
+const maybe = decoder$14 => input$17 => {
   let $s28;
-  const decode$13 = decoder$14._0;
+  const decode$13 = decoder$14;
   $s28 = decode$13(input$17);
   switch ($s28.TAG) {
     case "Ok":
@@ -269,10 +268,10 @@ const maybe = decoder$14 => Decoder(input$17 => {
     case "Err":
       return Result.Ok(Maybe.Nothing);
   }
-});
+};
 const nullable = decoder$15 => {
   const decoders$2 = { hd: $$null(Maybe.Nothing), tl: { hd: map(Maybe.Just, decoder$15), tl: 0 } };
-  return Decoder(input$18 => tried(decoders$2, input$18, 0));
+  return input$18 => tried(decoders$2, input$18, 0);
 };
 const errorToStringHelp = (error$8, context) => {
   while (true) {
@@ -358,16 +357,16 @@ const map7 = (func$3, one$4, other$3, third$4, fourth$3, fifth$2, sixth$1, seven
 const map8 = (func$4, one$5, other$4, third$5, fourth$4, fifth$3, sixth$2, seventh$1, eighth) => andThen(a$4 => map7(Dartea_runtime.$$apply1(func$4, a$4), other$4, third$5, fourth$4, fifth$3, sixth$2, seventh$1, eighth), one$5);
 const lazy = thunk => {
   const given$10 = null;
-  return andThen(thunk, Decoder($p0$1 => Result.Ok(given$10)));
+  return andThen(thunk, $p0$1 => Result.Ok(given$10));
 };
 const oneOrMoreHelp = (func$5, values) => {
   if (values === 0) {
-    return Decoder(input$19 => Result.Err(Failure("a ARRAY with at least ONE element", input$19)));
+    return input$19 => Result.Err(Failure("a ARRAY with at least ONE element", input$19));
   } else {
     const first$2 = values.hd;
     const rest$3 = values.tl;
     const given$11 = Dartea_runtime.$$apply2(func$5, first$2, rest$3);
-    return Decoder($p0$2 => Result.Ok(given$11));
+    return $p0$2 => Result.Ok(given$11);
   }
 };
 const oneOrMore = (func$6, decoder$16) => andThen($s40 => oneOrMoreHelp(func$6, $s40), list(decoder$16));

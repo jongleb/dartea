@@ -5,28 +5,26 @@ import * as List from "./List.mjs";
 import * as Maybe from "./Maybe.mjs";
 import * as $$String from "./String.mjs";
 import * as Url from "./Url.mjs";
-import * as Url$Parser$Internal from "./Url.Parser.Internal.mjs";
-const Parser = _0 => ({ _0: _0 });
 const slash = ($p0, $p1) => {
-  const parseBefore = $p0._0;
-  const parseAfter = $p1._0;
-  return Parser(state => List.concatMap(parseAfter, parseBefore(state)));
+  const parseBefore = $p0;
+  const parseAfter = $p1;
+  return state => List.concatMap(parseAfter, parseBefore(state));
 };
 const $$lt$slash$gt = (eta1, eta2) => slash(eta1, eta2);
 const State = ($a0, $a1, $a2, $a3, $a4) => ({ frag: $a3, params: $a2, unvisited: $a1, value: $a4, visited: $a0 });
 const query = $p0$1 => {
-  const queryParser = $p0$1._0;
-  return Parser($p0$2 => {
+  const queryParser = $p0$1;
+  return $p0$2 => {
   const value = $p0$2.value;
   const frag = $p0$2.frag;
   const params = $p0$2.params;
   const unvisited = $p0$2.unvisited;
   const visited = $p0$2.visited;
   return { hd: State(visited, unvisited, params, frag, Dartea_runtime.$$apply1(value, Dartea_runtime.$$apply1(queryParser, params))), tl: 0 };
-});
+};
 };
 const $$lt$question$gt = (eta1$1, eta2$1) => slash(eta1$1, query(eta2$1));
-const custom = (tipe, stringToSomething) => Parser($p0$3 => {
+const custom = (tipe, stringToSomething) => $p0$3 => {
   const value$1 = $p0$3.value;
   const frag$1 = $p0$3.frag;
   const params$1 = $p0$3.params;
@@ -45,10 +43,10 @@ const custom = (tipe, stringToSomething) => Parser($p0$3 => {
       return 0;
     }
   }
-});
+};
 const string = custom("STRING", Maybe.Just);
 const $$int = custom("NUMBER", $$String.toInt);
-const s = str => Parser($p0$4 => {
+const s = str => $p0$4 => {
   const value$2 = $p0$4.value;
   const frag$2 = $p0$4.frag;
   const params$2 = $p0$4.params;
@@ -65,7 +63,7 @@ const s = str => Parser($p0$4 => {
       return 0;
     }
   }
-});
+};
 const mapState = (func, $p1$1) => {
   const value$3 = $p1$1.value;
   const frag$3 = $p1$1.frag;
@@ -75,29 +73,29 @@ const mapState = (func, $p1$1) => {
   return State(visited$3, unvisited$3, params$3, frag$3, Dartea_runtime.$$apply1(func, value$3));
 };
 const map = (subValue, $p1$2) => {
-  const parseArg = $p1$2._0;
-  return Parser($p0$5 => {
+  const parseArg = $p1$2;
+  return $p0$5 => {
   const value$4 = $p0$5.value;
   const frag$4 = $p0$5.frag;
   const params$4 = $p0$5.params;
   const unvisited$4 = $p0$5.unvisited;
   const visited$4 = $p0$5.visited;
   return List.map($s2 => mapState(value$4, $s2), parseArg(State(visited$4, unvisited$4, params$4, frag$4, subValue)));
-});
 };
-const oneOf = parsers => Parser(state$1 => List.concatMap($p0$6 => {
-  const parser = $p0$6._0;
+};
+const oneOf = parsers => state$1 => List.concatMap($p0$6 => {
+  const parser = $p0$6;
   return parser(state$1);
-}, parsers));
-const top = Parser(state$2 => ({ hd: state$2, tl: 0 }));
-const fragment = toFrag => Parser($p0$7 => {
+}, parsers);
+const top = state$2 => ({ hd: state$2, tl: 0 });
+const fragment = toFrag => $p0$7 => {
   const value$5 = $p0$7.value;
   const frag$5 = $p0$7.frag;
   const params$5 = $p0$7.params;
   const unvisited$5 = $p0$7.unvisited;
   const visited$5 = $p0$7.visited;
   return { hd: State(visited$5, unvisited$5, params$5, frag$5, Dartea_runtime.$$apply1(value$5, Dartea_runtime.$$apply1(toFrag, frag$5))), tl: 0 };
-});
+};
 const getFirstMatch = states => {
   if (states === 0) {
     return Maybe.Nothing;
@@ -204,7 +202,7 @@ const prepareQuery = maybeQuery => {
   }
 };
 const parse = ($p0$8, url) => {
-  const parser$1 = $p0$8._0;
+  const parser$1 = $p0$8;
   return getFirstMatch(parser$1(State(0, preparePath(url.path), prepareQuery(url.query), url.fragment, Basics.identity)));
 };
 export { $$lt$slash$gt, $$lt$question$gt, custom, fragment, $$int, map, oneOf, parse, query, s, string, top };

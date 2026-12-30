@@ -64,6 +64,7 @@ module Helper = struct
     | Show_set [@rename "$$showSet"]
     | Show_array [@rename "$$showArray"]
     | Show_variant [@rename "$$showVariant"]
+    | Show_wrapper [@rename "$$showWrapper"]
     | Show_logger [@rename "$$showLogger"]
   [@@deriving enumerate, to_string]
 end

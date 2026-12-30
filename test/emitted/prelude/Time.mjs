@@ -12,7 +12,6 @@ const Thu = "Thu";
 const Fri = "Fri";
 const Sat = "Sat";
 const Sun = "Sun";
-const Posix = _0 => ({ _0: _0 });
 const Jan = "Jan";
 const Feb = "Feb";
 const Mar = "Mar";
@@ -25,10 +24,10 @@ const Sep = "Sep";
 const Oct = "Oct";
 const Nov = "Nov";
 const Dec = "Dec";
-const millisToPosix = eta1 => Posix(eta1);
+const millisToPosix = eta1 => eta1;
 const now = Task.map(millisToPosix, Dartea_browser.$$Time$now);
 const posixToMillis = $p0 => {
-  const millis = $p0._0;
+  const millis = $p0;
   return millis;
 };
 const utc = Zone(0, 0);
@@ -58,7 +57,7 @@ const toAdjustedMinutes = ($p0$1, time) => {
   const defaultOffset$1 = $p0$1._0;
   const eras$1 = $p0$1._1;
   let $s4;
-  const millis$1 = time._0;
+  const millis$1 = time;
   $s4 = millis$1;
   return toAdjustedMinutesHelp(defaultOffset$1, Basics.floor(Basics.toFloat($s4) / 60000), eras$1);
 };
@@ -127,17 +126,17 @@ const toHour = (zone$4, time$5) => Basics.modBy(24, Basics.floor(Basics.toFloat(
 const toMinute = (zone$5, time$6) => Basics.modBy(60, toAdjustedMinutes(zone$5, time$6));
 const toSecond = ($p0$2, time$7) => {
   let $s7;
-  const millis$2 = time$7._0;
+  const millis$2 = time$7;
   $s7 = millis$2;
   return Basics.modBy(60, Basics.floor(Basics.toFloat($s7) / 1000));
 };
 const toMillis = ($p0$3, time$8) => {
   let $s8;
-  const millis$3 = time$8._0;
+  const millis$3 = time$8;
   $s8 = millis$3;
   return Basics.modBy(1000, $s8);
 };
-const every = (interval, tagger) => Dartea_browser.$$Time$every(interval, millis$4 => Dartea_runtime.$$apply1(tagger, Posix(millis$4)));
+const every = (interval, tagger) => Dartea_browser.$$Time$every(interval, millis$4 => Dartea_runtime.$$apply1(tagger, millis$4));
 const customZone = (eta1$1, eta2) => Zone(eta1$1, eta2);
 const getZoneName = Dartea_browser.$$Time$getZoneName(Name, Offset);
 export { Apr, Aug, Dec, Feb, Fri, Jan, Jul, Jun, Mar, May, Mon, Name, Nov, Oct, Offset, Sat, Sep, Sun, Thu, Tue, Wed, customZone, every, getZoneName, here, millisToPosix, now, posixToMillis, toDay, toHour, toMillis, toMinute, toMonth, toSecond, toWeekday, toYear, utc };

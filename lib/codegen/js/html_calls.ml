@@ -107,7 +107,7 @@ let global_name (e : Expr.t) =
   | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _
   | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _
-  | Expr_cons _ | Expr_tuple _ ->
+  | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
       None
 
 let known (e : Expr.t) =
@@ -143,7 +143,7 @@ let literal_string (e : Expr.t) =
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_pattern _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _ | Expr_record_select _
   | Expr_record_empty | Expr_unit | Expr_lambda _ | Expr_char _ | Expr_int _
-  | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+  | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
       None
 
 let rec literal_list (e : Expr.t) =
@@ -155,7 +155,7 @@ let rec literal_list (e : Expr.t) =
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_apply _
   | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_lambda _
-  | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_tuple _ ->
+  | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_tuple _ | Expr_cast _ ->
       None
 
 

@@ -1,7 +1,6 @@
 import * as Basics from "./Basics.mjs";
 import * as Maybe from "./Maybe.mjs";
 import * as $$String from "./String.mjs";
-const Boxed = _0 => ({ _0: _0 });
 const add = (a, b) => a + b;
 const mul = (a$1, b$1) => a$1 * b$1;
 const inc = $s1 => add(1, $s1);
@@ -19,11 +18,10 @@ const $s6 = Maybe.Just(add);
 let $s7;
 if (typeof $s6 === "object") {
   const f$1 = $s6._0;
-  const $s8 = Boxed(mul);
-  let $s9;
-  const f$2 = $s8._0;
-  $s9 = f$2(1, 2);
-  $s7 = f$1(1, 2) + $s9;
+  let $s8;
+  const f$2 = mul;
+  $s8 = f$2(1, 2);
+  $s7 = f$1(1, 2) + $s8;
 } else {
   $s7 = 0;
 }

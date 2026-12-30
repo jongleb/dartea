@@ -53,9 +53,9 @@ Elm.Worker.init().ports.told.subscribe((words) => console.log(JSON.stringify(wor
 |};
        folder)
   in
-  fun source ->
+  fun sources ->
     let folder = Lazy.force folder in
-    Sample.written ~folder ~path:"src/Answers.elm" source;
+    List.iter (fun (name, source) -> Sample.written ~folder ~path:("src/" ^ name) source) sources;
     let here command = Printf.sprintf "cd %s && %s 2>&1" (Filename.quote folder) command in
     match output (here (Filename.quote elm ^ " make src/Worker.elm --output=elm.js")) with
     | Error report ->
@@ -68,10 +68,10 @@ Elm.Worker.init().ports.told.subscribe((words) => console.log(JSON.stringify(wor
              (Result.fold ~ok:Fun.id ~error:(Fun.const "crash")
                 (output (here "perl -e 'alarm 5; exec @ARGV' node run.js"))))
 
-let by_dartea source =
+let by_dartea sources =
   let outcome =
     Dartea.Compiler.compile_modules ~entry:None
-      (Project.Sources.of_list [ Node_runner.source "Answers.elm" source ])
+      (Project.Sources.of_list (List.map (fun (name, source) -> Node_runner.source name source) sources))
   in
   let warnings =
     List.concat_map (fun (linkable : Dartea.Compiler.linkable) -> linkable.warnings) outcome.modules
@@ -105,7 +105,8 @@ let count = Sample.setting "DARTEA_ELM_LAWS" ~default:40
 let agree ~elm ~name gen =
   let by_elm = by_elm ~elm in
   Test.make ~name ~count ~print:Fun.id gen (fun source ->
-      match (by_elm source, by_dartea source) with
+      let sources = [ ("Answers.elm", source) ] in
+      match (by_elm sources, by_dartea sources) with
       | Set_apart, _ | _, Set_apart | Refused _, Refused _ -> true
       | Printed one, Printed other when String.equal one other -> true
       | Printed one, Printed other -> Test.fail_reportf "elm prints:\n%s\ndartea prints:\n%s" one other

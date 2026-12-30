@@ -121,7 +121,7 @@ and emitted_arity env (e : O.Expr.t) : arity =
   | O.Expr.Expr_record_select _ | O.Expr.Expr_record_empty | O.Expr.Expr_unit
   | O.Expr.Expr_kernel _ | O.Expr.Expr_char _ | O.Expr.Expr_string _
   | O.Expr.Expr_int _ | O.Expr.Expr_float _ | O.Expr.Expr_list _
-  | O.Expr.Expr_cons _ | O.Expr.Expr_tuple _ ->
+  | O.Expr.Expr_cons _ | O.Expr.Expr_tuple _ | O.Expr.Expr_cast _ ->
       Lower.arity_of_type e.typ
 
 and callee_arity env (callee : O.Expr.t) : arity =
@@ -165,6 +165,7 @@ and emit_raw env (e : O.Expr.t) : J.stmt list * J.expr =
         Lower.lower_binary env ~operand:a.O.Expr.typ name ea eb
       in
       (sa @ sb @ bindings, lowered)
+  | O.Expr.Expr_cast held -> emit_value env held
   | O.Expr.Expr_constr { name; arguments } ->
       let ss, es = emit_values env arguments in
       (ss, Names.constructor_to_object env.Env.names name es)
@@ -400,7 +401,7 @@ and emit_call env (callee : O.Expr.t) args =
       | O.Expr.Expr_kernel (Kernel_unary _ | Kernel_binary _)
       | O.Expr.Expr_lambda _ | O.Expr.Expr_char _ | O.Expr.Expr_string _
       | O.Expr.Expr_int _ | O.Expr.Expr_float _ | O.Expr.Expr_list _
-      | O.Expr.Expr_cons _ | O.Expr.Expr_tuple _ ),
+      | O.Expr.Expr_cons _ | O.Expr.Expr_tuple _ | O.Expr.Expr_cast _ ),
       _ ) ->
       emit_generic env callee args
 
@@ -559,7 +560,7 @@ and emit_return env tc (e : O.Expr.t) : J.stmt list =
       | O.Expr.Expr_record_empty | O.Expr.Expr_unit | O.Expr.Expr_kernel _
       | O.Expr.Expr_lambda _ | O.Expr.Expr_char _ | O.Expr.Expr_string _
       | O.Expr.Expr_int _ | O.Expr.Expr_float _ | O.Expr.Expr_list _
-      | O.Expr.Expr_cons _ | O.Expr.Expr_tuple _ ->
+      | O.Expr.Expr_cons _ | O.Expr.Expr_tuple _ | O.Expr.Expr_cast _ ->
           let s, ev = emit_value env e in
           s @ [ J.Return (Some ev) ]
     end
@@ -577,6 +578,7 @@ and trivial_action (e : O.Expr.t) =
   | O.Expr.Expr_char _ | O.Expr.Expr_ident _ ->
       true
   | O.Expr.Expr_constr { arguments = []; _ } -> true
+  | O.Expr.Expr_cast held -> trivial_action held
   | O.Expr.Expr_constr _ | O.Expr.Expr_binop _ | O.Expr.Expr_let _ | O.Expr.Expr_let_group _
   | O.Expr.Expr_if_then_else _ | O.Expr.Expr_record _
   | O.Expr.Expr_record_update _ | O.Expr.Expr_apply _ | O.Expr.Expr_pattern _

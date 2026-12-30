@@ -23,6 +23,15 @@ module Typedecl = struct
            (fun ctor ->
              { ctor with payload = List.map (Type.substitute bindings) ctor.payload })
            decl.ctors)
+
+  let wrapper ctors =
+    match ctors with
+    | [ { id; payload = [ held ] } ] -> Some (id, held)
+    | [] | [ { payload = [] | _ :: _ :: _; _ } ] | _ :: _ :: _ -> None
+
+  let built (decl : t) =
+    if Option.is_some (wrapper decl.ctors) then []
+    else List.map (fun ctor -> (ctor.id, List.length ctor.payload)) decl.ctors
 end
 
 module Expr = struct
@@ -54,6 +63,7 @@ module Expr = struct
     | Expr_list of t list
     | Expr_cons of expr_cons
     | Expr_tuple of t list
+    | Expr_cast of t  (** A value of a type with one constructor and one field: the field itself. *)
   [@@deriving show]
 
   and expr_kernel =
@@ -109,7 +119,7 @@ module Expr = struct
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-    | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         None
 
   let record_extend_of e =
@@ -120,7 +130,7 @@ module Expr = struct
     | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_select _
     | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_lambda _ | Expr_char _
     | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _
-    | Expr_tuple _ ->
+    | Expr_tuple _ | Expr_cast _ ->
         None
 
   let lambda_of e =
@@ -131,7 +141,7 @@ module Expr = struct
     | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _
-    | Expr_cons _ | Expr_tuple _ ->
+    | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         None
 
   let spine expression =
@@ -143,7 +153,7 @@ module Expr = struct
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
       | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-      | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+      | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
           (e, arguments)
     in
     collect [] expression
@@ -193,6 +203,7 @@ module Expr = struct
       | Expr_list items -> Expr_list (List.map f items)
       | Expr_cons { head; tail } -> Expr_cons { head = f head; tail = f tail }
       | Expr_tuple items -> Expr_tuple (List.map f items)
+      | Expr_cast held -> Expr_cast (f held)
       | Expr_record_update { record; fields } ->
           Expr_record_update
             {
@@ -228,6 +239,7 @@ module Expr = struct
     | Expr_lambda { body; _ } -> [ body ]
     | Expr_list items | Expr_tuple items -> items
     | Expr_cons { head; tail } -> [ head; tail ]
+    | Expr_cast held -> [ held ]
     | Expr_record_update { record; fields } ->
         record :: List.map (fun (row : expr_record_row) -> row.value) fields
     | Expr_kernel (Kernel_unary { argument; _ }) -> [ argument ]
@@ -308,7 +320,7 @@ module Expr = struct
     | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_accessor _
     | Expr_access _ | Expr_record_extend _ | Expr_record_select _
     | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _ | Expr_string _
-    | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         map_children e ~f:(f ~binders:Names.empty)
 
   let scoped_children (e : t) : (Names.t * t) list =
@@ -334,7 +346,7 @@ module Expr = struct
     | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_accessor _
     | Expr_access _ | Expr_record_extend _ | Expr_record_select _
     | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _ | Expr_string _
-    | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         List.map (fun child -> (Names.empty, child)) (children e)
 
   let rec substitute_types bindings (e : t) : t =
@@ -366,7 +378,7 @@ module Expr = struct
       | Expr_accessor _ | Expr_access _ | Expr_record_extend _
       | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
       | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _
-      | Expr_cons _ | Expr_tuple _ ->
+      | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
           e.expr
     in
     { typ = Type.substitute bindings e.typ; expr }
@@ -393,7 +405,7 @@ module Expr = struct
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _ | Expr_list _
-    | Expr_cons _ | Expr_tuple _ ->
+    | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         below ()
 
   let rec references ?(through = whole) (e : t) : Names.t =
@@ -413,7 +425,7 @@ module Expr = struct
     | Expr_apply _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-    | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         inside
 
   let rec of_typed (e : Typed.Expr.t) : t =
@@ -626,7 +638,7 @@ module Expr = struct
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-    | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         e
 
   let rec merge_nested_lambdas (e : t) : t =
@@ -643,7 +655,7 @@ module Expr = struct
     | Expr_pattern _ | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
     | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-    | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         e
 end
 
@@ -705,7 +717,7 @@ module Declaration = struct
           | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty
           | Expr_unit | Expr_kernel (Kernel_unary _ | Kernel_binary _)
           | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _
-          | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ) )
+          | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ) )
       | _ :: _, _ ->
           0
     in

@@ -25,7 +25,7 @@ module Atom = struct
     | Expr_accessor _ | Expr_access _ | Expr_record_extend _
     | Expr_record_select _ | Expr_record_empty | Expr_unit
     | Expr_kernel (Kernel_value (Language _ | Port _) | Kernel_unary _ | Kernel_binary _)
-    | Expr_lambda _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_lambda _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         None
 
   let to_expr : t -> Optimized.Expr.expr = function
@@ -54,7 +54,7 @@ let rec is_pure (e : Optimized.Expr.t) : bool =
   | Expr_record _ | Expr_record_update _ | Expr_ident _ | Expr_accessor _
   | Expr_access _ | Expr_record_extend _ | Expr_record_select _
   | Expr_record_empty | Expr_unit | Expr_kernel _ | Expr_char _ | Expr_string _
-  | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+  | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
       List.for_all is_pure (Optimized.Expr.children e)
 
 let rec expression_size (e : Optimized.Expr.t) : int =
@@ -66,7 +66,7 @@ let rec expression_size (e : Optimized.Expr.t) : int =
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _
   | Expr_record_select _ | Expr_record_empty | Expr_unit | Expr_kernel _
   | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _ | Expr_float _
-  | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+  | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
       List.fold_left
         (fun acc child -> acc + expression_size child)
         1
@@ -342,7 +342,7 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
   let settles (case : Optimized.Expr.expr_pattern_case) =
     match case.expr.expr with
     | Expr_constr _ | Expr_int _ | Expr_string _ | Expr_char _ | Expr_float _
-    | Expr_unit | Expr_ident _ | Expr_tuple _ ->
+    | Expr_unit | Expr_ident _ | Expr_tuple _ | Expr_cast _ ->
         true
     | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _ | Expr_record _
     | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
@@ -620,7 +620,7 @@ let inline_calls ~(table : unfolding Data.Name.Map.t) ~(bound : Data.Name.Set.t)
   in
   inline ~bound e
 
-let optimize ~(imports : Import.t list) (decls : Typed.Declaration.t list) :
+let optimize ~(imports : Import.t list) ~typedecls (decls : Typed.Declaration.t list) :
     Optimized.Declaration.t list =
   let import_table =
     Data.Name.Map.of_list (List.concat_map Import.unfoldings imports)
@@ -652,3 +652,4 @@ let optimize ~(imports : Import.t list) (decls : Typed.Declaration.t list) :
     (fun d -> Optimized.Declaration.saturate (Optimized.Declaration.of_typed d))
     decls
   |> rounds ~remaining:3
+  |> List.map (Wrappers.erase typedecls)

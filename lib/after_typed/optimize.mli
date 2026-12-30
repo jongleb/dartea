@@ -9,5 +9,6 @@ end
 
 val optimize :
   imports:Import.t list ->
+  typedecls:Optimized.Typedecl.t list ->
   Typed.Declaration.t list ->
   Optimized.Declaration.t list

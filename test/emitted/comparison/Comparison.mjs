@@ -8,7 +8,6 @@ const Line = (_0, _1) => ({ TAG: "Line", _0: _0, _1: _1 });
 const Named = _0 => ({ TAG: "Named", _0: _0 });
 const Red = "Red";
 const Green = "Green";
-const Boxed = _0 => ({ _0: _0 });
 const $eq$List$number = (xs, ys) => {
   let left = xs;
   let right = ys;
@@ -74,15 +73,6 @@ const $eq$Shape = (a, b) => {
     default:
       return a._0 === b._0;
   }
-};
-const $eq$Boxed = (a, b) => {
-  if (!(typeof a === "object")) {
-    return a === b;
-  }
-  if (!(typeof b === "object")) {
-    return false;
-  }
-  return a._0 === b._0;
 };
 const $eq$Tree = (a, b) => {
   if (!(typeof a === "object")) {
@@ -187,7 +177,7 @@ const variants = $eq$Shape(Line(1, 2), Line(1, 2));
 const variantsDiffer = $eq$Shape(Line(1, 2), Line(1, 3));
 const variantsAcrossTags = $eq$Shape(Named("a"), Line(1, 2));
 const variantsNullary = $eq$Shape(Dot, Dot);
-const taggedOmitted = $eq$Boxed(Boxed(1.5), Boxed(1.5));
+const taggedOmitted = 1.5 === 1.5;
 const recursive = $eq$Tree(Node(Node(Leaf, 1, Leaf), 2, Leaf), Node(Node(Leaf, 1, Leaf), 2, Leaf));
 const recursiveDiffer = $eq$Tree(Node(Node(Leaf, 1, Leaf), 2, Leaf), Node(Node(Leaf, 9, Leaf), 2, Leaf));
 const maybes = $eq$Maybe$Maybe$number(Maybe.Just(1), Maybe.Just(1));

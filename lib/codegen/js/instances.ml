@@ -35,11 +35,6 @@ let variant_of instances (name : Data.Name.t) arguments =
 
 let carries_payload (ctor : O.Typedecl.ctor) = not (List.is_empty ctor.payload)
 
-let all_ctors_are_nullary instances (name : Data.Name.t) arguments =
-  match variant_of instances name arguments with
-  | None -> false
-  | Some ctors -> not (List.exists carries_payload ctors)
-
 let every_key keys =
   List.fold_right
     (fun key collected ->
@@ -85,18 +80,24 @@ let rec key (ty : O.Type.t) : string option =
       else None
   | O.Type.TFun _ | O.Type.TRowExtend _ | O.Type.TRowEmpty -> None
 
-let compared_in_place instances (operand : O.Type.t) =
-  match operand with
-  | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr | O.Type.TBool
-  | O.Type.TUnit ->
-      true
-  | O.Type.TVar variable -> is_numeric_variable variable
-  | O.Type.TCustom (name, arguments) ->
-      (not (is_list_type name))
-      && all_ctors_are_nullary instances name arguments
-  | O.Type.TFun _ | O.Type.TTup _ | O.Type.TRecord _ | O.Type.TRowExtend _
-  | O.Type.TRowEmpty ->
-      false
+let compared_in_place instances =
+  let rec within wrappers (operand : O.Type.t) =
+    match operand with
+    | O.Type.TInt | O.Type.TFloat | O.Type.TChar | O.Type.TStr | O.Type.TBool
+    | O.Type.TUnit ->
+        true
+    | O.Type.TVar variable -> is_numeric_variable variable
+    | O.Type.TCustom (name, _) when is_list_type name || Data.Name.Set.mem name wrappers -> false
+    | O.Type.TCustom (name, arguments) ->
+        Option.fold (variant_of instances name arguments) ~none:false ~some:(fun ctors ->
+            Option.fold (O.Typedecl.wrapper ctors)
+              ~none:(not (List.exists carries_payload ctors))
+              ~some:(fun (_, held) -> within (Data.Name.Set.add name wrappers) held))
+    | O.Type.TFun _ | O.Type.TTup _ | O.Type.TRecord _ | O.Type.TRowExtend _
+    | O.Type.TRowEmpty ->
+        false
+  in
+  within Data.Name.Set.empty
 
 let product_parts (ty : O.Type.t) =
   let at index subject = J.at_index subject index in
@@ -287,7 +288,9 @@ and equality_instance instances (operand : O.Type.t) =
   | O.Type.TCustom (name, arguments) ->
       Option.bind (variant_of instances name arguments) (fun ctors ->
           define_for instances Equality ~keyed_by:operand
-            (variant_equality instances ctors))
+            (Option.fold (O.Typedecl.wrapper ctors)
+               ~none:(variant_equality instances ctors)
+               ~some:(fun (_, held) -> wrapper_equality instances held)))
   | O.Type.TTup _ | O.Type.TRecord _ ->
       Option.bind (product_parts operand) (fun parts ->
           define_for instances Equality ~keyed_by:operand
@@ -381,6 +384,10 @@ and payload_equality instances (ctor : O.Typedecl.ctor) =
       (payload B)
   in
   conjunction (List.mapi compare ctor.payload)
+
+and wrapper_equality instances held () =
+  ( Runtime.Local.[ A; B ],
+    [ J.Return (Some (equality_of instances ~budget:expansion_budget held (Names.local A) (Names.local B))) ] )
 
 and variant_equality instances ctors () =
   let identical = J.binary J.StrictEqual (Names.local A) (Names.local B) in

@@ -22,6 +22,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
     | Expr_constr { name; arguments }, Expr_constr { name = other_name; arguments = other_arguments }
       ->
         Data.Name.equal name other_name && List.equal same_picker arguments other_arguments
+    | Expr_cast held, Expr_cast other_held -> same_picker held other_held
     | Expr_int number, Expr_int other_number -> Int.equal number other_number
     | Expr_string text, Expr_string other_text | Expr_char text, Expr_char other_text ->
         String.equal text other_text
@@ -29,7 +30,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
         | Expr_string _ | Expr_char _ | Expr_binop _ | Expr_let _ | Expr_let_group _
         | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_pattern _
         | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty | Expr_unit
-        | Expr_kernel _ | Expr_lambda _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ),
+        | Expr_kernel _ | Expr_lambda _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ),
         _ ) ->
         false
   in
@@ -51,7 +52,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
     | Expr_record_update _ | Expr_apply _ | Expr_ident _ | Expr_pattern _ | Expr_accessor _
     | Expr_access _ | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty
     | Expr_unit | Expr_kernel _ | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _
-    | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         Option.bind (Optimized.Expr.operator_application e) (fun (operator, left, right) ->
             sides operator left right)
   in
@@ -93,7 +94,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
       | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
       | Expr_access _ | Expr_record_extend _ | Expr_record_select _ | Expr_record_empty
       | Expr_unit | Expr_kernel _ | Expr_lambda _ | Expr_char _ | Expr_string _ | Expr_int _
-      | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+      | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
           None
     in
     let keyed (e : Optimized.Expr.t) =
@@ -113,7 +114,7 @@ let of_declaration ~declared ~(mapping : Blocks.mapping) (decl : Optimized.Decla
       | Expr_ident (Global _) | Expr_accessor _ | Expr_int _ | Expr_string _ | Expr_char _
       | Expr_float _ | Expr_unit ->
           Some []
-      | Expr_access { expr; _ } -> reached expr
+      | Expr_access { expr; _ } | Expr_cast expr -> reached expr
       | Expr_apply { fn; arg } -> all [ fn; arg ]
       | Expr_constr { arguments; _ } -> all arguments
       | Expr_binop { operands = left, right; _ } -> all [ left; right ]

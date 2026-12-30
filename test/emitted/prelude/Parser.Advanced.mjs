@@ -14,7 +14,6 @@ const Mandatory = "Mandatory";
 const Token = (_0, _1) => ({ _0: _0, _1: _1 });
 const Loop = _0 => ({ TAG: "Loop", _0: _0 });
 const Done = _0 => ({ TAG: "Done", _0: _0 });
-const Parser = _0 => ({ _0: _0 });
 const Good = (_0, _1, _2) => ({ TAG: "Good", _0: _0, _1: _1, _2: _2 });
 const Bad = (_0, _1) => ({ TAG: "Bad", _0: _0, _1: _1 });
 const NotNestable = "NotNestable";
@@ -23,9 +22,9 @@ const Empty = "Empty";
 const AddRight = (_0, _1) => ({ TAG: "AddRight", _0: _0, _1: _1 });
 const Append = (_0, _1) => ({ TAG: "Append", _0: _0, _1: _1 });
 const map2 = (func, $p1, $p2) => {
-  const parseA = $p1._0;
-  const parseB = $p2._0;
-  return Parser(s0 => {
+  const parseA = $p1;
+  const parseB = $p2;
+  return s0 => {
   const $s1 = parseA(s0);
   switch ($s1.TAG) {
     case "Bad":
@@ -49,7 +48,7 @@ const map2 = (func, $p1, $p2) => {
           return Good(p1 || p2$1, Dartea_runtime.$$apply2(func, a, b), s2);
       }
   }
-});
+};
 };
 const $$pipe$eq = (eta1, eta2) => map2(Basics.apL, eta1, eta2);
 const $$pipe$dot = (eta1$1, eta2$1) => map2(Basics.always, eta1$1, eta2$1);
@@ -79,7 +78,7 @@ const bagToList = (bag, list) => {
   }
 };
 const run = ($p0, src) => {
-  const parse = $p0._0;
+  const parse = $p0;
   const $s7 = parse({ col: 1, context: 0, indent: 1, offset: 0, row: 1, src: src });
   switch ($s7.TAG) {
     case "Good":
@@ -93,11 +92,11 @@ const run = ($p0, src) => {
 const DeadEnd = ($a0, $a1, $a2, $a3) => ({ col: $a1, contextStack: $a3, problem: $a2, row: $a0 });
 const fromState = (s, x$3) => AddRight(Empty, DeadEnd(s.row, s.col, x$3, s.context));
 const fromInfo = (row, col, x$4, context) => AddRight(Empty, DeadEnd(row, col, x$4, context));
-const succeed = a$1 => Parser(s$1 => Good(false, a$1, s$1));
-const problem = x$5 => Parser(s$2 => Bad(false, fromState(s$2, x$5)));
+const succeed = a$1 => s$1 => Good(false, a$1, s$1);
+const problem = x$5 => s$2 => Bad(false, fromState(s$2, x$5));
 const map = (func$1, $p1$1) => {
-  const parse$1 = $p1$1._0;
-  return Parser(s0$1 => {
+  const parse$1 = $p1$1;
+  return s0$1 => {
   const $s8 = parse$1(s0$1);
   switch ($s8.TAG) {
     case "Good":
@@ -110,11 +109,11 @@ const map = (func$1, $p1$1) => {
       const x$6 = $s8._1;
       return Bad(p$2, x$6);
   }
-});
+};
 };
 const andThen = (callback, $p1$2) => {
-  const parseA$1 = $p1$2._0;
-  return Parser(s0$2 => {
+  const parseA$1 = $p1$2;
+  return s0$2 => {
   const $s9 = parseA$1(s0$2);
   switch ($s9.TAG) {
     case "Bad":
@@ -126,7 +125,7 @@ const andThen = (callback, $p1$2) => {
       const a$3 = $s9._1;
       const s1$2 = $s9._2;
       const $s10 = callback(a$3);
-      const parseB$1 = $s10._0;
+      const parseB$1 = $s10;
       const $s11 = parseB$1(s1$2);
       switch ($s11.TAG) {
         case "Bad":
@@ -140,19 +139,19 @@ const andThen = (callback, $p1$2) => {
           return Good(p1$1 || p2$3, b$1, s2$1);
       }
   }
-});
 };
-const lazy = thunk => Parser(s$3 => {
+};
+const lazy = thunk => s$3 => {
   const $s12 = thunk(null);
-  const parse$2 = $s12._0;
+  const parse$2 = $s12;
   return parse$2(s$3);
-});
+};
 const oneOfHelp = (s0$3, bag$2, parsers) => {
   while (true) {
     if (parsers === 0) {
       return Bad(false, bag$2);
     } else {
-      const parse$3 = parsers.hd._0;
+      const parse$3 = parsers.hd;
       const remainingParsers = parsers.tl;
       const $s13 = parse$3(s0$3);
       switch ($s13.TAG) {
@@ -178,11 +177,11 @@ const oneOfHelp = (s0$3, bag$2, parsers) => {
     }
   }
 };
-const oneOf = parsers$1 => Parser(s$4 => oneOfHelp(s$4, Empty, parsers$1));
+const oneOf = parsers$1 => s$4 => oneOfHelp(s$4, Empty, parsers$1);
 const loopHelp = (p$5, state, callback$1, s0$4) => {
   while (true) {
     const $s17 = callback$1(state);
-    const parse$4 = $s17._0;
+    const parse$4 = $s17;
     const $s18 = parse$4(s0$4);
     switch ($s18.TAG) {
       case "Good":
@@ -212,10 +211,10 @@ const loopHelp = (p$5, state, callback$1, s0$4) => {
     }
   }
 };
-const loop = (state$1, callback$2) => Parser(s$5 => loopHelp(false, state$1, callback$2, s$5));
+const loop = (state$1, callback$2) => s$5 => loopHelp(false, state$1, callback$2, s$5);
 const backtrackable = $p0$1 => {
-  const parse$5 = $p0$1._0;
-  return Parser(s0$5 => {
+  const parse$5 = $p0$1;
+  return s0$5 => {
   const $s23 = parse$5(s0$5);
   switch ($s23.TAG) {
     case "Bad":
@@ -226,14 +225,14 @@ const backtrackable = $p0$1 => {
       const s1$4 = $s23._2;
       return Good(false, a$4, s1$4);
   }
-});
 };
-const commit = a$5 => Parser(s$6 => Good(true, a$5, s$6));
+};
+const commit = a$5 => s$6 => Good(true, a$5, s$6);
 const token = $p0$2 => {
   const str = $p0$2._0;
   const expecting = $p0$2._1;
   const progress = Basics.not($$String.isEmpty(str));
-  return Parser(s$7 => {
+  return s$7 => {
   const $s24 = Dartea_parser.$$Parser$isSubString(str, s$7.offset, s$7.row, s$7.col, s$7.src);
   const newOffset = $s24[0];
   const newRow = $s24[1];
@@ -243,14 +242,14 @@ const token = $p0$2 => {
   } else {
     return Good(progress, null, { col: newCol, context: s$7.context, indent: s$7.indent, offset: newOffset, row: newRow, src: s$7.src });
   }
-});
+};
 };
 const symbol = eta1$2 => token(eta1$2);
 const keyword = $p0$3 => {
   const kwd = $p0$3._0;
   const expecting$1 = $p0$3._1;
   const progress$1 = Basics.not($$String.isEmpty(kwd));
-  return Parser(s$8 => {
+  return s$8 => {
   const $s25 = Dartea_parser.$$Parser$isSubString(kwd, s$8.offset, s$8.row, s$8.col, s$8.src);
   const newOffset$1 = $s25[0];
   const newRow$1 = $s25[1];
@@ -260,7 +259,7 @@ const keyword = $p0$3 => {
   } else {
     return Good(progress$1, null, { col: newCol$1, context: s$8.context, indent: s$8.indent, offset: newOffset$1, row: newRow$1, src: s$8.src });
   }
-});
+};
 };
 const bumpOffset = (newOffset$2, s$9) => ({ col: s$9.col + (newOffset$2 - s$9.offset), context: s$9.context, indent: s$9.indent, offset: newOffset$2, row: s$9.row, src: s$9.src });
 const consumeExp = (offset, src$1) => {
@@ -330,7 +329,7 @@ const finalizeFloat = (invalid$1, expecting$2, intSettings, floatSettings, intPa
     }
   }
 };
-const number = c$1 => Parser(s$12 => {
+const number = c$1 => s$12 => {
   if (Dartea_parser.$$Parser$isAsciiCode(48, s$12.offset, s$12.src)) {
     const zeroOffset = s$12.offset + 1;
     const baseOffset = zeroOffset + 1;
@@ -350,19 +349,19 @@ const number = c$1 => Parser(s$12 => {
   } else {
     return finalizeFloat(c$1.invalid, c$1.expecting, c$1.int, c$1.float, Dartea_parser.$$Parser$consumeBase(10, s$12.offset, s$12.src), s$12);
   }
-});
+};
 const $$int = (expecting$3, invalid$2) => number({ binary: Result.Err(invalid$2), expecting: expecting$3, float: Result.Err(invalid$2), hex: Result.Err(invalid$2), int: Result.Ok(Basics.identity), invalid: invalid$2, octal: Result.Err(invalid$2) });
 const $$float = (expecting$4, invalid$3) => number({ binary: Result.Err(invalid$3), expecting: expecting$4, float: Result.Ok(Basics.identity), hex: Result.Err(invalid$3), int: Result.Ok(Basics.toFloat), invalid: invalid$3, octal: Result.Err(invalid$3) });
-const end = x$14 => Parser(s$13 => {
+const end = x$14 => s$13 => {
   if ($$String.length(s$13.src) === s$13.offset) {
     return Good(false, null, s$13);
   } else {
     return Bad(false, fromState(s$13, x$14));
   }
-});
+};
 const mapChompedString = (func$2, $p1$3) => {
-  const parse$6 = $p1$3._0;
-  return Parser(s0$6 => {
+  const parse$6 = $p1$3;
+  return s0$6 => {
   const $s27 = parse$6(s0$6);
   switch ($s27.TAG) {
     case "Bad":
@@ -375,10 +374,10 @@ const mapChompedString = (func$2, $p1$3) => {
       const s1$5 = $s27._2;
       return Good(p$7, Dartea_runtime.$$apply2(func$2, $$String.slice(s0$6.offset, s1$5.offset, s0$6.src), a$6), s1$5);
   }
-});
+};
 };
 const getChompedString = parser => mapChompedString(Basics.always, parser);
-const chompIf = (isGood, expecting$5) => Parser(s$14 => {
+const chompIf = (isGood, expecting$5) => s$14 => {
   const newOffset$4 = Dartea_parser.$$Parser$isSubChar(isGood, s$14.offset, s$14.src);
   if (newOffset$4 === Basics.negate(1)) {
     return Bad(false, fromState(s$14, expecting$5));
@@ -389,7 +388,7 @@ const chompIf = (isGood, expecting$5) => Parser(s$14 => {
       return Good(true, null, { col: s$14.col + 1, context: s$14.context, indent: s$14.indent, offset: newOffset$4, row: s$14.row, src: s$14.src });
     }
   }
-});
+};
 const chompWhileHelp = (isGood$1, offset$2, row$1, col$1, s0$7) => {
   while (true) {
     const newOffset$5 = Dartea_parser.$$Parser$isSubChar(isGood$1, offset$2, s0$7.src);
@@ -424,11 +423,11 @@ const chompWhileHelp = (isGood$1, offset$2, row$1, col$1, s0$7) => {
     }
   }
 };
-const chompWhile = isGood$2 => Parser(s$15 => chompWhileHelp(isGood$2, s$15.offset, s$15.row, s$15.col, s$15));
+const chompWhile = isGood$2 => s$15 => chompWhileHelp(isGood$2, s$15.offset, s$15.row, s$15.col, s$15);
 const chompUntil = $p0$4 => {
   const str$1 = $p0$4._0;
   const expecting$6 = $p0$4._1;
-  return Parser(s$16 => {
+  return s$16 => {
   const $s38 = Dartea_parser.$$Parser$findSubString(str$1, s$16.offset, s$16.row, s$16.col, s$16.src);
   const newOffset$6 = $s38[0];
   const newRow$2 = $s38[1];
@@ -438,21 +437,21 @@ const chompUntil = $p0$4 => {
   } else {
     return Good(s$16.offset < newOffset$6, null, { col: newCol$2, context: s$16.context, indent: s$16.indent, offset: newOffset$6, row: newRow$2, src: s$16.src });
   }
-});
 };
-const chompUntilEndOr = str$2 => Parser(s$17 => {
+};
+const chompUntilEndOr = str$2 => s$17 => {
   const $s39 = Dartea_parser.$$Parser$findSubString(str$2, s$17.offset, s$17.row, s$17.col, s$17.src);
   const newOffset$7 = $s39[0];
   const newRow$3 = $s39[1];
   const newCol$3 = $s39[2];
   const adjustedOffset = (newOffset$7 < 0) ? $$String.length(s$17.src) : newOffset$7;
   return Good(s$17.offset < adjustedOffset, null, { col: newCol$3, context: s$17.context, indent: s$17.indent, offset: adjustedOffset, row: newRow$3, src: s$17.src });
-});
+};
 const Located = ($a0$1, $a1$1, $a2$1) => ({ col: $a1$1, context: $a2$1, row: $a0$1 });
 const changeContext = (newContext, s$18) => ({ col: s$18.col, context: newContext, indent: s$18.indent, offset: s$18.offset, row: s$18.row, src: s$18.src });
 const inContext = (context$1, $p1$4) => {
-  const parse$7 = $p1$4._0;
-  return Parser(s0$8 => {
+  const parse$7 = $p1$4;
+  return s0$8 => {
   const $s40 = parse$7(changeContext({ hd: Located(s0$8.row, s0$8.col, context$1), tl: s0$8.context }, s0$8));
   switch ($s40.TAG) {
     case "Good":
@@ -464,13 +463,13 @@ const inContext = (context$1, $p1$4) => {
       const step$3 = $s40;
       return step$3;
   }
-});
 };
-const getIndent = Parser(s$19 => Good(false, s$19.indent, s$19));
+};
+const getIndent = s$19 => Good(false, s$19.indent, s$19);
 const changeIndent = (newIndent, s$20) => ({ col: s$20.col, context: s$20.context, indent: newIndent, offset: s$20.offset, row: s$20.row, src: s$20.src });
 const withIndent = (newIndent$1, $p1$5) => {
-  const parse$8 = $p1$5._0;
-  return Parser(s0$9 => {
+  const parse$8 = $p1$5;
+  return s0$9 => {
   const $s41 = parse$8(changeIndent(newIndent$1, s0$9));
   switch ($s41.TAG) {
     case "Good":
@@ -483,13 +482,13 @@ const withIndent = (newIndent$1, $p1$5) => {
       const x$16 = $s41._1;
       return Bad(p$10, x$16);
   }
-});
 };
-const getPosition = Parser(s$21 => Good(false, [s$21.row, s$21.col], s$21));
-const getRow = Parser(s$22 => Good(false, s$22.row, s$22));
-const getCol = Parser(s$23 => Good(false, s$23.col, s$23));
-const getOffset = Parser(s$24 => Good(false, s$24.offset, s$24));
-const getSource = Parser(s$25 => Good(false, s$25.src, s$25));
+};
+const getPosition = s$21 => Good(false, [s$21.row, s$21.col], s$21);
+const getRow = s$22 => Good(false, s$22.row, s$22);
+const getCol = s$23 => Good(false, s$23.col, s$23);
+const getOffset = s$24 => Good(false, s$24.offset, s$24);
+const getSource = s$25 => Good(false, s$25.src, s$25);
 const varHelp = (isGood$3, offset$3, row$2, col$2, src$3, indent, context$2) => {
   while (true) {
     const newOffset$8 = Dartea_parser.$$Parser$isSubChar(isGood$3, offset$3, src$3);
@@ -532,7 +531,7 @@ const varHelp = (isGood$3, offset$3, row$2, col$2, src$3, indent, context$2) => 
     }
   }
 };
-const variable = i => Parser(s$26 => {
+const variable = i => s$26 => {
   const firstOffset = Dartea_parser.$$Parser$isSubChar(i.start, s$26.offset, s$26.src);
   if (firstOffset === Basics.negate(1)) {
     return Bad(false, fromState(s$26, i.expecting));
@@ -545,22 +544,22 @@ const variable = i => Parser(s$26 => {
       return Good(true, name, s1$8);
     }
   }
-});
+};
 const revAlways = ($p0$5, b$2) => b$2;
 const sequenceEndForbidden = (ender, ws, parseItem, sep, revItems) => {
   const parsers$2 = { hd: map2(revAlways, sep, map2(revAlways, ws, map(item => Loop({ hd: item, tl: revItems }), parseItem))), tl: { hd: map($p0$6 => Done(List.reverse(revItems)), ender), tl: 0 } };
-  return map2(revAlways, ws, Parser(s$27 => oneOfHelp(s$27, Empty, parsers$2)));
+  return map2(revAlways, ws, s$27 => oneOfHelp(s$27, Empty, parsers$2));
 };
 const sequenceEndMandatory = (ws$1, parseItem$1, sep$1, revItems$1) => {
   const a$9 = null;
-  const parsers$3 = { hd: map(item$1 => Loop({ hd: item$1, tl: revItems$1 }), map2(Basics.always, parseItem$1, map2(Basics.always, ws$1, map2(Basics.always, sep$1, ws$1)))), tl: { hd: map($p0$7 => Done(List.reverse(revItems$1)), Parser(s$28 => Good(false, a$9, s$28))), tl: 0 } };
-  return Parser(s$29 => oneOfHelp(s$29, Empty, parsers$3));
+  const parsers$3 = { hd: map(item$1 => Loop({ hd: item$1, tl: revItems$1 }), map2(Basics.always, parseItem$1, map2(Basics.always, ws$1, map2(Basics.always, sep$1, ws$1)))), tl: { hd: map($p0$7 => Done(List.reverse(revItems$1)), s$28 => Good(false, a$9, s$28)), tl: 0 } };
+  return s$29 => oneOfHelp(s$29, Empty, parsers$3);
 };
 const sequenceEndOptional = (ender$1, ws$2, parseItem$2, sep$2, revItems$2) => {
   const parseEnd = map($p0$8 => Done(List.reverse(revItems$2)), ender$1);
   const parsers$5 = { hd: map(item$2 => Loop({ hd: item$2, tl: revItems$2 }), parseItem$2), tl: { hd: parseEnd, tl: 0 } };
-  const parsers$4 = { hd: map2(revAlways, sep$2, map2(revAlways, ws$2, Parser(s$30 => oneOfHelp(s$30, Empty, parsers$5)))), tl: { hd: parseEnd, tl: 0 } };
-  return map2(revAlways, ws$2, Parser(s$31 => oneOfHelp(s$31, Empty, parsers$4)));
+  const parsers$4 = { hd: map2(revAlways, sep$2, map2(revAlways, ws$2, s$30 => oneOfHelp(s$30, Empty, parsers$5))), tl: { hd: parseEnd, tl: 0 } };
+  return map2(revAlways, ws$2, s$31 => oneOfHelp(s$31, Empty, parsers$4));
 };
 const sequenceEnd = (ender$2, ws$3, parseItem$3, sep$3, trailing) => {
   const chompRest = item$3 => {
@@ -574,7 +573,7 @@ const sequenceEnd = (ender$2, ws$3, parseItem$3, sep$3, trailing) => {
   }
 };
   const parsers$6 = { hd: andThen(chompRest, parseItem$3), tl: { hd: map($p0$9 => 0, ender$2), tl: 0 } };
-  return Parser(s$32 => oneOfHelp(s$32, Empty, parsers$6));
+  return s$32 => oneOfHelp(s$32, Empty, parsers$6);
 };
 const sequence = i$1 => map2(revAlways, token(i$1.start), map2(revAlways, i$1.spaces, sequenceEnd(token(i$1.end), i$1.spaces, i$1.item, token(i$1.separator), i$1.trailing)));
 const spaces = chompWhile(c$2 => (c$2 === " ") || ((c$2 === "\n") || (c$2 === "\r")));
@@ -582,7 +581,7 @@ const lineComment = start => map2(Basics.always, token(start), chompUntilEndOr("
 const isChar = $$char => true;
 const nestableHelp = (isNotRelevant, open, close, expectingClose, nestLevel) => {
   const parsers$7 = { hd: (nestLevel === 1) ? close : andThen($p0$10 => nestableHelp(isNotRelevant, open, close, expectingClose, nestLevel - 1), close), tl: { hd: andThen($p0$11 => nestableHelp(isNotRelevant, open, close, expectingClose, nestLevel + 1), open), tl: { hd: andThen($p0$12 => nestableHelp(isNotRelevant, open, close, expectingClose, nestLevel), chompIf(isChar, expectingClose)), tl: 0 } } };
-  return map2(revAlways, chompWhile(isNotRelevant), Parser(s$33 => oneOfHelp(s$33, Empty, parsers$7)));
+  return map2(revAlways, chompWhile(isNotRelevant), s$33 => oneOfHelp(s$33, Empty, parsers$7));
 };
 const nestableComment = ($p0$13, $p1$6) => {
   const open$1 = $p0$13;

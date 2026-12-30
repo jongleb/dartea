@@ -81,7 +81,7 @@ const apR = (x$6, f$2) => Dartea_runtime.$$apply1(f$2, x$6);
 const apL = (f$3, x$7) => Dartea_runtime.$$apply1(f$3, x$7);
 const never = nvr => {
   while (true) {
-    const inner = nvr._0;
+    const inner = nvr;
     const $s1 = inner;
     nvr = $s1;
     continue;

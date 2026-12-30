@@ -191,10 +191,10 @@ module Make (B : BACKEND) = struct
         else None)
       compiled
 
-  let prepare ~imports (typed : Infer.Declarations.infer_result) =
+  let prepare ~imports ~typedecls (typed : Infer.Declarations.infer_result) =
     let declarations =
       match
-        After_typed.Optimize.optimize ~imports typed.declarations
+        After_typed.Optimize.optimize ~imports ~typedecls typed.declarations
         |> Optimized.Declaration.in_dependency_order
       with
       | Ok declarations -> declarations
@@ -213,7 +213,7 @@ module Make (B : BACKEND) = struct
             (Reporting.Name_error.Recursive_value { names = written })
     in
     ( declarations,
-      List.concat_map Canonical.Typedecl.arities (List.rev typed.typedecls),
+      List.concat_map Optimized.Typedecl.built (List.rev typedecls),
       Data.Name.Map.bindings (Canonical.Typedecl.siblings typed.typedecls) )
 
   let shape ~name ~params constructors =
@@ -264,7 +264,7 @@ module Make (B : BACKEND) = struct
     Canonicalization.Resolve_names.in_module ~platform_kernel ~dependencies
       module_
 
-  let exported_names (module_ : Canonical.Module.t)
+  let exported_names ~typedecls (module_ : Canonical.Module.t)
       (typed : Infer.Declarations.infer_result) =
     let open Canonical.Exports in
     let exports = of_module module_ in
@@ -281,7 +281,7 @@ module Make (B : BACKEND) = struct
           | Data.Name.Local ctor -> Names.add ctor acc
           | Data.Name.Global _ -> acc)
         Names.empty
-        (List.concat_map Canonical.Typedecl.arities typed.typedecls)
+        (List.concat_map Optimized.Typedecl.built typedecls)
     in
     Names.inter exports.terms (Names.union own_names own_constructors)
     |> Names.elements |> List.map Data.Name.local
@@ -749,10 +749,11 @@ module Make (B : BACKEND) = struct
       let typed = Infer.Declarations.infer_toplevel ~imports resolved in
       let* () = if List.is_empty typed.errors then Ok () else Error typed.errors in
       let own = Infer.Declarations.interface_of resolved typed in
+      let typedecls = shaped_types typed in
       let declarations, constructors, siblings =
-        prepare ~imports:(imports_of progress.output) typed
+        prepare ~imports:(imports_of progress.output) ~typedecls typed
       in
-      let exports = exported_names resolved typed in
+      let exports = exported_names ~typedecls resolved typed in
       let roots, entry =
         match entry with
         | Some demand when String.equal demand resolved.name ->
@@ -765,7 +766,7 @@ module Make (B : BACKEND) = struct
           arities = imported_arities imports;
           constructors;
           siblings;
-          typedecls = shaped_types typed;
+          typedecls;
           shapes = shapes_in resolved typed;
           exports;
           declarations = Optimized.Declaration.alive ~roots declarations;

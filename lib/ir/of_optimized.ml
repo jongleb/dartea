@@ -48,7 +48,7 @@ let record_spine expression =
     | O.Expr.Expr_unit | O.Expr.Expr_kernel _ | O.Expr.Expr_lambda _
     | O.Expr.Expr_char _ | O.Expr.Expr_string _ | O.Expr.Expr_int _
     | O.Expr.Expr_float _ | O.Expr.Expr_list _ | O.Expr.Expr_cons _
-    | O.Expr.Expr_tuple _ ->
+    | O.Expr.Expr_tuple _ | O.Expr.Expr_cast _ ->
         stop ()
   in
   walk [] expression
@@ -99,7 +99,7 @@ let name_atom ~locals (name : Data.Name.t) =
   | Data.Name.Local text when Text.mem text locals -> A_var text
   | Data.Name.Local _ | Data.Name.Global _ -> A_global name
 
-let immediate context ~locals (e : O.Expr.t) =
+let rec immediate context ~locals (e : O.Expr.t) =
   match e.expr with
   | O.Expr.Expr_int value -> Some (A_int value)
   | O.Expr.Expr_float value -> Some (A_float value)
@@ -108,6 +108,7 @@ let immediate context ~locals (e : O.Expr.t) =
   | O.Expr.Expr_unit -> Some A_unit
   | O.Expr.Expr_list [] -> Some A_nil
   | O.Expr.Expr_ident name -> Some (name_atom ~locals name)
+  | O.Expr.Expr_cast held -> immediate context ~locals held
   | O.Expr.Expr_constr { name; arguments = [] }
     when wanted_by_constructor context name = 0 ->
       Some (A_constant name)
@@ -210,6 +211,7 @@ let of_declaration context (source : O.Declaration.t) : declaration =
             emit k
               (B_access
                  { subject; step = Occ.Field (Data.Located.unwrap field) }))
+    | O.Expr.Expr_cast held -> normalize ~locals ~k held
     | O.Expr.Expr_constr { name; arguments } ->
         lower_construct ~locals ~k ~name arguments
     | O.Expr.Expr_binop { name; operands = left, right } ->

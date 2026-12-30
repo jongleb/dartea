@@ -66,7 +66,7 @@ let unwrapped (e : Expr.t) =
   | Expr_if_then_else _ | Expr_record _ | Expr_record_update _ | Expr_pattern _
   | Expr_accessor _ | Expr_access _ | Expr_record_extend _ | Expr_record_select _
   | Expr_record_empty | Expr_unit | Expr_lambda _ | Expr_char _ | Expr_string _
-  | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+  | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
       e
 
 let slot_of name key =
@@ -339,7 +339,7 @@ module Guard = struct
     | Expr_kernel _ | Expr_constr _ | Expr_binop _ | Expr_let _ | Expr_let_group _ | Expr_if_then_else _
     | Expr_record _ | Expr_record_update _ | Expr_apply _ | Expr_pattern _ | Expr_accessor _
     | Expr_access _ | Expr_record_extend _ | Expr_record_select _ | Expr_lambda _
-    | Expr_list _ | Expr_cons _ | Expr_tuple _ ->
+    | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         false
 
   type t = Always | Once | On of Reads.Read.t list
