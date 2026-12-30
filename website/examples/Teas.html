@@ -1,0 +1,22 @@
+<p style="position: sticky; top: 0; margin: 0; padding: 0.75rem 0; background: canvas; font-weight: 600"><output id="runs"></output></p>
+<div id="app"></div>
+<script>
+  let runs = 0;
+  const { log } = console;
+  console.log = (...values) => {
+    if (String(values[0]).startsWith("viewTea")) runs += 1;
+    log(...values);
+  };
+
+  const count = (when) =>
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        document.getElementById("runs").textContent = `${when}: viewTea ran ${runs.toLocaleString("en")} ${runs === 1 ? "time" : "times"}`;
+        runs = 0;
+      }),
+    );
+
+  addEventListener("click", ({ target }) => target.matches("button") && count("Last click"), true);
+  Dartea.Main.init({ node: document.getElementById("app") });
+  count("First render");
+</script>
