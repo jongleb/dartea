@@ -326,7 +326,7 @@ let wanted { kinds; questions } =
   String.concat "|" (List.concat_map answers questions)
 
 let sources program = [ ("Kinds.elm", kinds_source ~beside:nothing program.kinds); ("Answers.elm", answers_source program) ]
-let written program = String.concat "\n\n" (List.map snd (sources program))
+let written program = Dartea_test_elm_laws.shown (sources program)
 
 let law_answers ~name by =
   Test.make ~name ~count:(Sample.setting "DARTEA_WRAPPER_LAWS" ~default:40) ~print:written (gen_program ~contents:Anything) (fun program ->
@@ -422,6 +422,4 @@ let suite =
   Sample.seeded
     (law_answers ~name:"a wrapper means the same as any other type" Dartea_test_elm_laws.by_dartea
     :: law_a_wrapper_is_watched_by_its_value
-    :: Option.fold ~none:[]
-         ~some:(fun elm -> [ law_answers ~name:"Elm answers as this model does" (Dartea_test_elm_laws.by_elm ~elm) ])
-         (Sys.getenv_opt "DARTEA_ELM"))
+    :: Dartea_test_elm_laws.in_elm (fun by -> [ law_answers ~name:"Elm answers as this model does" by ]))

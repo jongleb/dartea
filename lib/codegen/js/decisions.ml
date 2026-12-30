@@ -91,9 +91,9 @@ type exit = Leaves | Falls_through
 
 let lower env root ~exit ~taken (plan : DS.t) (tree : DT.t) : J.stmt list =
   let fresh family index = Names.fresh env.Env.names (Runtime.Family.member family index) in
-  let shared = List.map (fun (id, node) -> (id, fresh Shared_branch id, node)) (DS.nodes plan) in
+  let labels = List.map (fun (id, _) -> (id, fresh Shared_branch id)) (DS.nodes plan) in
   let exit, taken, close =
-    match (exit, shared) with
+    match (exit, labels) with
     | Leaves, _ | Falls_through, [] -> (exit, taken, Fun.id)
     | Falls_through, _ :: _ ->
         let label = fresh Match_end 0 in
@@ -101,11 +101,9 @@ let lower env root ~exit ~taken (plan : DS.t) (tree : DT.t) : J.stmt list =
           (fun env action -> taken env action @ [ J.Break label ]),
           fun body -> [ J.Labeled { label; body } ] )
   in
-  let rec reached node =
-    match DS.id_of plan node with
-    | Some wanted -> List.filter_map (fun (id, label, _) -> if Int.equal id wanted then Some (J.Break label) else None) shared
-    | None -> written node
-  and written = function
+  let rec branch node =
+    match DS.id_of plan node with Some id -> [ J.Break (List.assoc id labels) ] | None -> whole node
+  and whole = function
     | DT.Fail -> match_failure
     | DT.Leaf { action; bindings } ->
         let env, bound =
@@ -117,20 +115,20 @@ let lower env root ~exit ~taken (plan : DS.t) (tree : DT.t) : J.stmt list =
         let plan = match exit with Leaves -> switch_plan env subject branches | Falls_through -> None in
         match plan with
         | Some (discriminant, (_ :: _ :: _ as cases)) ->
-            let case (literal, node) = { J.test = Some (J.Literal literal); consequent = reached node } in
-            let default_case node = { J.test = None; consequent = reached node } in
+            let case (literal, node) = { J.test = Some (J.Literal literal); consequent = branch node } in
+            let default_case node = { J.test = None; consequent = branch node } in
             let default = Option.to_list (Option.map default_case default) in
             [ J.Switch { discriminant; cases = List.map case cases @ default } ]
         | Some _ | None ->
             let rec chain = function
-              | [] -> Option.fold ~none:match_failure ~some:reached default
-              | [ (_, node) ] when Option.is_none default -> reached node
+              | [] -> Option.fold ~none:match_failure ~some:branch default
+              | [ (_, node) ] when Option.is_none default -> branch node
               | (test, node) :: rest ->
                   [
                     J.If
                       {
                         test = test_expr env subject test;
-                        consequent = reached node;
+                        consequent = branch node;
                         alternate = Some (chain rest);
                       };
                   ]
@@ -140,5 +138,5 @@ let lower env root ~exit ~taken (plan : DS.t) (tree : DT.t) : J.stmt list =
   in
   close
     (List.fold_right
-       (fun (_, label, node) inside -> J.Labeled { label; body = inside } :: written node)
-       shared (written tree))
+       (fun (id, node) inside -> J.Labeled { label = List.assoc id labels; body = inside } :: whole node)
+       (DS.nodes plan) (whole tree))

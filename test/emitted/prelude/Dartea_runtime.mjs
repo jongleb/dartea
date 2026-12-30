@@ -248,11 +248,7 @@ const $$showFunction = () => "<function>";
 const $$showInternals = () => "<internals>";
 const $$showItems = (items, show) => "[" + items.map((item) => show(item)).join(",") + "]";
 
-const $$showList = (show) => (value) => {
-  const items = [];
-  for (let rest = value; rest !== 0; rest = rest.tl) items.push(rest.hd);
-  return $$showItems(items, show);
-};
+const $$showList = (show) => (value) => $$showItems($$listItems(value), show);
 
 const $$showRecord = (shows) => (value) => {
   const fields = Object.keys(value)

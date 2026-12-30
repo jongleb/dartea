@@ -4,25 +4,22 @@ module Scope = Data.Name.Map
 
 type arity = O.Type.arity = Exactly of int | At_least of int
 
-let needs_temp_var = function
-  | J.Identifier _ | J.Literal _ -> false
-  | J.Binary _ | J.Unary _ | J.Call _ | J.New _ | J.Function _ | J.Arrow _
-  | J.Member _ | J.Conditional _ | J.Object _ | J.Array _ | J.Assignment _ ->
-      true
-
 let shared_operand env expression =
-  if needs_temp_var expression then
-    let name = Env.temp env in
-    ([ J.ConstDecl { name; init = expression } ], J.Identifier name)
-  else ([], expression)
-
-let rec worked_once env expression =
   match expression with
-  | J.Arrow _ | J.Function _ | J.Identifier _ | J.Literal _ -> ([], expression)
+  | J.Identifier _ | J.Literal _ -> ([], expression)
+  | J.Binary _ | J.Unary _ | J.Call _ | J.New _ | J.Function _ | J.Arrow _ | J.Member _ | J.Conditional _ | J.Object _
+  | J.Array _ | J.Assignment _ ->
+      let name = Env.temp env in
+      ([ J.ConstDecl { name; init = expression } ], J.Identifier name)
+
+let rec once env expression =
+  match expression with
+  | J.Arrow _ | J.Function _ -> ([], expression)
   | J.Member { object_; property; computed } ->
-      let once, object_ = worked_once env object_ in
-      (once, J.Member { object_; property; computed })
-  | J.Binary _ | J.Unary _ | J.Call _ | J.New _ | J.Conditional _ | J.Object _ | J.Array _ | J.Assignment _ ->
+      let bindings, object_ = once env object_ in
+      (bindings, J.Member { object_; property; computed })
+  | J.Identifier _ | J.Literal _ | J.Binary _ | J.Unary _ | J.Call _ | J.New _ | J.Conditional _ | J.Object _ | J.Array _
+  | J.Assignment _ ->
       shared_operand env expression
 
 let shared_operands env ~when_duplicated left right =

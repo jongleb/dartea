@@ -25,12 +25,11 @@ type home =
 
 let source home { name; signature; parameters; body } =
   let own = [ name ^ " : " ^ signature; name ^ " " ^ parameters ^ " =" ] @ List.map (( ^ ) "    ") body in
-  let indented = List.map (fun line -> if String.equal line "" then line else "        " ^ line) in
   let placed =
     match home with
     | Top -> own
     | Inside signature ->
-        [ "outer : " ^ signature; "outer given ="; "    let" ] @ indented own @ [ "    in"; "    given" ]
+        [ "outer : " ^ signature; "outer given ="; "    let" ] @ Sample.indented 8 own @ [ "    in"; "    given" ]
   in
   Printf.sprintf
     {|module Answers exposing (answers)

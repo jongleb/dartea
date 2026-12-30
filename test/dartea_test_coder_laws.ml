@@ -295,7 +295,7 @@ let suite =
   let count = Sample.setting "DARTEA_CODER_LAWS" ~default:40 in
   let law_a_value_comes_back =
     let sources = sources ~asked:Sound in
-    let print coder = String.concat "\n\n" (List.map snd (sources coder)) in
+    let print coder = Dartea_test_elm_laws.shown (sources coder) in
     Test.make ~name:"a value goes through its own encoder and decoder and comes back" ~count ~print gen_coder (fun coder ->
         Dartea_test_elm_laws.prints (wanted coder) (Dartea_test_elm_laws.by_dartea (sources coder)))
   in

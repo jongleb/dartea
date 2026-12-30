@@ -110,9 +110,13 @@ let prints wanted verdict =
   | Refused report -> Test.fail_reportf "refused:\n%s" report
   | Set_apart -> Test.fail_report "the compiler broke"
 
+let shown sources = String.concat "\n\n" (List.map snd sources)
+
+let in_elm laws = Option.fold ~none:[] ~some:(fun elm -> laws (by_elm ~elm)) (Sys.getenv_opt "DARTEA_ELM")
+
 let agree_on ~elm ~name ~count gen ~sources =
   let by_elm = by_elm ~elm in
-  let print program = String.concat "\n\n" (List.map snd (sources program)) in
+  let print program = shown (sources program) in
   Test.make ~name ~count ~print gen (fun program ->
       match (by_elm (sources program), by_dartea (sources program)) with
       | Set_apart, _ | _, Set_apart | Refused _, Refused _ -> true

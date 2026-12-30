@@ -260,10 +260,7 @@ and emit_group env (bindings : O.Expr.expr_let_binding Non_empty_list.t) =
       ~none:
         (let sv, ev = emit_value env' bound in
          sv @ [ J.ConstDecl { name; init = ev } ])
-      ~some:(fun ({ params; body } : O.Expr.expr_lambda) ->
-        let env_fn, param_names = bind_lambda_params env' params in
-        let tc = { fn = source binding; js = name; params = param_names; triggered = false } in
-        [ J.ConstDecl { name; init = emit_function env_fn tc body } ])
+      ~some:(fun lambda -> [ emit_named_function env' ~source:(source binding) ~name lambda ])
       (O.Expr.lambda_of bound)
   in
   (env', List.concat_map declare (List.rev named))
@@ -272,21 +269,10 @@ and emit_binding env (binding : O.Expr.expr_let_binding) =
   let src = Data.Name.local (Data.Located.unwrap binding.bind_body.name) in
   let env', name = Env.bind_one env src in
   let bound = binding.bind_body.body in
-  let recursive =
-    Data.Name.Set.mem src (O.Expr.free_variables ~bound:Data.Name.Set.empty bound)
-  in
   match bound.expr with
-  | O.Expr.Expr_lambda { params; body } ->
-      let env' = Env.with_local_arity env' src (Exactly (List.length params)) in
-      let init =
-        if recursive then begin
-          let env_fn, param_names = bind_lambda_params env' params in
-          let tc = { fn = src; js = name; params = param_names; triggered = false } in
-          emit_function env_fn tc body
-        end
-        else emit_lambda env' params body
-      in
-      (env', [ J.ConstDecl { name; init } ])
+  | O.Expr.Expr_lambda lambda ->
+      let env' = Env.with_local_arity env' src (Exactly (List.length lambda.params)) in
+      (env', [ emit_named_function env' ~source:src ~name lambda ])
   | _ ->
       let sv, ev = emit_value env' bound in
       let own =
@@ -316,11 +302,9 @@ and emit_record_update env typ (record : O.Expr.t) (fields : O.Expr.expr_record_
   | None -> (sr @ ss @ share, J.Object (J.Spread er :: members))
 
 and emit_scrutinee env (expr : O.Expr.t) : J.stmt list * J.expr * J.stmt list =
-  let s, e = emit_value env expr in
-  if Lower.needs_temp_var e then
-    let t = Env.temp env in
-    (s, J.Identifier t, [ J.ConstDecl { name = t; init = e } ])
-  else (s, e, [])
+  let statements, value = emit_value env expr in
+  let share, subject = Lower.shared_operand env value in
+  (statements, subject, share)
 
 and emit_port env (port : Data.Kernel.port) port_name (payload : O.Expr.t) =
   let sn, en = emit_value env port_name in
@@ -416,9 +400,9 @@ and apply env callee ~arity ~result_type ~statements ~arguments =
   let given_count = List.length arguments in
   if given_count = arity then (statements, J.call callee arguments)
   else if given_count < arity then
-    let callee_once, callee = Lower.worked_once env callee in
-    let arguments_once, arguments = fold_emit (Lower.worked_once env) arguments in
-    (statements @ callee_once @ arguments_once, Lower.closure_partial env callee arguments (arity - given_count))
+    let callee_bindings, callee = Lower.once env callee in
+    let bindings, arguments = fold_emit (Lower.once env) arguments in
+    (statements @ callee_bindings @ bindings, Lower.closure_partial env callee arguments (arity - given_count))
   else
     let first, extra = Lower.split_at arity arguments in
     let head_call = J.call callee first in
@@ -473,6 +457,10 @@ and bind_lambda_params env (params : O.Expr.expr_lambda_param list) =
 and emit_lambda env params body =
   let env, param_names = bind_lambda_params env params in
   J.arrow_of_body param_names (emit_return env None body)
+
+and emit_named_function env ~source ~name ({ params; body } : O.Expr.expr_lambda) =
+  let env, params = bind_lambda_params env params in
+  J.ConstDecl { name; init = emit_function env { fn = source; js = name; params; triggered = false } body }
 
 and emit_function env tc body =
   let stmts = emit_return env (Some tc) body in

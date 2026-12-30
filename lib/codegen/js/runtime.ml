@@ -33,6 +33,7 @@ module Helper = struct
     | Append [@rename "$$append"]
     | Equal [@rename "$$eq"]
     | Deep_equal [@rename "$$deepEqual"]
+    | List_pending [@rename "$$listPending"]
     | Compare [@rename "$$cmp"]
     | Mod_by [@rename "$$modBy"]
     | Char_to_code [@rename "$$charToCode"]

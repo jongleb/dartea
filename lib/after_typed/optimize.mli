@@ -9,7 +9,7 @@ end
 
 val optimize :
   imports:Import.t list ->
-  arities:Optimized.Expr.arities ->
+  arities:Shares.arities ->
   typedecls:Optimized.Typedecl.t list ->
   Typed.Declaration.t list ->
   Optimized.Declaration.t list

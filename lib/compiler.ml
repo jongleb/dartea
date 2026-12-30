@@ -153,7 +153,7 @@ module Make (B : BACKEND) = struct
     dependencies : Canonical.Module.t list;
     interfaces : Interface.t list;
     output : linkable list;
-    short_arities : Optimized.Expr.arities;
+    short : After_typed.Shares.arities;
     errors : Reporting.Error.t list;
     broken : Module_names.t;  (** Modules with errors of their own, or that import such a module. *)
     entry : Infer.Entry.t option;
@@ -282,14 +282,15 @@ module Make (B : BACKEND) = struct
     Names.inter exports.terms (Names.union own_names own_constructors)
     |> Names.elements |> List.map Data.Name.local
 
-  let imported_arities ~(arities : Optimized.Expr.arities) (imports : Interface.t list) =
-    List.concat_map
-      (fun (interface : Interface.t) ->
-        List.map
-          (fun (value : Interface.value) -> (value.name, Interface.arity value))
-          interface.values)
-      imports
-    @ Data.Name.Map.bindings arities
+  let imported_arities ~(short : After_typed.Shares.arities) ~references (imports : Interface.t list) =
+    let typed (interface : Interface.t) =
+      List.map (fun (value : Interface.value) -> (value.name, Interface.arity value)) interface.values
+    in
+    let exact name = Option.map (fun arity -> (name, arity)) (Data.Name.Map.find_opt name short) in
+    let exact = Data.Name.Map.of_list (List.filter_map exact (Data.Name.Set.elements references)) in
+    Data.Name.Map.of_list (List.concat_map typed imports)
+    |> Data.Name.Map.union (fun _ exact _ -> Some exact) exact
+    |> Data.Name.Map.bindings
 
   let imported_interfaces (module_ : Canonical.Module.t) interfaces =
     List.filter
@@ -749,11 +750,10 @@ module Make (B : BACKEND) = struct
       let typedecls = shaped_types typed in
       let constructors = List.concat_map Optimized.Typedecl.built (List.rev typedecls) in
       let siblings = Canonical.Typedecl.siblings typed.typedecls in
-      let declarations = prepare ~imports:(imports_of progress.output) ~arities:progress.short_arities ~typedecls typed in
+      let declarations = prepare ~imports:(imports_of progress.output) ~arities:progress.short ~typedecls typed in
       let global declaration =
         Data.Name.global ~module_name:resolved.name ~exported_name:(name_of_declaration declaration)
       in
-      let short = Optimized.Declaration.short_arities ~name:global declarations in
       let exports = exported_names ~constructors resolved typed in
       let roots, entry =
         match entry with
@@ -764,7 +764,8 @@ module Make (B : BACKEND) = struct
       let linkable_module =
         {
           module_name = resolved.name;
-          arities = imported_arities ~arities:progress.short_arities imports;
+          arities = imported_arities imports ~short:progress.short
+              ~references:(Optimized.Declaration.references_in_all declarations);
           constructors;
           siblings = Data.Name.Map.bindings siblings;
           typedecls;
@@ -783,7 +784,7 @@ module Make (B : BACKEND) = struct
             { own with type_aliases = Interface.known_aliases (own :: imports) }
             :: progress.interfaces;
           output = linkable_module :: progress.output;
-          short_arities = Data.Name.Map.union (fun _ _ latest -> Some latest) progress.short_arities short;
+          short = After_typed.Shares.learn ~name:global progress.short declarations;
           entry;
         }
     in
@@ -872,7 +873,7 @@ module Make (B : BACKEND) = struct
               dependencies = [];
               interfaces = [];
               output = [];
-              short_arities = Data.Name.Map.empty;
+              short = Data.Name.Map.empty;
               errors = [];
               broken = Module_names.empty;
               entry = None;

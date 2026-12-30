@@ -10,34 +10,28 @@ type road = Straight_to | Renamed | Wrapped | Wrapped_inside [@@deriving enumera
 
 (** How the prepared function is used. *)
 type use =
-  | Mapped of int
-  | Held_at_top of int
-  | Held_in_let of int
-  | In_record of int
-  | Composed of int
-  | Passed_on of int
-  | Chosen of int
-  | In_list of int
-  | Whole of int  (** Both arguments at once, every time. *)
+  | Mapped
+  | Held_at_top
+  | Held_in_let
+  | In_record
+  | Composed
+  | Passed_on
+  | Chosen
+  | In_list
+  | Whole  (** Both arguments at once, every time. *)
+[@@deriving enumerate]
 
-type part = { shape : shape; home : home; road : road; key : int; use : use }
+type part = { shape : shape; home : home; road : road; key : int; use : use; times : int }
 
 let gen_part =
-  let gen_use =
-    Gen.bind (Gen.int_range 0 5) (fun times ->
-        Gen.oneof_list
-          [
-            Mapped times; Held_at_top times; Held_in_let times; In_record times; Composed times; Passed_on times; Chosen times;
-            In_list times; Whole times;
-          ])
+  let whole shape (home, road) (key, times) use =
+    let home = match (home, use) with Inside, (Held_at_top | In_record) -> Here | _ -> home in
+    { shape; home; road; key; use; times }
   in
-  Gen.map3
-    (fun (shape, home, road) key use ->
-      match (home, use) with
-      | Inside, (Held_at_top _ | In_record _) -> { shape; home = Here; road; key; use }
-      | _ -> { shape; home; road; key; use })
-    (Gen.triple (Gen.oneof_list all_of_shape) (Gen.oneof_list all_of_home) (Gen.oneof_list all_of_road))
-    (Gen.int_range 0 9) gen_use
+  Gen.map4 whole (Gen.oneof_list all_of_shape)
+    (Gen.pair (Gen.oneof_list all_of_home) (Gen.oneof_list all_of_road))
+    (Gen.pair (Gen.int_range 0 9) (Gen.int_range 0 5))
+    (Gen.oneof_list all_of_use)
 
 let maker ~margin ~name shape =
   let body =
@@ -55,8 +49,7 @@ let maker ~margin ~name shape =
         ]
     | With_two_more -> [ "let"; "    ready = Debug.log \"made\" (key * 3)"; "in"; "(+) (ready + 0)" ]
   in
-  let line text = if String.equal text "" then "" else String.make margin ' ' ^ text in
-  String.concat "\n" (List.map line ((name ^ " key =") :: List.map (( ^ ) "    ") body))
+  String.concat "\n" (Sample.indented margin ((name ^ " key =") :: Sample.indented 4 body))
 
 let sources parts =
   let name at = Printf.sprintf "make%d" at in
@@ -71,25 +64,25 @@ let sources parts =
     | Wrapped_inside -> Printf.sprintf "(let way key = %s key in way %d)" (made part at) key
   in
   let numbers times = Printf.sprintf "(List.range 1 %d)" times in
-  let answer at ({ use; _ } as part) =
+  let answer at ({ use; times; _ } as part) =
     let made = called at part in
     match use with
-    | Mapped times -> Printf.sprintf "List.sum (List.map (%s) %s)" made (numbers times)
-    | Held_at_top times -> Printf.sprintf "List.sum (List.map top%d %s)" at (numbers times)
-    | Held_in_let times ->
+    | Mapped -> Printf.sprintf "List.sum (List.map (%s) %s)" made (numbers times)
+    | Held_at_top -> Printf.sprintf "List.sum (List.map top%d %s)" at (numbers times)
+    | Held_in_let ->
         Printf.sprintf "(let held = %s in List.foldl (\\item sum -> sum + held item) 0 %s)" made (numbers times)
-    | In_record times -> Printf.sprintf "List.sum (List.map top%d.make %s)" at (numbers times)
-    | Composed times -> Printf.sprintf "List.sum (List.map (%s >> (+) 1) %s)" made (numbers times)
-    | Passed_on times -> Printf.sprintf "through (%s) %d" made times
-    | Chosen times -> Printf.sprintf "List.sum (List.map (if model > 5 then identity else %s) %s)" made (numbers times)
-    | In_list times -> Printf.sprintf "List.sum (List.concatMap (\\f -> List.map f %s) [ %s, %s ])" (numbers times) made made
-    | Whole times -> Printf.sprintf "List.sum (List.map (\\item -> %s item) %s)" made (numbers times)
+    | In_record -> Printf.sprintf "List.sum (List.map top%d.make %s)" at (numbers times)
+    | Composed -> Printf.sprintf "List.sum (List.map (%s >> (+) 1) %s)" made (numbers times)
+    | Passed_on -> Printf.sprintf "through (%s) %d" made times
+    | Chosen -> Printf.sprintf "List.sum (List.map (if model > 5 then identity else %s) %s)" made (numbers times)
+    | In_list -> Printf.sprintf "List.sum (List.concatMap (\\f -> List.map f %s) [ %s, %s ])" (numbers times) made made
+    | Whole -> Printf.sprintf "List.sum (List.map (\\item -> %s item) %s)" made (numbers times)
   in
   let top at ({ use; _ } as part) =
     match use with
-    | Held_at_top _ -> Some (Printf.sprintf "top%d : Int -> Int\ntop%d =\n    %s" at at (called at part))
-    | In_record _ -> Some (Printf.sprintf "top%d : { make : Int -> Int }\ntop%d =\n    { make = %s }" at at (called at part))
-    | Mapped _ | Held_in_let _ | Composed _ | Passed_on _ | Chosen _ | In_list _ | Whole _ -> None
+    | Held_at_top -> Some (Printf.sprintf "top%d : Int -> Int\ntop%d =\n    %s" at at (called at part))
+    | In_record -> Some (Printf.sprintf "top%d : { make : Int -> Int }\ntop%d =\n    { make = %s }" at at (called at part))
+    | Mapped | Held_in_let | Composed | Passed_on | Chosen | In_list | Whole -> None
   in
   let makers wanted ~margin =
     List.concat
@@ -135,29 +128,28 @@ let sources parts =
 
 let rounds = 3
 
-let preparations { use; _ } =
+let preparations { use; times; _ } =
   match use with
-  | Held_at_top _ | In_record _ -> 1
-  | Mapped _ | Held_in_let _ | Composed _ | Passed_on _ | Chosen _ -> rounds
-  | In_list _ -> 2 * rounds
-  | Whole times -> times * rounds
+  | Held_at_top | In_record -> 1
+  | Mapped | Held_in_let | Composed | Passed_on | Chosen -> rounds
+  | In_list -> 2 * rounds
+  | Whole -> times * rounds
 
-let answer { key; use; _ } =
-  let sum times = (3 * key * times) + (times * (times + 1) / 2) in
+let answer { key; use; times; _ } =
+  let sum = (3 * key * times) + (times * (times + 1) / 2) in
   match use with
-  | Mapped times | Held_at_top times | Held_in_let times | In_record times | Passed_on times | Chosen times | Whole times -> sum times
-  | Composed times -> sum times + times
-  | In_list times -> 2 * sum times
+  | Mapped | Held_at_top | Held_in_let | In_record | Passed_on | Chosen | Whole -> sum
+  | Composed -> sum + times
+  | In_list -> 2 * sum
 
 let suite =
   let law name by =
     Test.make ~name ~count:(Sample.setting "DARTEA_SHARE_LAWS" ~default:40)
-      ~print:(fun parts -> String.concat "\n\n" (List.map snd (sources parts)))
+      ~print:(fun parts -> Dartea_test_elm_laws.shown (sources parts))
       (Gen.list_size (Gen.int_range 1 6) gen_part)
       (fun parts ->
         match (by (sources parts) : Dartea_test_elm_laws.verdict) with
-        | Refused report -> Test.fail_reportf "refused:\n%s" report
-        | Set_apart -> Test.fail_report "the compiler broke"
+        | (Refused _ | Set_apart) as failure -> Dartea_test_elm_laws.prints "" failure
         | Printed text ->
             let made, answers = List.partition (String.starts_with ~prefix:"made: ") (String.split_on_char '\n' text) in
             let wanted = List.fold_left (fun sum part -> sum + preparations part) 0 parts in
@@ -170,6 +162,4 @@ let suite =
   in
   Sample.seeded
     (law "what a function prepares before it returns a function is prepared once" Dartea_test_elm_laws.by_dartea
-    :: (Sys.getenv_opt "DARTEA_ELM"
-       |> Option.fold ~none:[] ~some:(fun elm ->
-              [ law "Elm prepares it as many times" (Dartea_test_elm_laws.by_elm ~elm) ])))
+    :: Dartea_test_elm_laws.in_elm (fun by -> [ law "Elm prepares it as many times" by ]))

@@ -1575,6 +1575,8 @@ console.log(steps.join(" | ") + " (heard " + heard + ", escaped " + escaped + ",
 
 let setting name ~default = Option.fold ~none:default ~some:int_of_string (Sys.getenv_opt name)
 
+let indented margin = List.map (fun line -> if String.equal line "" then line else String.make margin ' ' ^ line)
+
 let runs_of ~look =
   dom
   ^ Printf.sprintf
