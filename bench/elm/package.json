@@ -6,7 +6,7 @@
     "bench": "node measure.js"
   },
   "dependencies": {
-    "@dartea/cli": "0.3.16",
+    "@dartea/cli": "0.3.17",
     "elm": "0.19.1-6",
     "playwright-core": "1.57.0",
     "uglify-js": "3.19.3"

@@ -77,23 +77,23 @@ if (row.price !== tea.price) {
 
 | | Elm | Dartea |
 | --- | ---: | ---: |
-| Draw 30 vertices | 121 | 115 |
-| Move the mouse, 200 steps | 254 | 232 |
-| Select with a rectangle, 150 steps | 188 | 181 |
-| Drag a vertex, 150 steps | 144 | 148 |
-| Click 57 buttons | 35 | 36 |
+| Draw 30 vertices | 117 | 99 |
+| Move the mouse, 200 steps | 169 | 123 |
+| Select with a rectangle, 150 steps | 115 | 91 |
+| Drag a vertex, 150 steps | 81 | 66 |
+| Click 57 buttons | 27 | 20 |
 
-That is a tie: repeated runs of the same page differ by more than that. Kite's JavaScript is bigger with Dartea: 109 KB after gzip, against 82 KB with Elm.
+Dartea takes 16 to 27% less time. In every row its slowest run was faster than Elm's fastest. Kite's JavaScript is bigger with Dartea: 109 KB after gzip, against 82 KB with Elm.
 
 The list of teas from above is a much smaller program. JavaScript time for one click on a price, in milliseconds:
 
 | | Elm | Elm with `lazy` | Dartea |
 | --- | ---: | ---: | ---: |
-| One click, 1,000 teas | 0.30 | 0.16 | 0.10 |
+| One click, 1,000 teas | 0.87 | 0.40 | 0.22 |
 
-After that the browser still has to lay out and paint the page. That takes over a millisecond with either compiler, so you won't see the difference on one click.
+After that the browser still has to lay out and paint the page. That takes over a millisecond with either compiler, so you won't see the difference on one click. Times this short change a lot from one launch of the script to the next. The order has stayed the same.
 
-Elm is 0.19.1 with `--optimize` and uglify-js, Dartea is 0.3.16 with `--minify`. Medians of 9 runs in Chrome 159 on an Apple M5. [The script](https://github.com/jongleb/dartea/tree/main/bench/elm) builds and measures all of it.
+Elm is 0.19.1 with `--optimize` and uglify-js, Dartea is 0.3.17 with `--minify`. Medians of 9 runs in Chrome 159 on an Apple M5. [The script](https://github.com/jongleb/dartea/tree/main/bench/elm) builds and measures all of it.
 
 HTML that is put together at runtime, as in elm-ui, still goes through a virtual DOM.
 
