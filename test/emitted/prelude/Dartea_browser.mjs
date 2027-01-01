@@ -2,7 +2,11 @@ const $$items = function* (list) {
   for (let rest = list; rest !== 0; rest = rest.tl) yield rest.hd;
 };
 
-const $$toArray = (list) => [...$$items(list)];
+const $$toArray = (list) => {
+  const items = [];
+  for (let rest = list; rest !== 0; rest = rest.tl) items.push(rest.hd);
+  return items;
+};
 
 const $$VirtualDom$text = (text) => ({ TAG: "text", text });
 
