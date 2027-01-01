@@ -1,92 +1,113 @@
 <p align="center">
-  <a href="https://jongleb.github.io/dartea/">
-    <img alt="dartea. TEA, compiled for today's browser" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-banner.svg" width="100%">
-  </a>
+  <a href="https://jongleb.github.io/dartea/"><img alt="dartea" src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/dartea-banner.svg" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://jongleb.github.io/dartea/playground/"><b>Playground</b></a> ·
-  <a href="https://jongleb.github.io/dartea/guides/getting-started/"><b>Documentation</b></a> ·
-  <a href="https://jongleb.github.io/dartea/guides/examples/"><b>Examples</b></a> ·
-  <a href="https://www.npmjs.com/package/@dartea/cli"><b>npm</b></a>
+  <a href="https://jongleb.github.io/dartea/playground/">Playground</a> ·
+  <a href="https://jongleb.github.io/dartea/guides/getting-started/">Documentation</a> ·
+  <a href="https://www.npmjs.com/package/@dartea/cli">npm</a>
 </p>
 
-# dartea
+# Dartea
 
-**A compiler for TEA apps in Elm syntax.** TEA is The Elm Architecture: a model, an update and a view. Bring the app you have, dartea turns it into small, fast, modern JavaScript.
+Dartea is a full compiler, written from scratch in OCaml. It turns TEA apps written in Elm into JavaScript that changes the page directly, without rebuilding it in memory first.
 
-- **Your code stays as it is.** All of Elm syntax, the same types, the same friendly error messages.
-- **Your packages come along.** dartea reads `elm.json` and installs what it names.
-- **Your users get less work.** No virtual DOM, and code your app never reaches is left out.
+Here the state is a list of 1,000 teas. A click raises the price of one of them:
 
-## Type a letter, fill a hole
+```elm
+type alias Tea =
+    { name : String, price : Int }
 
-You type a name into a text box. With a virtual DOM, every letter makes the whole view again, even the list below that did not change. So you wrap the list in `lazy` or `memo`, and keep an eye on it from then on.
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed-narrow.svg">
-    <img alt="With dartea you can delete lazy. Someone types the name Mia above a list of three teas. From the same code without lazy, a virtual DOM makes the teas again 9 times and dartea 0 times: dartea leaves a hole in the page where model.name goes, and each letter drops into it." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/what-changed.svg" width="100%">
-  </picture>
-</p>
+type Msg
+    = Raise String
 
-dartea does not need that. While it compiles your `view`, it leaves a **hole** in the page for each value that can change. It knows which value goes into which hole, so a new letter drops straight in and the list is not touched. [How it works](https://jongleb.github.io/dartea/guides/how-it-works/)
 
-## Quick start
+update : Msg -> List Tea -> List Tea
+update (Raise name) teas =
+    List.map
+        (\tea ->
+            if tea.name == name then
+                { tea | price = tea.price + 1 }
+
+            else
+                tea
+        )
+        teas
+```
+
+The page shows each tea with its price on a button:
+
+```elm
+view : List Tea -> Html Msg
+view teas =
+    ul [] (List.map viewTea teas)
+
+
+viewTea : Tea -> Html Msg
+viewTea tea =
+    li []
+        [ text tea.name
+        , button [ onClick (Raise tea.name) ] [ text (String.fromInt tea.price) ]
+        ]
+```
+
+You click the price of Tea 501. Only that tea has changed, so how many times does `viewTea` run?
+
+<img alt="After a click on the price of Tea 501, Elm without lazy runs viewTea 1,000 times. Dartea runs it once." src="https://raw.githubusercontent.com/jongleb/dartea/main/website/public/brand/compile.svg" width="100%">
+
+Dartea turns `viewTea` into a check for each value it shows. This is the part for the price, with the names made readable:
+
+```js
+if (row.price !== tea.price) {
+  row.price = tea.price;
+  setText(row, String.fromInt(tea.price));
+}
+```
+
+**Thinking `lazy`? That's crazy.** Write `List.map (lazy viewTea) teas` and Elm runs `viewTea` once too. Dartea does it with the plain code above.
+
+`lazy` helps only while the other 999 teas are the same records in memory. If `update` makes new records with the same values, Elm builds all 1,000 rows again, with `lazy` or without. Dartea compares the names and prices.
+
+[Click through it in the playground](https://jongleb.github.io/dartea/playground/#example=teas): it counts the `viewTea` runs after each click.
+
+## Speed compared with Elm
+
+[Kite](https://github.com/erkal/kite) is an open source graph editor written in Elm. You draw vertices and edges, select them and drag them around. I built the same code with Elm and with Dartea and ran the same mouse and keyboard events on both pages. Milliseconds for the whole action:
+
+| | Elm | Dartea |
+| --- | ---: | ---: |
+| Draw 30 vertices | 121 | 115 |
+| Move the mouse, 200 steps | 254 | 232 |
+| Select with a rectangle, 150 steps | 188 | 181 |
+| Drag a vertex, 150 steps | 144 | 148 |
+| Click 57 buttons | 35 | 36 |
+
+That is a tie: repeated runs of the same page differ by more than that. Kite's JavaScript is bigger with Dartea: 109 KB after gzip, against 82 KB with Elm.
+
+The list of teas from above is a much smaller program. JavaScript time for one click on a price, in milliseconds:
+
+| | Elm | Elm with `lazy` | Dartea |
+| --- | ---: | ---: | ---: |
+| One click, 1,000 teas | 0.30 | 0.16 | 0.10 |
+
+After that the browser still has to lay out and paint the page. That takes over a millisecond with either compiler, so you won't see the difference on one click.
+
+Elm is 0.19.1 with `--optimize` and uglify-js, Dartea is 0.3.16 with `--minify`. Medians of 9 runs in Chrome 159 on an Apple M5. [The script](https://github.com/jongleb/dartea/tree/main/bench/elm) builds and measures all of it.
+
+HTML that is put together at runtime, as in elm-ui, still goes through a virtual DOM.
+
+## Use it in your project
+
+In a folder with `elm.json`:
 
 ```sh
 npm install --save-dev @dartea/cli
-npx dartea init
-npx dartea make src/Main.elm --output index.html
-```
-
-Open `index.html` in a browser. Binaries are published for macOS and for Linux with glibc, on x64 and arm64.
-
-`--output` decides what you get:
-
-| Output | Result |
-| --- | --- |
-| `index.html` | A page with the script inside |
-| `app.js` | A script, started with `Dartea.Main.init` |
-| a folder | One `.mjs` file per Elm module |
-
-Add `--minify` to a page or a script for production. All commands are in the [reference](https://jongleb.github.io/dartea/reference/cli/).
-
-## Bring your app
-
-In the folder with your `elm.json`:
-
-```sh
 npx dartea install
 npx dartea make src/Main.elm --output index.html
 ```
 
-We took 15 open source projects that Elm 0.19.1 builds and gave them to dartea unchanged. 14 build. The other one, `elm-spa-example`, needs `elm-explorations/markdown`. Some of the 14:
-
-| Project | What it is |
-| --- | --- |
-| [elm-todomvc](https://github.com/evancz/elm-todomvc) | The TodoMVC application |
-| [kite](https://github.com/erkal/kite) | An editor for graphs |
-| [elmboy](https://github.com/Malax/elmboy) | A Game Boy emulator |
-| [elm-ui](https://github.com/mdgriffith/elm-ui) | Layout and style without CSS |
-| [elm-playground](https://github.com/evancz/elm-playground) | Pictures, animations and games |
-| [list-extra](https://github.com/elm-community/list-extra) | More functions for lists |
-
-[The full list](https://jongleb.github.io/dartea/guides/coming-from-elm/#standard-library) goes package by package. New packages live [on npm](https://jongleb.github.io/dartea/guides/packages/).
-
-## Speed
-
-[js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), weighted geometric mean of slowdowns. Lower is better.
-
-| vanilla | Solid | Svelte | dartea | React |
-| ---: | ---: | ---: | ---: | ---: |
-| 1.01 | 1.12 | 1.15 | **1.24** | 1.49 |
-
-The official runner, the official programs, one Apple M5. The dartea program is the official Elm one, unchanged. Elm itself has 1.43 in the [published table](https://krausest.github.io/js-framework-benchmark/current.html), where dartea is not listed yet.
-
-Run it yourself with `sh bench/run.sh`. [Benchmarks](https://jongleb.github.io/dartea/guides/benchmarks/) has every number.
-
-## Build from source
+## Building it
 
 You need OCaml 5.4.
 
@@ -96,8 +117,6 @@ dune build
 dune test
 ```
 
-## Licence
+I wrote Dartea from scratch in OCaml. I started in 2023 to learn how compilers work. Since late 2025 I've used LLMs a lot, for code and docs.
 
-BSD 3-Clause. Parts of the standard library come from Elm's own packages by Evan Czaplicki; [LICENSE](LICENSE) lists every such file.
-
-dartea is an independent project, not part of the Elm project and not endorsed by it.
+BSD 3-Clause. Parts of the standard library come from Elm's own packages by Evan Czaplicki, see [LICENSE](https://github.com/jongleb/dartea/blob/main/LICENSE). Dartea is not part of the Elm project.
