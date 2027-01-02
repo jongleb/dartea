@@ -48,3 +48,11 @@
   (glob_files .models.objs/byte/*.cmt))
  (action
   (run ocaml-tla check .models.objs/byte/models__Keeps_check.cmt -I .models.objs/byte)))
+
+(rule
+ (alias runtest)
+ (enabled_if %{bin-available:ocaml-tla})
+ (deps
+  (glob_files .models.objs/byte/*.cmt))
+ (action
+  (run ocaml-tla check .models.objs/byte/models__Walls_check.cmt -I .models.objs/byte)))

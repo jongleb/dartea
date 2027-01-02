@@ -63,6 +63,13 @@ module Punct = struct
     | At [@rename "@"]
     | Hash [@rename "#"]
   [@@deriving enumerate, equal, to_string]
+
+  let assigns = function
+    | Assign | Assign_plus | Assign_minus | Assign_times | Assign_divide | Assign_modulo | Assign_power
+    | Assign_shift_left | Assign_shift_right | Assign_shift_right_zf | Assign_bit_and | Assign_bit_or
+    | Assign_bit_xor | Assign_and | Assign_or | Assign_nullish ->
+        true
+    | _ -> false
 end
 
 module Keyword = struct
