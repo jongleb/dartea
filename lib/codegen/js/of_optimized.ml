@@ -501,10 +501,18 @@ and self_tail_args env tc (e : O.Expr.t) : O.Expr.t list option =
 
 and loop_step env tc args =
   let ss, es = emit_values env args in
-  let temps = List.map (fun _ -> Env.temp env) es in
-  let bind = List.map2 (fun t v -> J.ConstDecl { name = t; init = v }) temps es in
-  let step = List.map2 (fun p t -> J.assign p (J.Identifier t)) tc.params temps in
-  ss @ bind @ step @ [ J.Continue ]
+  let stays (param, value) = match value with J.Identifier name -> String.equal name param | _ -> false in
+  let rec steps = function
+    | [] -> ([], [])
+    | (param, value) :: rest ->
+        let now, later = steps rest in
+        if J.references param (List.map (fun (_, value) -> J.ExprStmt value) rest) then
+          let temp = Env.temp env in
+          (J.ConstDecl { name = temp; init = value } :: now, J.assign param (J.Identifier temp) :: later)
+        else (J.assign param value :: now, later)
+  in
+  let now, later = steps (List.filter (fun step -> not (stays step)) (List.combine tc.params es)) in
+  ss @ now @ later @ [ J.Continue ]
 
 and tail_self_call env tc (e : O.Expr.t) : J.stmt list option =
   match tc with

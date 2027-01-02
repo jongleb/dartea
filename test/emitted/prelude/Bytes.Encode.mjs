@@ -90,17 +90,13 @@ const writeSequence = (builders, mb$1, offset$1) => {
     } else {
       const b = builders.hd;
       const bs$3 = builders.tl;
-      const $s1 = bs$3;
-      const $s2 = mb$1;
-      const $s3 = write(b, mb$1, offset$1);
-      builders = $s1;
-      mb$1 = $s2;
-      offset$1 = $s3;
+      builders = bs$3;
+      offset$1 = write(b, mb$1, offset$1);
       continue;
     }
   }
 };
-const encode = encoder => Dartea_bytes.$$Bytes$encode(getWidth(encoder), ($s4, $s5) => write(encoder, $s4, $s5));
+const encode = encoder => Dartea_bytes.$$Bytes$encode(getWidth(encoder), ($s1, $s2) => write(encoder, $s1, $s2));
 const signedInt8 = eta1 => I8(eta1);
 const signedInt16 = (eta1$1, eta2) => I16(eta1$1, eta2);
 const signedInt32 = (eta1$2, eta2$1) => I32(eta1$2, eta2$1);
@@ -119,10 +115,8 @@ const getWidths = (width, builders$1) => {
     } else {
       const b$1 = builders$1.hd;
       const bs$4 = builders$1.tl;
-      const $s6 = width + getWidth(b$1);
-      const $s7 = bs$4;
-      width = $s6;
-      builders$1 = $s7;
+      width = width + getWidth(b$1);
+      builders$1 = bs$4;
       continue;
     }
   }

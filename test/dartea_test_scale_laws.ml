@@ -927,15 +927,165 @@ answers _ =
     List.map (fun n -> string_of_int (built n)) [ 0; 5; 0; 5 ] |> String.concat " "
 end
 
+module Loop (Later : sig
+  val name : string
+
+  (** Which parameter a function for later holds, if there is such a function. *)
+  val gen : int Gen.t -> int option Gen.t
+end) : LAW = struct
+  let name = "a loop gives its parameters their next values all at once" ^ Later.name
+
+  type value =
+    | Stays
+    | Takes of int  (** What another parameter holds. *)
+    | Adds of int * int
+    | Takes_away_one of int
+
+  type step = { values : value list; keeps : int option  (** The parameter that a function for later holds. *) }
+  type t = { width : int; rounds : int; steps : step list }
+
+  let gen =
+    let gen_step width =
+      let at = Gen.int_range 0 width in
+      let value =
+        Gen.oneof
+          [
+            Gen.return Stays;
+            Gen.map (fun at -> Takes at) at;
+            Gen.map2 (fun one other -> Adds (one, other)) at at;
+            Gen.map (fun at -> Takes_away_one at) at;
+          ]
+      in
+      Gen.map2 (fun values keeps -> { values; keeps }) (Gen.list_size (Gen.return width) value) (Later.gen at)
+    in
+    Gen.bind (Gen.int_range 1 5) (fun width ->
+        Gen.map2
+          (fun rounds steps -> { width; rounds; steps })
+          (Gen.int_range 0 9)
+          (Gen.list_size (Gen.int_range 1 3) (gen_step width)))
+
+  let source { width; rounds; steps } =
+    let name at = if Int.equal at width then "left" else Printf.sprintf "x%d" at in
+    let names = List.init width name in
+    let value at = function
+      | Stays -> name at
+      | Takes other -> name other
+      | Adds (one, other) -> Printf.sprintf "(modBy 1009 (%s + 2 * %s))" (name one) (name other)
+      | Takes_away_one other -> Printf.sprintf "(%s - 1)" (name other)
+    in
+    let branch at { values; keeps } =
+      let later = Option.fold ~none:"later" ~some:(fun at -> Printf.sprintf "((\\n -> n + %s) :: later)" (name at)) keeps in
+      let pattern = if Int.equal at (List.length steps - 1) then "_" else string_of_int at in
+      Printf.sprintf "            %s ->\n                loop %s %s (left - 1)" pattern later
+        (String.concat " " (List.mapi value values))
+    in
+    Printf.sprintf
+      {|module Answers exposing (answers)
+
+
+loop : List (Int -> Int) -> %sInt -> String
+loop later %s left =
+    if left == 0 then
+        String.join " " (List.map String.fromInt ([ %s ] ++ List.map (\keep -> keep 1) later))
+
+    else
+        case modBy %d left of
+%s
+
+
+answers : Int -> String
+answers _ =
+    loop [] %s %d
+|}
+      (String.concat "" (List.map (fun _ -> "Int -> ") names))
+      (String.concat " " names) (String.concat ", " names) (List.length steps)
+      (String.concat "\n\n" (List.mapi branch steps))
+      (String.concat " " (List.init width string_of_int))
+      rounds
+
+  let answer { width; rounds; steps } =
+    let rec loop later held left =
+      if left = 0 then String.concat " " (List.map string_of_int (held @ List.map (( + ) 1) later))
+      else
+        let { values; keeps } = List.nth steps (left mod List.length steps) in
+        let read at = if Int.equal at width then left else List.nth held at in
+        let next at = function
+          | Stays -> read at
+          | Takes other -> read other
+          | Adds (one, other) -> modulo (read one + (2 * read other)) 1009
+          | Takes_away_one other -> read other - 1
+        in
+        loop (Option.to_list (Option.map read keeps) @ later) (List.mapi next values) (left - 1)
+    in
+    loop [] (List.init width Fun.id) rounds
+end
+
+module Plain_loop = Loop (struct
+  let name = ""
+  let gen _ = Gen.return None
+end)
+
+module Loop_with_functions = Loop (struct
+  let name = ", and a function made in a round keeps what it saw"
+  let gen at = Gen.option at
+end)
+
+module Choices : LAW = struct
+  let name = "choices that stand one after another answer as they are written"
+
+  type t = { branches : int; given : int; choices : (int * int) list }
+
+  let gen =
+    Gen.map3
+      (fun branches given choices -> { branches; given; choices })
+      (Gen.int_range 2 4) (Gen.int_range 0 5)
+      (Gen.list_size (Gen.int_range 8 16) (Gen.pair (Gen.int_range 0 9) (Gen.int_range 0 9)))
+
+  let source { branches; given; choices } =
+    let choice at (one, other) =
+      let branch number =
+        let pattern = if Int.equal number (branches - 1) then "_" else string_of_int number in
+        Printf.sprintf "                %s ->\n                    ( %d, given + %d )" pattern (one + number) (other * number)
+      in
+      Printf.sprintf "        ( a%d, b%d ) =\n            case given of\n%s" at at
+        (String.concat "\n\n" (List.init branches branch))
+    in
+    Printf.sprintf
+      {|module Answers exposing (answers)
+
+
+chosen : Int -> String
+chosen given =
+    let
+%s
+    in
+    String.join " " (List.map String.fromInt [ %s ])
+
+
+answers : Int -> String
+answers _ =
+    chosen %d
+|}
+      (String.concat "\n\n" (List.mapi choice choices))
+      (String.concat ", " (List.mapi (fun at _ -> Printf.sprintf "a%d, b%d" at at) choices))
+      given
+
+  let answer { branches; given; choices } =
+    let number = Int.min given (branches - 1) in
+    List.concat_map (fun (one, other) -> [ one + number; given + (other * number) ]) choices
+    |> List.map string_of_int |> String.concat " "
+end
+
 let suite =
   let law ?(where = "") by (module Law : LAW) =
     Test.make ~name:(Law.name ^ where) ~count:(Sample.setting "DARTEA_SCALE_LAWS" ~default:30) ~print:Law.source Law.gen (fun program ->
         Dartea_test_elm_laws.prints (Law.answer program) (by [ ("Answers.elm", Law.source program) ]))
   in
   let shared : (module LAW) list =
-    [ (module Arrays); (module Walk); (module Growth); (module Web); (module Journey); (module Digits) ]
+    [ (module Arrays); (module Walk); (module Growth); (module Web); (module Journey); (module Digits); (module Plain_loop); (module Choices) ]
   in
   Sample.seeded
     (law Dartea_test_elm_laws.by_dartea ~where:", where Elm loops forever" (module Chain)
+     :: law Dartea_test_elm_laws.by_dartea ~where:", where Elm's sees a later round" (module Loop_with_functions)
      :: List.map (law Dartea_test_elm_laws.by_dartea) shared
     @ Dartea_test_elm_laws.in_elm (fun by -> List.map (law by ~where:", in Elm") shared))

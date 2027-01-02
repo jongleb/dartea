@@ -111,8 +111,7 @@ const getFirstMatch = states => {
           }
         }
       }
-      const $s4 = rest$2;
-      states = $s4;
+      states = rest$2;
       continue;
     }
   }
@@ -137,11 +136,11 @@ const removeFinalEmpty = segments => {
   }
 };
 const preparePath = path => {
-  const $s5 = $$String.split("/", path);
+  const $s4 = $$String.split("/", path);
   $dt0$1: {
-    if ($s5 !== 0) {
-      if ($s5.hd === "") {
-        const segments$1 = $s5.tl;
+    if ($s4 !== 0) {
+      if ($s4.hd === "") {
+        const segments$1 = $s4.tl;
         return removeFinalEmpty(segments$1);
       } else {
         break $dt0$1;
@@ -150,7 +149,7 @@ const preparePath = path => {
       break $dt0$1;
     }
   }
-  const segments$2 = $s5;
+  const segments$2 = $s4;
   return removeFinalEmpty(segments$2);
 };
 const addToParametersHelp = (value$6, maybeList) => {
@@ -162,23 +161,23 @@ const addToParametersHelp = (value$6, maybeList) => {
   }
 };
 const addParam = (segment$2, dict) => {
-  const $s6 = $$String.split("=", segment$2);
-  if ($s6 !== 0) {
-    if ($s6.tl !== 0) {
-      if ($s6.tl.tl === 0) {
-        const rawValue = $s6.tl.hd;
-        const rawKey = $s6.hd;
-        const $s7 = Url.percentDecode(rawKey);
-        if ($s7 === "Nothing") {
+  const $s5 = $$String.split("=", segment$2);
+  if ($s5 !== 0) {
+    if ($s5.tl !== 0) {
+      if ($s5.tl.tl === 0) {
+        const rawValue = $s5.tl.hd;
+        const rawKey = $s5.hd;
+        const $s6 = Url.percentDecode(rawKey);
+        if ($s6 === "Nothing") {
           return dict;
         } else {
-          const key = $s7._0;
-          const $s8 = Url.percentDecode(rawValue);
-          if ($s8 === "Nothing") {
+          const key = $s6._0;
+          const $s7 = Url.percentDecode(rawValue);
+          if ($s7 === "Nothing") {
             return dict;
           } else {
-            const value$7 = $s8._0;
-            return Dict.update(key, $s9 => addToParametersHelp(value$7, $s9), dict);
+            const value$7 = $s7._0;
+            return Dict.update(key, $s8 => addToParametersHelp(value$7, $s8), dict);
           }
         }
       } else {

@@ -73,9 +73,8 @@ const gcd = (a$6, b$7) => {
       }
     } else {
       const $s1 = b$7;
-      const $s2 = rem(a$6, b$7);
+      b$7 = rem(a$6, b$7);
       a$6 = $s1;
-      b$7 = $s2;
       continue;
     }
   }
@@ -103,12 +102,10 @@ const fib = n$3 => {
     if (i === 0) {
       return a$8;
     } else {
-      const $s3 = i - 1;
-      const $s4 = b$9;
-      const $s5 = a$8 + b$9;
-      i = $s3;
-      a$8 = $s4;
-      b$9 = $s5;
+      i = i - 1;
+      const $s2 = b$9;
+      b$9 = a$8 + b$9;
+      a$8 = $s2;
       continue;
     }
   }
@@ -142,10 +139,9 @@ const reverseInt = n$7 => {
     if (m === 0) {
       return acc;
     } else {
-      const $s6 = (m / 10) | 0;
-      const $s7 = (acc * 10) + rem(m, 10);
-      m = $s6;
-      acc = $s7;
+      const $s3 = (m / 10) | 0;
+      acc = (acc * 10) + rem(m, 10);
+      m = $s3;
       continue;
     }
   }
@@ -162,8 +158,7 @@ const isPrime = n$9 => {
       if (rem(n$9, d$1) === 0) {
         return false;
       } else {
-        const $s8 = d$1 + 1;
-        d$1 = $s8;
+        d$1 = d$1 + 1;
         continue;
       }
     }
@@ -182,16 +177,12 @@ const collatzSteps = n$10 => {
       return acc$1;
     } else {
       if (rem(m$1, 2) === 0) {
-        const $s11 = (m$1 / 2) | 0;
-        const $s12 = acc$1 + 1;
-        m$1 = $s11;
-        acc$1 = $s12;
+        m$1 = (m$1 / 2) | 0;
+        acc$1 = acc$1 + 1;
         continue;
       } else {
-        const $s9 = (3 * m$1) + 1;
-        const $s10 = acc$1 + 1;
-        m$1 = $s9;
-        acc$1 = $s10;
+        m$1 = (3 * m$1) + 1;
+        acc$1 = acc$1 + 1;
         continue;
       }
     }
@@ -205,16 +196,13 @@ const ack = (m$2, n$11) => {
       return n$11 + 1;
     } else {
       if (n$11 === 0) {
-        const $s15 = m$2 - 1;
-        const $s16 = 1;
-        m$2 = $s15;
-        n$11 = $s16;
+        m$2 = m$2 - 1;
+        n$11 = 1;
         continue;
       } else {
-        const $s13 = m$2 - 1;
-        const $s14 = ack(m$2, n$11 - 1);
-        m$2 = $s13;
-        n$11 = $s14;
+        const $s4 = m$2 - 1;
+        n$11 = ack(m$2, n$11 - 1);
+        m$2 = $s4;
         continue;
       }
     }
@@ -225,14 +213,9 @@ const foldRange = (lo$1, hi$1, step, acc$2) => {
     if (lo$1 > hi$1) {
       return acc$2;
     } else {
-      const $s17 = lo$1 + 1;
-      const $s18 = hi$1;
-      const $s19 = step;
-      const $s20 = Dartea_runtime.$$apply2(step, lo$1, acc$2);
-      lo$1 = $s17;
-      hi$1 = $s18;
-      step = $s19;
-      acc$2 = $s20;
+      const $s5 = lo$1 + 1;
+      acc$2 = Dartea_runtime.$$apply2(step, lo$1, acc$2);
+      lo$1 = $s5;
       continue;
     }
   }
@@ -337,13 +320,13 @@ const $$eval = e$1 => {
     case "Div":
       const a$16 = e$1._0;
       const b$16 = e$1._1;
-      const $s21 = $$eval(b$16);
-      if (typeof $s21 === "object") {
-        const v$7 = $s21._0;
+      const $s6 = $$eval(b$16);
+      if (typeof $s6 === "object") {
+        const v$7 = $s6._0;
         const y$4 = v$7;
-        const $s22 = $$eval(a$16);
-        if (typeof $s22 === "object") {
-          const v$8 = $s22._0;
+        const $s7 = $$eval(a$16);
+        if (typeof $s7 === "object") {
+          const v$8 = $s7._0;
           return safeDiv(v$8, y$4);
         } else {
           return Maybe.Nothing;
@@ -443,20 +426,20 @@ const simplify = e$5 => {
     case "Add":
       const a$32 = e$5._0;
       const b$29 = e$5._1;
-      const $s23 = [simplify(a$32), simplify(b$29)];
+      const $s8 = [simplify(a$32), simplify(b$29)];
       $dt0: {
-        if ($s23[0].TAG === "Lit") {
-          if ($s23[0]._0 === 0) {
-            const sb = $s23[1];
+        if ($s8[0].TAG === "Lit") {
+          if ($s8[0]._0 === 0) {
+            const sb = $s8[1];
             return sb;
           } else {
-            if ($s23[1].TAG === "Lit") {
-              if ($s23[1]._0 === 0) {
-                const sa$1 = $s23[0];
+            if ($s8[1].TAG === "Lit") {
+              if ($s8[1]._0 === 0) {
+                const sa$1 = $s8[0];
                 return sa$1;
               } else {
-                const y$5 = $s23[1]._0;
-                const x$11 = $s23[0]._0;
+                const y$5 = $s8[1]._0;
+                const x$11 = $s8[0]._0;
                 return Lit(x$11 + y$5);
               }
             } else {
@@ -464,9 +447,9 @@ const simplify = e$5 => {
             }
           }
         } else {
-          if ($s23[1].TAG === "Lit") {
-            if ($s23[1]._0 === 0) {
-              const sa = $s23[0];
+          if ($s8[1].TAG === "Lit") {
+            if ($s8[1]._0 === 0) {
+              const sa = $s8[0];
               return sa;
             } else {
               break $dt0;
@@ -476,46 +459,46 @@ const simplify = e$5 => {
           }
         }
       }
-      const sb$1 = $s23[1];
-      const sa$2 = $s23[0];
+      const sb$1 = $s8[1];
+      const sa$2 = $s8[0];
       return Add(sa$2, sb$1);
     case "Mul":
       const a$33 = e$5._0;
       const b$30 = e$5._1;
-      const $s24 = [simplify(a$33), simplify(b$30)];
+      const $s9 = [simplify(a$33), simplify(b$30)];
       $dt0$1: {
         $dt1: {
-          if ($s24[0].TAG === "Lit") {
-            switch ($s24[0]._0) {
+          if ($s9[0].TAG === "Lit") {
+            switch ($s9[0]._0) {
               case 0:
                 return Lit(0);
               case 1:
-                if ($s24[1].TAG === "Lit") {
-                  switch ($s24[1]._0) {
+                if ($s9[1].TAG === "Lit") {
+                  switch ($s9[1]._0) {
                     case 0:
                       break $dt0$1;
                     case 1:
-                      const sb$4 = $s24[1];
+                      const sb$4 = $s9[1];
                       return sb$4;
                     default:
-                      const sb$3 = $s24[1];
+                      const sb$3 = $s9[1];
                       return sb$3;
                   }
                 } else {
-                  const sb$2 = $s24[1];
+                  const sb$2 = $s9[1];
                   return sb$2;
                 }
               default:
-                if ($s24[1].TAG === "Lit") {
-                  switch ($s24[1]._0) {
+                if ($s9[1].TAG === "Lit") {
+                  switch ($s9[1]._0) {
                     case 0:
                       break $dt0$1;
                     case 1:
-                      const sa$4 = $s24[0];
+                      const sa$4 = $s9[0];
                       return sa$4;
                     default:
-                      const y$6 = $s24[1]._0;
-                      const x$12 = $s24[0]._0;
+                      const y$6 = $s9[1]._0;
+                      const x$12 = $s9[0]._0;
                       return Lit(x$12 * y$6);
                   }
                 } else {
@@ -523,12 +506,12 @@ const simplify = e$5 => {
                 }
             }
           } else {
-            if ($s24[1].TAG === "Lit") {
-              switch ($s24[1]._0) {
+            if ($s9[1].TAG === "Lit") {
+              switch ($s9[1]._0) {
                 case 0:
                   break $dt0$1;
                 case 1:
-                  const sa$3 = $s24[0];
+                  const sa$3 = $s9[0];
                   return sa$3;
                 default:
                   break $dt1;
@@ -538,43 +521,43 @@ const simplify = e$5 => {
             }
           }
         }
-        const sb$5 = $s24[1];
-        const sa$5 = $s24[0];
+        const sb$5 = $s9[1];
+        const sa$5 = $s9[0];
         return Mul(sa$5, sb$5);
       }
       return Lit(0);
     case "Sub":
       const a$34 = e$5._0;
       const b$31 = e$5._1;
-      const $s25 = [simplify(a$34), simplify(b$31)];
-      if ($s25[1].TAG === "Lit") {
-        if ($s25[1]._0 === 0) {
-          const sa$8 = $s25[0];
+      const $s10 = [simplify(a$34), simplify(b$31)];
+      if ($s10[1].TAG === "Lit") {
+        if ($s10[1]._0 === 0) {
+          const sa$8 = $s10[0];
           return sa$8;
         } else {
-          if ($s25[0].TAG === "Lit") {
-            const y$7 = $s25[1]._0;
-            const x$13 = $s25[0]._0;
+          if ($s10[0].TAG === "Lit") {
+            const y$7 = $s10[1]._0;
+            const x$13 = $s10[0]._0;
             return Lit(x$13 - y$7);
           } else {
-            const sa$7 = $s25[0];
-            const sb$7 = $s25[1];
+            const sa$7 = $s10[0];
+            const sb$7 = $s10[1];
             return Sub(sa$7, sb$7);
           }
         }
       } else {
-        const sb$6 = $s25[1];
-        const sa$6 = $s25[0];
+        const sb$6 = $s10[1];
+        const sa$6 = $s10[0];
         return Sub(sa$6, sb$6);
       }
     case "Neg":
       const a$35 = e$5._0;
-      const $s26 = simplify(a$35);
-      if ($s26.TAG === "Lit") {
-        const x$14 = $s26._0;
+      const $s11 = simplify(a$35);
+      if ($s11.TAG === "Lit") {
+        const x$14 = $s11._0;
         return Lit(0 - x$14);
       } else {
-        const sa$9 = $s26;
+        const sa$9 = $s11;
         return Neg(sa$9);
       }
     case "Div":
@@ -702,8 +685,8 @@ const lrange = (lo$2, hi$2) => {
   if (lo$2 > hi$2) {
     return nil;
   } else {
-    const $s27 = lrange(lo$2 + 1, hi$2);
-    return ($s28, $s29) => cons(lo$2, $s27, $s28, $s29);
+    const $s12 = lrange(lo$2 + 1, hi$2);
+    return ($s13, $s14) => cons(lo$2, $s12, $s13, $s14);
   }
 };
 const ljoin = (sep, xs$8) => Dartea_runtime.$$apply2(xs$8, (x$28, acc$11) => {
@@ -713,14 +696,14 @@ const ljoin = (sep, xs$8) => Dartea_runtime.$$apply2(xs$8, (x$28, acc$11) => {
     return x$28 + (sep + acc$11);
   }
 }, "");
-const lshow = xs$9 => "[" + (ljoin(", ", ($s30, $s31) => lmap($$String.fromInt, xs$9, $s30, $s31)) + "]");
+const lshow = xs$9 => "[" + (ljoin(", ", ($s15, $s16) => lmap($$String.fromInt, xs$9, $s15, $s16)) + "]");
 const primesTo = n$19 => {
-  const $s32 = lrange(2, n$19);
-  return ($s33, $s34) => lfilter(isPrime, $s32, $s33, $s34);
+  const $s17 = lrange(2, n$19);
+  return ($s18, $s19) => lfilter(isPrime, $s17, $s18, $s19);
 };
 const squares = n$20 => {
-  const $s35 = lrange(1, n$20);
-  return ($s36, $s37) => lmap(x$29 => x$29 * x$29, $s35, $s36, $s37);
+  const $s20 = lrange(1, n$20);
+  return ($s21, $s22) => lmap(x$29 => x$29 * x$29, $s20, $s21, $s22);
 };
 const fizzbuzz = n$21 => {
   if (rem(n$21, 15) === 0) {
@@ -738,53 +721,53 @@ const fizzbuzz = n$21 => {
   }
 };
 const fizzbuzzTo = n$22 => {
-  const $s38 = lrange(1, n$22);
-  return ljoin(" ", ($s39, $s40) => lmap(fizzbuzz, $s38, $s39, $s40));
+  const $s23 = lrange(1, n$22);
+  return ljoin(" ", ($s24, $s25) => lmap(fizzbuzz, $s23, $s24, $s25));
 };
 const polyTest = Tuple.pair(Tuple.pair(Basics.identity(1), Basics.identity("str")), Tuple.pair(Basics.always(true, "x"), Basics.always("y", 42)));
 const line = (label, value) => label + (" = " + value);
-const $s41 = "palindrome 12321" + (" = " + $$String.fromInt(reverseInt(12321)));
-const $s44 = "sumDigits 987654" + (" = " + $$String.fromInt(sumDigits(987654)));
-const $s47 = "ack 2 3" + (" = " + $$String.fromInt(ack(2, 3)));
-const $s50 = "primes<100" + (" = " + $$String.fromInt(countPrimes(100)));
-const $s53 = "collatz 27" + (" = " + $$String.fromInt(collatzSteps(27)));
-const $s56 = "2^16" + (" = " + $$String.fromInt(powFast(2, 16)));
-const $s59 = "gcd 462 1071" + (" = " + $$String.fromInt(gcd(462, 1071)));
-const $s62 = "fact 10" + (" = " + $$String.fromInt(fact(10)));
-const $s65 = "fib 25" + (" = " + $$String.fromInt(fib(25)));
-const report = ljoin("; ", ($s66, $s67) => cons($s65, ($s63, $s64) => cons($s62, ($s60, $s61) => cons($s59, ($s57, $s58) => cons($s56, ($s54, $s55) => cons($s53, ($s51, $s52) => cons($s50, ($s48, $s49) => cons($s47, ($s45, $s46) => cons($s44, ($s42, $s43) => cons($s41, nil, $s42, $s43), $s45, $s46), $s48, $s49), $s51, $s52), $s54, $s55), $s57, $s58), $s60, $s61), $s63, $s64), $s66, $s67));
-const $s68 = $$eval(expr1);
-let $s69;
-if (typeof $s68 === "object") {
-  const v$14 = $s68._0;
-  $s69 = v$14;
+const $s26 = "palindrome 12321" + (" = " + $$String.fromInt(reverseInt(12321)));
+const $s29 = "sumDigits 987654" + (" = " + $$String.fromInt(sumDigits(987654)));
+const $s32 = "ack 2 3" + (" = " + $$String.fromInt(ack(2, 3)));
+const $s35 = "primes<100" + (" = " + $$String.fromInt(countPrimes(100)));
+const $s38 = "collatz 27" + (" = " + $$String.fromInt(collatzSteps(27)));
+const $s41 = "2^16" + (" = " + $$String.fromInt(powFast(2, 16)));
+const $s44 = "gcd 462 1071" + (" = " + $$String.fromInt(gcd(462, 1071)));
+const $s47 = "fact 10" + (" = " + $$String.fromInt(fact(10)));
+const $s50 = "fib 25" + (" = " + $$String.fromInt(fib(25)));
+const report = ljoin("; ", ($s51, $s52) => cons($s50, ($s48, $s49) => cons($s47, ($s45, $s46) => cons($s44, ($s42, $s43) => cons($s41, ($s39, $s40) => cons($s38, ($s36, $s37) => cons($s35, ($s33, $s34) => cons($s32, ($s30, $s31) => cons($s29, ($s27, $s28) => cons($s26, nil, $s27, $s28), $s30, $s31), $s33, $s34), $s36, $s37), $s39, $s40), $s42, $s43), $s45, $s46), $s48, $s49), $s51, $s52));
+const $s53 = $$eval(expr1);
+let $s54;
+if (typeof $s53 === "object") {
+  const v$14 = $s53._0;
+  $s54 = v$14;
 } else {
-  $s69 = 0;
+  $s54 = 0;
 }
-const demoExpr1 = show(simplify(expr1)) + (" -> " + $$String.fromInt($s69));
+const demoExpr1 = show(simplify(expr1)) + (" -> " + $$String.fromInt($s54));
 const demoExpr2 = showRes(evalR(expr2));
 const demoExpr3 = show(simplify(expr3));
 const demoVec = vshow(vadd(Tuple.pair(3, 4), vscale(2, Tuple.pair(1, 1))));
 const demoList = lshow(squares(10)) + (" sum=" + $$String.fromInt(squares(10)((x$30, acc$12) => x$30 + acc$12, 0)));
-const $s70 = lrange(2, 50);
-const demoPrimes = lshow(($s71, $s72) => lfilter(isPrime, $s70, $s71, $s72));
+const $s55 = lrange(2, 50);
+const demoPrimes = lshow(($s56, $s57) => lfilter(isPrime, $s55, $s56, $s57));
 const demoFizz = fizzbuzzTo(20);
-const $s73 = addStrings("40", "2");
-let $s74;
-if (typeof $s73 === "object") {
-  const v$15 = $s73._0;
-  $s74 = v$15;
+const $s58 = addStrings("40", "2");
+let $s59;
+if (typeof $s58 === "object") {
+  const v$15 = $s58._0;
+  $s59 = v$15;
 } else {
-  $s74 = 0;
+  $s59 = 0;
 }
-const demoMaybe = $s74;
-const $s75 = mapMaybe(x$31 => x$31 * 6, $$String.toInt("7"));
-let $s76;
-if (typeof $s75 === "object") {
-  const v$16 = $s75._0;
-  $s76 = v$16;
+const demoMaybe = $s59;
+const $s60 = mapMaybe(x$31 => x$31 * 6, $$String.toInt("7"));
+let $s61;
+if (typeof $s60 === "object") {
+  const v$16 = $s60._0;
+  $s61 = v$16;
 } else {
-  $s76 = 0;
+  $s61 = 0;
 }
-const demoChain = $$String.fromInt($s76);
+const demoChain = $$String.fromInt($s61);
 export { Add, Div, Err, Lit, Mul, Neg, Ok, Sub, abs, ack, addStrings, andThen, andThenRes, apply, binop, clamp, collatzSteps, compose, cons, countPrimes, demoChain, demoExpr1, demoExpr2, demoExpr3, demoFizz, demoList, demoMaybe, demoPrimes, demoVec, depth, digitCount, divides, $$eval, evalR, even, expr1, expr2, expr3, fact, fib, fizzbuzz, fizzbuzzTo, flip, foldRange, foldr, gcd, isJust, isPalindromeInt, isPrime, keepIf, lall, lany, lcm, lfilter, line, ljoin, llen, lmap, lrange, lshow, lsum, manhattan, map2, mapMaybe, mapRes, max, maybeToRes, min, neg, nil, odd, on, orElse, polyTest, powFast, primesTo, quot, rem, report, resToMaybe, reverseInt, safeDiv, show, showRes, sign, simplify, size, squares, sumDigits, sumTo, swap, thrice, twice, vadd, vdot, vec, vlen2, vscale, vshow, vsub, vx, vy, withDefault };

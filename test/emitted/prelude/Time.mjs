@@ -39,12 +39,7 @@ const toAdjustedMinutesHelp = (defaultOffset, posixMinutes, eras) => {
       if (era.start < posixMinutes) {
         return posixMinutes + era.offset;
       } else {
-        const $s1 = defaultOffset;
-        const $s2 = posixMinutes;
-        const $s3 = olderEras;
-        defaultOffset = $s1;
-        posixMinutes = $s2;
-        eras = $s3;
+        eras = olderEras;
         continue;
       }
     }
@@ -68,8 +63,8 @@ const toCivil = minutes => {
 };
 const toYear = (zone, time$1) => toCivil(toAdjustedMinutes(zone, time$1)).year;
 const toMonth = (zone$1, time$2) => {
-  const $s4 = toCivil(toAdjustedMinutes(zone$1, time$2)).month;
-  switch ($s4) {
+  const $s1 = toCivil(toAdjustedMinutes(zone$1, time$2)).month;
+  switch ($s1) {
     case 1:
       return Jan;
     case 2:
@@ -98,8 +93,8 @@ const toMonth = (zone$1, time$2) => {
 };
 const toDay = (zone$2, time$3) => toCivil(toAdjustedMinutes(zone$2, time$3)).day;
 const toWeekday = (zone$3, time$4) => {
-  const $s5 = Basics.modBy(7, Basics.floor(Basics.toFloat(toAdjustedMinutes(zone$3, time$4)) / 1440));
-  switch ($s5) {
+  const $s2 = Basics.modBy(7, Basics.floor(Basics.toFloat(toAdjustedMinutes(zone$3, time$4)) / 1440));
+  switch ($s2) {
     case 0:
       return Thu;
     case 1:

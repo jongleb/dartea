@@ -111,16 +111,7 @@ const firstFailure = (decoder$6, input$9, at_, last, lastError) => {
       const $s6 = decoder$6(Dartea_json.$$Json$unsafeIndex(at_, input$9));
       switch ($s6.TAG) {
         case "Ok":
-          const $s7 = decoder$6;
-          const $s8 = input$9;
-          const $s9 = at_ + 1;
-          const $s10 = last;
-          const $s11 = lastError;
-          decoder$6 = $s7;
-          input$9 = $s8;
-          at_ = $s9;
-          last = $s10;
-          lastError = $s11;
+          at_ = at_ + 1;
           continue;
         case "Err":
           const error$4 = $s6._0;
@@ -134,21 +125,15 @@ const items = (decoder$7, input$10, at_$1, collected) => {
     if (at_$1 < 0) {
       return Result.Ok(collected);
     } else {
-      const $s12 = decoder$7(Dartea_json.$$Json$unsafeIndex(at_$1, input$10));
-      switch ($s12.TAG) {
+      const $s7 = decoder$7(Dartea_json.$$Json$unsafeIndex(at_$1, input$10));
+      switch ($s7.TAG) {
         case "Ok":
-          const given$6 = $s12._0;
-          const $s13 = decoder$7;
-          const $s14 = input$10;
-          const $s15 = at_$1 - 1;
-          const $s16 = { hd: given$6, tl: collected };
-          decoder$7 = $s13;
-          input$10 = $s14;
-          at_$1 = $s15;
-          collected = $s16;
+          const given$6 = $s7._0;
+          at_$1 = at_$1 - 1;
+          collected = { hd: given$6, tl: collected };
           continue;
         case "Err":
-          const error$5 = $s12._0;
+          const error$5 = $s7._0;
           return firstFailure(decoder$7, input$10, 0, at_$1, error$5);
       }
     }
@@ -168,21 +153,15 @@ const pairs = (decoder$9, input$12, keys, collected$1) => {
     } else {
       const key = keys.hd;
       const rest = keys.tl;
-      const $s17 = decoder$9(Dartea_json.$$Json$unsafeField(key, input$12));
-      switch ($s17.TAG) {
+      const $s8 = decoder$9(Dartea_json.$$Json$unsafeField(key, input$12));
+      switch ($s8.TAG) {
         case "Ok":
-          const given$7 = $s17._0;
-          const $s18 = decoder$9;
-          const $s19 = input$12;
-          const $s20 = rest;
-          const $s21 = { hd: [key, given$7], tl: collected$1 };
-          decoder$9 = $s18;
-          input$12 = $s19;
-          keys = $s20;
-          collected$1 = $s21;
+          const given$7 = $s8._0;
+          keys = rest;
+          collected$1 = { hd: [key, given$7], tl: collected$1 };
           continue;
         case "Err":
-          const error$6 = $s17._0;
+          const error$6 = $s8._0;
           return Result.Err(Field(key, error$6));
       }
     }
@@ -213,19 +192,15 @@ const tried = (decoders, input$16, failures) => {
     } else {
       const decoder$13 = decoders.hd;
       const rest$1 = decoders.tl;
-      const $s22 = decoder$13(input$16);
-      switch ($s22.TAG) {
+      const $s9 = decoder$13(input$16);
+      switch ($s9.TAG) {
         case "Ok":
-          const given$8 = $s22._0;
+          const given$8 = $s9._0;
           return Result.Ok(given$8);
         case "Err":
-          const error$7 = $s22._0;
-          const $s23 = rest$1;
-          const $s24 = input$16;
-          const $s25 = { hd: error$7, tl: failures };
-          decoders = $s23;
-          input$16 = $s24;
-          failures = $s25;
+          const error$7 = $s9._0;
+          decoders = rest$1;
+          failures = { hd: error$7, tl: failures };
           continue;
       }
     }
@@ -233,10 +208,10 @@ const tried = (decoders, input$16, failures) => {
 };
 const oneOf = decoders$1 => input$17 => tried(decoders$1, input$17, 0);
 const maybe = decoder$14 => input$18 => {
-  const $s26 = decoder$14(input$18);
-  switch ($s26.TAG) {
+  const $s10 = decoder$14(input$18);
+  switch ($s10.TAG) {
     case "Ok":
-      const given$9 = $s26._0;
+      const given$9 = $s10._0;
       return Result.Ok(Maybe.Just(given$9));
     case "Err":
       return Result.Ok(Maybe.Nothing);
@@ -252,57 +227,50 @@ const errorToStringHelp = (error$8, context) => {
       case "Field":
         const f = error$8._0;
         const err = error$8._1;
-        const $s27 = $$String.uncons(f);
-        let $s28;
-        if ($s27 === "Nothing") {
-          $s28 = false;
+        const $s11 = $$String.uncons(f);
+        let $s12;
+        if ($s11 === "Nothing") {
+          $s12 = false;
         } else {
-          const $$char = $s27._0[0];
-          const rest$2 = $s27._0[1];
-          $s28 = Char.isAlpha($$char) && $$String.all(Char.isAlphaNum, rest$2);
+          const $$char = $s11._0[0];
+          const rest$2 = $s11._0[1];
+          $s12 = Char.isAlpha($$char) && $$String.all(Char.isAlphaNum, rest$2);
         }
-        const isSimple = $s28;
+        const isSimple = $s12;
         const fieldName = isSimple ? "." + f : "['" + (f + "']");
-        const $s29 = err;
-        const $s30 = { hd: fieldName, tl: context };
-        error$8 = $s29;
-        context = $s30;
+        error$8 = err;
+        context = { hd: fieldName, tl: context };
         continue;
       case "Index":
         const i = error$8._0;
         const err$1 = error$8._1;
         const indexName = "[" + ($$String.fromInt(i) + "]");
-        const $s31 = err$1;
-        const $s32 = { hd: indexName, tl: context };
-        error$8 = $s31;
-        context = $s32;
+        error$8 = err$1;
+        context = { hd: indexName, tl: context };
         continue;
       case "OneOf":
         const errors = error$8._0;
         if (errors === 0) {
-          let $s36;
+          let $s14;
           if (context === 0) {
-            $s36 = "!";
+            $s14 = "!";
           } else {
-            $s36 = " at json" + $$String.join("", List.reverse(context));
+            $s14 = " at json" + $$String.join("", List.reverse(context));
           }
-          return "Ran into a Json.Decode.oneOf with no possibilities" + $s36;
+          return "Ran into a Json.Decode.oneOf with no possibilities" + $s14;
         } else {
           if (errors.tl === 0) {
             const err$2 = errors.hd;
-            const $s34 = err$2;
-            const $s35 = context;
-            error$8 = $s34;
-            context = $s35;
+            error$8 = err$2;
             continue;
           } else {
-            let $s33;
+            let $s13;
             if (context === 0) {
-              $s33 = "Json.Decode.oneOf";
+              $s13 = "Json.Decode.oneOf";
             } else {
-              $s33 = "The Json.Decode.oneOf at json" + $$String.join("", List.reverse(context));
+              $s13 = "The Json.Decode.oneOf at json" + $$String.join("", List.reverse(context));
             }
-            const starter = $s33;
+            const starter = $s13;
             const introduction = starter + (" failed in the following " + ($$String.fromInt(List.length(errors)) + " ways:"));
             return $$String.join("\n\n", { hd: introduction, tl: List.indexedMap(errorOneOf, errors) });
           }
@@ -310,13 +278,13 @@ const errorToStringHelp = (error$8, context) => {
       case "Failure":
         const msg = error$8._0;
         const json = error$8._1;
-        let $s37;
+        let $s15;
         if (context === 0) {
-          $s37 = "Problem with the given value:\n\n";
+          $s15 = "Problem with the given value:\n\n";
         } else {
-          $s37 = "Problem with the value at json" + ($$String.join("", List.reverse(context)) + ":\n\n    ");
+          $s15 = "Problem with the value at json" + ($$String.join("", List.reverse(context)) + ":\n\n    ");
         }
-        const introduction$1 = $s37;
+        const introduction$1 = $s15;
         return introduction$1 + ($$String.join("\n    ", $$String.split("\n", Json$Encode.encode(4, json))) + ("\n\n" + msg));
     }
   }
@@ -342,5 +310,5 @@ const oneOrMoreHelp = (func$5, values) => {
     return $p0$2 => Result.Ok(given$11);
   }
 };
-const oneOrMore = (func$6, decoder$16) => andThen($s38 => oneOrMoreHelp(func$6, $s38), list(decoder$16));
+const oneOrMore = (func$6, decoder$16) => andThen($s16 => oneOrMoreHelp(func$6, $s16), list(decoder$16));
 export { Failure, Field, Index, OneOf, andThen, array, at, bool, decodeString, decodeValue, dict, errorToString, fail, field, $$float, index, $$int, keyValuePairs, lazy, list, map, map2, map3, map4, map5, map6, map7, map8, maybe, $$null, nullable, oneOf, oneOrMore, string, succeed, value };

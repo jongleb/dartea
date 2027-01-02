@@ -49,6 +49,24 @@ type passing = Fields | Whole_model
 type ids = Numbers | Wrapped [@@deriving enumerate]
 
 type fold = List_right | List_left | Array_right | Array_left | Own_right [@@deriving enumerate]
+
+let chain_source =
+  {|foldChain : (a -> b -> b) -> b -> Chain a -> b
+foldChain step start items =
+    case items of
+        End ->
+            start
+
+        Link item rest ->
+            step item (foldChain step start rest)|}
+
+let name_of_fold = function
+  | List_right -> "List.foldr"
+  | List_left -> "List.foldl"
+  | Array_right -> "Array.foldr"
+  | Array_left -> "Array.foldl"
+  | Own_right -> "foldChain"
+
 type step = Whole_row | Lambda [@@deriving enumerate]
 
 (** How the view goes over the rows. *)
@@ -186,7 +204,7 @@ let program { table; walk; passing; ids; row; start; messages } =
   in
   let index, index_type = match table with Indexed -> ([ "index" ], [ "Int" ]) | Plain | Keyed | Keyed_lazy | Lazy_rows -> ([], []) in
   let shown_row given =
-    let lazy_row = (match passing with Fields -> "lazy5" | Whole_model -> "lazy2") ^ " viewRow " ^ given in
+    let lazy_row = begin match passing with Fields -> "lazy5" | Whole_model -> "lazy2" end ^ " viewRow " ^ given in
     let keyed shown = Printf.sprintf "( String.fromInt (number row.id), %s row )" shown in
     match table with
     | Plain | Indexed -> Printf.sprintf "viewRow %s row" given
@@ -210,15 +228,13 @@ let program { table; walk; passing; ids; row; start; messages } =
           | Whole_row -> Printf.sprintf "(putRow %s)" given
           | Lambda -> Printf.sprintf "(\\row rest -> %s :: rest)" (shown_row given)
         in
-        let name, source =
+        let source =
           match fold with
-          | List_right -> ("List.foldr", "model.rows")
-          | List_left -> ("List.foldl", "model.rows")
-          | Array_right -> ("Array.foldr", "(Array.fromList model.rows)")
-          | Array_left -> ("Array.foldl", "(Array.fromList model.rows)")
-          | Own_right -> ("foldChain", "(chain model.rows)")
+          | List_right | List_left -> "model.rows"
+          | Array_right | Array_left -> "(Array.fromList model.rows)"
+          | Own_right -> "(chain model.rows)"
         in
-        Printf.sprintf "(%s %s [] %s)" name written source
+        Printf.sprintf "(%s %s [] %s)" (name_of_fold fold) written source
   in
   let element = match table with Plain | Indexed | Lazy_rows -> "ul" | Keyed | Keyed_lazy -> "Html.Keyed.node \"ul\"" in
   let row_type = match table with Plain | Indexed | Lazy_rows -> "Html Msg" | Keyed | Keyed_lazy -> "( String, Html Msg )" in
@@ -369,14 +385,7 @@ chain items =
     List.foldr Link End items
 
 
-foldChain : (a -> b -> b) -> b -> Chain a -> b
-foldChain step start items =
-    case items of
-        End ->
-            start
-
-        Link item rest ->
-            step item (foldChain step start rest)
+%s
 
 
 small : Row -> Bool
@@ -408,13 +417,15 @@ main =
     (String.concat " -> " (types @ index_type @ [ "Row"; "Html Msg" ]))
     (String.concat " " (parameters @ index @ [ "row" ]))
     (String.concat ", " (List.map piece row))
-    (match walk with
+    chain_source
+    begin match walk with
     | Fold (_, Whole_row) ->
         Printf.sprintf "putRow : %s\nputRow %s =\n    %s :: rest\n\n"
           (String.concat " -> " (types @ [ "Row"; "List (" ^ row_type ^ ")"; "List (" ^ row_type ^ ")" ]))
           (String.concat " " (parameters @ [ "row"; "rest" ]))
           (shown_row (String.concat " " parameters))
-    | Map | Filter | Fold (_, Lambda) -> "")
+    | Map | Filter | Fold (_, Lambda) -> ""
+    end
     (String.concat ", "
        (List.map (fun message -> Printf.sprintf "button [ onClick (%s) ] []" (elm_message message)) messages))
     (Printf.sprintf "%s [] %s" element rows)
@@ -699,27 +710,73 @@ type fold_step =
   | Rest_shadowed
 [@@deriving enumerate]
 
+type behaviour = {
+  item : string;
+  body : string;
+  fold : string;
+  start : string;
+  shown_start : int list;
+  put : given:int -> int -> int list -> int list;
+}
+
+let behaviour_of step =
+  let plain =
+    {
+      item = "item";
+      body = "line (item + given) :: rest";
+      fold = "List.foldr";
+      start = "[]";
+      shown_start = [];
+      put = (fun ~given item rest -> (item + given) :: rest);
+    }
+  in
+  match step with
+  | Counts_the_rest ->
+      {
+        plain with
+        body = "line (item + given + 100 * List.length rest) :: rest";
+        put = (fun ~given item rest -> (item + given + (100 * List.length rest)) :: rest);
+      }
+  | Skips_odd ->
+      {
+        plain with
+        body = "if modBy 2 item == 1 then rest else line (item + given) :: rest";
+        put = (fun ~given item rest -> if item mod 2 = 1 then rest else (item + given) :: rest);
+      }
+  | Puts_two ->
+      {
+        plain with
+        body = "line (item + given) :: line item :: rest";
+        put = (fun ~given item rest -> (item + given) :: item :: rest);
+      }
+  | Starts_with_one -> { plain with start = "[ line 77 ]"; shown_start = [ 77 ] }
+  | Ends_with_its_own -> { plain with fold = "sealed"; shown_start = [ 88 ] }
+  | Item_named_as_outer ->
+      {
+        plain with
+        item = "outer";
+        body = "line (outer * 10 + given) :: rest";
+        put = (fun ~given item rest -> ((item * 10) + given) :: rest);
+      }
+  | Inner_named_as_outer ->
+      {
+        plain with
+        body = "line (List.sum (List.map (\\outer -> outer * 10 + given) [ item, 1 ])) :: rest";
+        put = (fun ~given item rest -> ((item * 10) + given + 10 + given) :: rest);
+      }
+  | Rest_shadowed ->
+      {
+        plain with
+        body = "(case rest of\n        [] -> line (item + given)\n        _ -> line item) :: rest";
+        put = (fun ~given item rest -> (if List.is_empty rest then item + given else item) :: rest);
+      }
+
 let law_any_fold_shows_what_it_builds =
   let gen =
     Gen.triple (Gen.oneof_list all_of_fold_step) (Gen.list_size (Gen.int_range 0 5) (Gen.int_range 0 9)) (Gen.int_range 1 3)
   in
   let program (step, items, clicks) =
-    let item, body =
-      match step with
-      | Counts_the_rest -> ("item", "line (item + given + 100 * List.length rest) :: rest")
-      | Skips_odd -> ("item", "if modBy 2 item == 1 then rest else line (item + given) :: rest")
-      | Puts_two -> ("item", "line (item + given) :: line item :: rest")
-      | Starts_with_one | Ends_with_its_own -> ("item", "line (item + given) :: rest")
-      | Item_named_as_outer -> ("outer", "line (outer * 10 + given) :: rest")
-      | Inner_named_as_outer -> ("item", "line (List.sum (List.map (\\outer -> outer * 10 + given) [ item, 1 ])) :: rest")
-      | Rest_shadowed -> ("item", "(case rest of\n        [] -> line (item + given)\n        _ -> line item) :: rest")
-    in
-    let fold, start =
-      match step with
-      | Starts_with_one -> ("List.foldr", "[ line 77 ]")
-      | Ends_with_its_own -> ("sealed", "[]")
-      | Counts_the_rest | Skips_odd | Puts_two | Item_named_as_outer | Inner_named_as_outer | Rest_shadowed -> ("List.foldr", "[]")
-    in
+    let { item; body; fold; start; _ } = behaviour_of step in
     Printf.sprintf
       {|module Main exposing (main)
 
@@ -763,24 +820,9 @@ main =
   in
   Test.make ~name:"a fold over rows shows what it builds, whatever its step does" ~count:120 ~print:program gen
     (fun ((step, items, clicks) as scenario) ->
+      let { put; shown_start; _ } = behaviour_of step in
       let shown given =
-        let put item rest =
-          match step with
-          | Counts_the_rest -> (item + given + (100 * List.length rest)) :: rest
-          | Skips_odd -> if item mod 2 = 1 then rest else (item + given) :: rest
-          | Puts_two -> (item + given) :: item :: rest
-          | Starts_with_one | Ends_with_its_own -> (item + given) :: rest
-          | Item_named_as_outer -> ((item * 10) + given) :: rest
-          | Inner_named_as_outer -> ((item * 10) + given + 10 + given) :: rest
-          | Rest_shadowed -> (if List.is_empty rest then item + given else item) :: rest
-        in
-        let start =
-          match step with
-          | Starts_with_one -> [ 77 ]
-          | Ends_with_its_own -> [ 88 ]
-          | Counts_the_rest | Skips_odd | Puts_two | Item_named_as_outer | Inner_named_as_outer | Rest_shadowed -> []
-        in
-        String.concat " " ("rows" :: List.map string_of_int (List.fold_right put items start))
+        String.concat " " ("rows" :: List.map string_of_int (List.fold_right (put ~given) items shown_start))
       in
       let wanted = String.concat "\n" (List.init (clicks + 1) (fun at -> shown (at + 1))) in
       let look = {|["rows", ...found(host, "ul").childNodes.map((row) => row.childNodes.map(({ text }) => text).join(""))].join(" ")|} in
@@ -872,15 +914,13 @@ let law_a_selection_touches_two_rows =
       | As_it_is -> "List.map (viewRow model.selected) model.rows"
       | Small_ones -> "List.map (viewRow model.selected) (List.filter small model.rows)"
       | Gathered fold ->
-          let name, made =
+          let made =
             match fold with
-            | List_right -> ("List.foldr", "model.rows")
-            | List_left -> ("List.foldl", "model.rows")
-            | Array_right -> ("Array.foldr", "model.array")
-            | Array_left -> ("Array.foldl", "model.array")
-            | Own_right -> ("foldChain", "(List.foldr Link End model.rows)")
+            | List_right | List_left -> "model.rows"
+            | Array_right | Array_left -> "model.array"
+            | Own_right -> "(List.foldr Link End model.rows)"
           in
-          Printf.sprintf "%s (putRow model.selected) [] %s" name made
+          Printf.sprintf "%s (putRow model.selected) [] %s" (name_of_fold fold) made
     in
     Printf.sprintf
       {|module Main exposing (main)
@@ -904,14 +944,7 @@ type Chain a
     | Link a (Chain a)
 
 
-foldChain : (a -> b -> b) -> b -> Chain a -> b
-foldChain step start items =
-    case items of
-        End ->
-            start
-
-        Link item rest ->
-            step item (foldChain step start rest)
+%s
 
 
 small : Int -> Bool
@@ -950,6 +983,7 @@ main =
         , view = view
         }
 |}
+      chain_source
       (String.concat ", " (List.map (Printf.sprintf "button [ onClick (Select %d) ] []") clicks))
       rows count count count
   in

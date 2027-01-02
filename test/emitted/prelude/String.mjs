@@ -17,12 +17,11 @@ const repeatHelp = (n, chunk, result) => {
     if (n <= 0) {
       return result;
     } else {
-      const $s1 = Bitwise.shiftRightBy(1, n);
-      const $s2 = append(chunk, chunk);
-      const $s3 = (Bitwise.and(n, 1) === 0) ? result : append(result, chunk);
-      n = $s1;
-      chunk = $s2;
-      result = $s3;
+      const $s2 = Bitwise.shiftRightBy(1, n);
+      const $s1 = append(chunk, chunk);
+      result = (Bitwise.and(n, 1) === 0) ? result : append(result, chunk);
+      n = $s2;
+      chunk = $s1;
       continue;
     }
   }
@@ -35,8 +34,8 @@ const words = x => Dartea_runtime.$$stringWords(x);
 const lines = text$3 => split("\n", Dartea_runtime.$$stringJoin("\n", split("\r", Dartea_runtime.$$stringJoin("\n", split("\r\n", text$3)))));
 const clampIndex = (index, size) => {
   if (index < 0) {
-    const $s4 = size + index;
-    return (0 > $s4) ? 0 : $s4;
+    const $s3 = size + index;
+    return (0 > $s3) ? 0 : $s3;
   } else {
     return (index < size) ? index : size;
   }
@@ -62,8 +61,8 @@ const right = (n$3, text$6) => {
   if (n$3 < 1) {
     return "";
   } else {
-    const $s5 = length(text$6) - n$3;
-    return dropLeftBy((0 > $s5) ? 0 : $s5, text$6);
+    const $s4 = length(text$6) - n$3;
+    return dropLeftBy((0 > $s4) ? 0 : $s4, text$6);
   }
 };
 const dropLeft = (n$4, text$7) => {
@@ -77,8 +76,8 @@ const dropRight = (n$5, text$8) => {
   if (n$5 < 1) {
     return text$8;
   } else {
-    const $s6 = length(text$8) - n$5;
-    return takeLeft((0 > $s6) ? 0 : $s6, text$8);
+    const $s5 = length(text$8) - n$5;
+    return takeLeft((0 > $s5) ? 0 : $s5, text$8);
   }
 };
 const contains = (needle, text$9) => {
@@ -97,14 +96,10 @@ const indexesHelp = (size$2, position, chunks$2, found) => {
     } else {
       const chunk$2 = chunks$2.hd;
       const rest = chunks$2.tl;
-      const $s7 = size$2;
-      const $s8 = (position + size$2) + length(chunk$2);
-      const $s9 = rest;
-      const $s10 = { hd: position, tl: found };
-      size$2 = $s7;
-      position = $s8;
-      chunks$2 = $s9;
-      found = $s10;
+      const $s6 = (position + size$2) + length(chunk$2);
+      chunks$2 = rest;
+      found = { hd: position, tl: found };
+      position = $s6;
       continue;
     }
   }
@@ -113,12 +108,12 @@ const indexes = (needle$1, text$12) => {
   if (needle$1 === "") {
     return 0;
   } else {
-    const $s11 = split(needle$1, text$12);
-    if ($s11 === 0) {
+    const $s7 = split(needle$1, text$12);
+    if ($s7 === 0) {
       return 0;
     } else {
-      const first = $s11.hd;
-      const rest$1 = $s11.tl;
+      const first = $s7.hd;
+      const rest$1 = $s7.tl;
       return indexesHelp(length(needle$1), length(first), rest$1, 0);
     }
   }
@@ -147,12 +142,12 @@ const fromFloat = x => String(x);
 const fromChar = $$char => fromList({ hd: $$char, tl: 0 });
 const cons = ($$char$1, text$16) => append(fromList({ hd: $$char$1, tl: 0 }), text$16);
 const uncons = text$17 => {
-  const $s12 = toList(text$17);
-  if ($s12 === 0) {
+  const $s8 = toList(text$17);
+  if ($s8 === 0) {
     return Maybe.Nothing;
   } else {
-    const $$char$2 = $s12.hd;
-    const rest$2 = $s12.tl;
+    const $$char$2 = $s8.hd;
+    const rest$2 = $s8.tl;
     return Maybe.Just([$$char$2, fromList(rest$2)]);
   }
 };

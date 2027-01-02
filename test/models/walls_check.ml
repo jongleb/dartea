@@ -16,20 +16,16 @@ module[@tla.model] Model = struct
   let start (state : t) : t = Walls.start [ One; Two; Three ] state
   let close (state : t) name : t = Walls.close name state
 
-  let[@tla.invariant] a_module_keeps_its_walls_only_for_a_reason (state : t) =
+  let[@tla.invariant] walls_stand_only_around_what_is_needed_whole (state : t) =
     match state.phase with
     | Draft -> true
     | Settle without ->
-        List.for_all (fun name -> List.mem name without || Walls.stuck state without name) [ One; Two; Three ]
+        List.for_all (fun name -> List.mem name without || List.mem name (Walls.needed_whole state)) [ One; Two; Three ]
 
-  let[@tla.invariant] once_settled_nothing_is_taken_whole (state : t) =
+  let[@tla.invariant] once_settled_all_that_is_needed_whole_has_its_walls (state : t) =
     match state.phase with
     | Draft -> true
     | Settle without ->
         List.exists (Walls.stuck state without) without
-        || List.for_all
-             (fun name ->
-               (not (List.mem name state.whole))
-               && List.for_all (fun (taker, giver) -> giver <> name || List.mem taker without) state.gifts)
-             without
+        || List.for_all (fun name -> not (List.mem name without)) (Walls.needed_whole state)
 end

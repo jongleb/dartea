@@ -18,11 +18,11 @@ type scope = {
   parent : scope option;
   holds : (string, binding) Hashtbl.t;
   mutable inner : scope list;
-  mutable reaching : binding list;
-  mutable outside : string list;
+  reaching : (int, binding) Hashtbl.t;  (** What is used here and lives further out, by its place. *)
+  outside : (string, unit) Hashtbl.t;
 }
 
-and binding = { original : string; mutable home : scope; mutable uses : int; mutable given : string }
+and binding = { original : string; place : int; mutable home : scope; mutable uses : int; mutable given : string }
 
 type shape = Bare | Shorthand
 
@@ -37,7 +37,7 @@ type shell = {
   held : binding;
   inside : scope;
   aliases : (binding * binding) list;  (** The parameters, each with what it is given. *)
-  fields : (string * binding) list;
+  fields : (string, binding) Hashtbl.t;
   wrapper : (int * int) list;  (** The first and the last token of every part around the body. *)
   given_at : int list;
 }
@@ -48,7 +48,7 @@ module Bindings = Hashtbl.Make (struct
   type t = binding
 
   let equal = ( == )
-  let hash (binding : binding) = Hashtbl.hash binding.original
+  let hash (binding : binding) = binding.place
 end)
 
 module Places = Set.Make (Int)
@@ -227,6 +227,11 @@ let minified kind source =
     && at < Array.length tokens
     && match fst tokens.(at) with Punct found -> Vocabulary.Punct.equal found punct | _ -> false
   in
+  let field_at tokens at fields =
+    if punct_at tokens (at + 1) Dot then
+      match fst tokens.(at + 2) with Word { text; _ } -> Hashtbl.find_opt fields text | _ -> None
+    else None
+  in
   let open_shells ~tokens ~partner ~roles ~constants ~bodies ~returns declared =
     let ( let* ) = Option.bind in
     let required condition = if condition then Some () else None in
@@ -266,12 +271,11 @@ let minified kind source =
           held;
           inside;
           aliases = List.map2 (fun (_, parameter) (_, binding) -> (parameter, binding)) parameters given;
-          fields = List.map (fun (_, binding) -> (binding.original, binding)) fields;
+          fields = Hashtbl.of_seq (Seq.map (fun (_, binding) -> (binding.original, binding)) (List.to_seq fields));
           wrapper = [ (start, body); (result, semicolon) ];
           given_at = List.map fst given;
         }
     in
-    let member at = is (at + 1) Dot in
     let reads at fields =
       let steps at = is at Increment || is at Decrement in
       let writes at =
@@ -281,8 +285,7 @@ let minified kind source =
       let deletes at =
         at >= 0 && match fst tokens.(at) with Word { keyword = Some Delete; _ } -> true | _ -> false
       in
-      member at
-      && (match fst tokens.(at + 2) with Word { text; _ } -> List.mem_assoc text fields | _ -> false)
+      Option.is_some (field_at tokens at fields)
       && not (writes (at + 3) || steps (at + 3) || steps (at - 1) || deletes (at - 1))
     in
     let rec settle shells =
@@ -301,7 +304,7 @@ let minified kind source =
         in
         let given =
           Option.fold ~none:[]
-            ~some:(fun (shell, given) -> if member at then stuck at given else [ shell.held ])
+            ~some:(fun (shell, given) -> if is (at + 1) Dot then stuck at given else [ shell.held ])
             (Bindings.find_opt aliases binding)
         in
         Option.to_list held @ given
@@ -319,31 +322,48 @@ let minified kind source =
     in
     settle (List.filter_map shell declared)
   in
-  let through_shells ~tokens ~roles shells =
-    let holders = Bindings.create 64 in
-    let aliases = Bindings.create 64 in
-    List.iter
-      (fun shell ->
-        Bindings.replace holders shell.held shell.fields;
-        List.iter (fun (parameter, given) -> Bindings.replace aliases parameter given) shell.aliases)
-      shells;
-    let rec real binding = Option.fold ~none:binding ~some:real (Bindings.find_opt aliases binding) in
-    let field_of at fields =
-      match if at + 2 < Array.length tokens then Some (fst tokens.(at + 2)) else None with
-      | Some (Word { text; _ }) -> List.assoc_opt text fields
-      | Some _ | None -> None
+  let without_detours ~tokens ~roles ~constants ~shells declared =
+    let range (first, last) = Seq.take (last - first + 1) (Seq.ints first) in
+    let holders = Bindings.of_seq (Seq.map (fun shell -> (shell.held, shell.fields)) (List.to_seq shells)) in
+    let aliases = Bindings.of_seq (List.to_seq (List.concat_map (fun shell -> shell.aliases) shells)) in
+    let rec follow table binding = Option.fold ~none:binding ~some:(follow table) (Bindings.find_opt table binding) in
+    let meaning at binding =
+      let target = follow aliases binding in
+      match Option.bind (Bindings.find_opt holders target) (field_at tokens at) with
+      | Some field -> (field, [ at + 1; at + 2 ])
+      | None -> (target, [])
     in
-    let drops = ref Places.empty in
+    let second_name (_, start, semicolon) =
+      let value = start + 3 in
+      if punct_at tokens (value - 1) Assign then
+        match (roles.(start + 1), roles.(value)) with
+        | Declared (name, Bare), Resolved (_, binding, Bare) ->
+            let meant, skipped = meaning value binding in
+            let ending = value + 1 + List.length skipped in
+            if
+              Option.equal Int.equal semicolon (Some ending)
+              && Bindings.mem constants name && Bindings.mem constants meant && meant.place < name.place
+            then Some ((name, meant), (start, ending))
+            else None
+        | _ -> None
+      else None
+    in
+    let second = List.filter_map second_name declared in
+    let meanings = Bindings.of_seq (List.to_seq (List.map fst second)) in
+    let drops =
+      List.concat_map (fun shell -> shell.wrapper) shells @ List.map snd second
+      |> List.to_seq |> Seq.concat_map range |> Places.of_seq |> ref
+    in
     Array.iteri
       (fun at role ->
         match role with
         | Resolved (scope, binding, shape) ->
-            let target = real binding in
-            let field = Option.bind (Bindings.find_opt holders target) (field_of at) in
-            if Option.is_some field then drops := Places.add_seq (List.to_seq [ at + 1; at + 2 ]) !drops;
-            roles.(at) <- Resolved (scope, Option.value field ~default:target, shape)
+            let meant, skipped = meaning at binding in
+            drops := Places.add_seq (List.to_seq skipped) !drops;
+            roles.(at) <- Resolved (scope, follow meanings meant, shape)
         | Plain | Declared _ | Used _ -> ())
       roles;
+    Places.iter (fun at -> roles.(at) <- Plain) !drops;
     List.iter
       (fun shell ->
         Hashtbl.iter
@@ -357,7 +377,7 @@ let minified kind source =
   in
   let resolve tokens =
     let scope_in parent =
-      let made = { parent; holds = Hashtbl.create 8; inner = []; reaching = []; outside = [] } in
+      let made = { parent; holds = Hashtbl.create 8; inner = []; reaching = Hashtbl.create 8; outside = Hashtbl.create 8 } in
       Option.iter (fun parent -> parent.inner <- made :: parent.inner) parent;
       made
     in
@@ -381,6 +401,7 @@ let minified kind source =
     let declared = ref [] in
     let bodies = Hashtbl.create 64 in
     let returns = ref [] in
+    let needless = ref Places.empty in
     let edits = ref [] in
     let unbound = ref [] in
     let position = ref 0 in
@@ -407,7 +428,7 @@ let minified kind source =
       if is Semicolon then begin
         begin
           match ahead 1 with
-          | Some (Punct Close_brace) -> edits := (!position, `Dropped) :: !edits
+          | Some (Punct Close_brace) -> needless := Places.add !position !needless
           | _ -> ()
         end;
         advance ()
@@ -416,14 +437,14 @@ let minified kind source =
     let spell ~into at pieces =
       match current () with
       | Some (Punct (Dot | Optional_dot | Open_bracket | Open_paren | Power) | Template_whole _ | Template_head _) -> ()
-      | _ -> into := (at, `Spelled pieces) :: !into
+      | _ -> into := (at, pieces) :: !into
     in
     let declare scope ~shape name =
       let binding =
         match Hashtbl.find_opt scope.holds name with
         | Some binding -> binding
         | None ->
-            let binding = { original = name; home = scope; uses = 0; given = name } in
+            let binding = { original = name; place = !position; home = scope; uses = 0; given = name } in
             Hashtbl.replace scope.holds name binding;
             binding
       in
@@ -949,13 +970,7 @@ let minified kind source =
       |> Bindings.of_seq
     in
     let shells = open_shells ~tokens ~partner ~roles ~constants ~bodies ~returns:!returns !declared in
-    let drops =
-      List.concat_map (fun shell -> shell.wrapper) shells
-      |> List.fold_left
-           (fun drops (first, last) -> Places.add_seq (Seq.take (last - first + 1) (Seq.ints first)) drops)
-           (through_shells ~tokens ~roles shells)
-    in
-    Places.iter (fun at -> roles.(at) <- Plain) drops;
+    let drops = Places.union !needless (without_detours ~tokens ~roles ~constants ~shells !declared) in
     Array.iter
       (fun role ->
         match role with
@@ -963,16 +978,18 @@ let minified kind source =
         | Resolved (scope, binding, _) ->
             binding.uses <- binding.uses + 1;
             let rec mark (held : scope) =
-              if held != binding.home then begin
-                held.reaching <- binding :: held.reaching;
+              if held != binding.home && not (Hashtbl.mem held.reaching binding.place) then begin
+                Hashtbl.replace held.reaching binding.place binding;
                 Option.iter mark held.parent
               end
             in
             mark scope
         | Used (scope, name, _) ->
             let rec mark (held : scope) =
-              held.outside <- name :: held.outside;
-              Option.iter mark held.parent
+              if not (Hashtbl.mem held.outside name) then begin
+                Hashtbl.replace held.outside name ();
+                Option.iter mark held.parent
+              end
             in
             mark scope
         | Plain -> ())
@@ -980,15 +997,10 @@ let minified kind source =
     let joins =
       let starts = Hashtbl.create 64 in
       List.iter (fun (keyword, start, _) -> Hashtbl.replace starts start keyword) !declared;
-      let gone =
-        Places.add_seq
-          (Seq.filter_map (fun (at, edit) -> match edit with `Dropped -> Some at | `Spelled _ -> None) (List.to_seq !edits))
-          drops
-      in
-      let rec next_to at = if Places.mem (at + 1) gone then next_to (at + 1) else at + 1 in
+      let rec next_to at = if Places.mem (at + 1) drops then next_to (at + 1) else at + 1 in
       List.filter_map
         (fun (keyword, start, semicolon) ->
-          if Places.mem start gone then None
+          if Places.mem start drops then None
           else
             Option.bind semicolon (fun semicolon ->
                 let next = next_to semicolon in
@@ -997,7 +1009,9 @@ let minified kind source =
                 else None))
         !declared
     in
-    (root, roles, joins, drops, spelled @ !edits)
+    let drops = Places.add_seq (List.to_seq (List.map snd joins)) drops in
+    let commas = List.map (fun (semicolon, _) -> (semicolon, [ Punct Vocabulary.Punct.Comma ])) joins in
+    (root, roles, drops, commas @ spelled @ !edits)
   in
   let rename root =
     let name_of number =
@@ -1014,41 +1028,47 @@ let minified kind source =
         String.make 1 first.[shifted mod String.length first]
         ^ spell (shifted / String.length first) ""
     in
+    let rec outermost (scope : scope) =
+      match scope.inner with
+      | [ only ] when Hashtbl.length scope.holds = 0 -> outermost only
+      | _ -> scope
+    in
+    let shared = outermost root in
     let rec assign (scope : scope) =
-      let taken = Hashtbl.create 64 in
-      List.iter (fun (binding : binding) -> Hashtbl.replace taken binding.given ()) scope.reaching;
-      List.iter (fun name -> Hashtbl.replace taken name ()) scope.outside;
+      let taken = Hashtbl.copy scope.outside in
+      Hashtbl.iter (fun _ (binding : binding) -> Hashtbl.replace taken binding.given ()) scope.reaching;
+      let left_to_locals name = scope == shared && String.length name = 1 && name.[0] >= 'a' && name.[0] <= 'z' in
+      let rec fresh number =
+        let name = name_of number in
+        if
+          Hashtbl.mem taken name || left_to_locals name
+          || Option.is_some (Vocabulary.Keyword.of_string name)
+          || Option.is_some (Vocabulary.Global.of_string name)
+        then fresh (number + 1)
+        else (name, number + 1)
+      in
       let bindings =
         Hashtbl.to_seq_values scope.holds
         |> Seq.filter (fun (binding : binding) -> binding.uses > 0)
         |> List.of_seq
         |> List.sort (fun (one : binding) (other : binding) ->
                match Int.compare other.uses one.uses with
-               | 0 -> String.compare one.original other.original
+               | 0 -> Int.compare one.place other.place
                | order -> order)
       in
-      let next = ref 0 in
-      List.iter
-        (fun (binding : binding) ->
-          let rec fresh () =
-            let name = name_of !next in
-            incr next;
-            if
-              Hashtbl.mem taken name
-              || Option.is_some (Vocabulary.Keyword.of_string name)
-              || Option.is_some (Vocabulary.Global.of_string name)
-            then fresh ()
-            else name
-          in
-          let name = fresh () in
-          binding.given <- name;
-          Hashtbl.replace taken name ())
-        bindings;
+      let names = List.of_seq (Seq.take (List.length bindings) (Seq.unfold (fun number -> Some (fresh number)) 0)) in
+      let in_place ((one : binding), name) ((other : binding), other_name) =
+        match Int.compare (String.length name) (String.length other_name) with
+        | 0 -> Int.compare one.place other.place
+        | order -> order
+      in
+      List.sort in_place (List.combine bindings names)
+      |> List.iter2 (fun name ((binding : binding), _) -> binding.given <- name) names;
       List.iter assign scope.inner
     in
     assign root
   in
-  let print tokens roles joins drops edits =
+  let print tokens roles drops edits =
     let wordish token =
       match token with
       | Word _ | Number _ | Regex _ -> true
@@ -1083,15 +1103,7 @@ let minified kind source =
       | Punct Less, Punct Bang | Punct Decrement, Punct Greater -> true
       | _ -> false
     in
-    let shown = Array.map fst tokens in
-    let kept = Array.make (Array.length tokens) `Shown in
-    List.iter (fun (at, edit) -> kept.(at) <- (edit :> [ `Shown | `Dropped | `Spelled of token list ])) edits;
-    Places.iter (fun at -> kept.(at) <- `Dropped) drops;
-    List.iter
-      (fun (semicolon, next) ->
-        shown.(semicolon) <- Punct Comma;
-        kept.(next) <- `Dropped)
-      joins;
+    let edits = Hashtbl.of_seq (List.to_seq edits) in
     let buffer = Buffer.create (Array.length tokens * 4) in
     let last = ref None in
     let place gap token written =
@@ -1105,25 +1117,22 @@ let minified kind source =
       last := Some token;
       match token with Kept _ -> Buffer.add_char buffer '\n' | _ -> ()
     in
-    Array.iteri
-      (fun index (_, gap) ->
-        match kept.(index) with
-        | `Dropped -> ()
-        | `Spelled pieces ->
-            List.iteri (fun at piece -> place (if at = 0 then gap else Joined) piece (text piece)) pieces
-        | `Shown ->
-            let token = shown.(index) in
-            place gap token
-              begin
+    let show index (token, gap) =
+      match Hashtbl.find_opt edits index with
+      | Some pieces -> List.iteri (fun at piece -> place (if at = 0 then gap else Joined) piece (text piece)) pieces
+      | None ->
+          place gap token
+            begin
                 match roles.(index) with
                 | Declared (binding, Shorthand) | Resolved (_, binding, Shorthand)
-                  when not (String.equal binding.original binding.given) ->
-                    binding.original ^ ":" ^ binding.given
+                  when not (String.equal (text token) binding.given) ->
+                    text token ^ ":" ^ binding.given
                 | Declared (binding, (Bare | Shorthand)) | Resolved (_, binding, (Bare | Shorthand)) ->
                     binding.given
                 | Plain | Used _ -> text token
-              end)
-      tokens;
+              end
+    in
+    Array.iteri (fun index token -> if not (Places.mem index drops) then show index token) tokens;
     Buffer.contents buffer
   in
   let wrapped =
@@ -1132,11 +1141,11 @@ let minified kind source =
   match tokens wrapped with
   | exception Unsupported -> source
   | tokens ->
-      let roles, joins, drops, edits =
+      let roles, drops, edits =
         match resolve tokens with
-        | root, roles, joins, drops, edits ->
+        | root, roles, drops, edits ->
             rename root;
-            (roles, joins, drops, edits)
-        | exception Unsupported -> (Array.make (Array.length tokens) Plain, [], Places.empty, [])
+            (roles, drops, edits)
+        | exception Unsupported -> (Array.make (Array.length tokens) Plain, Places.empty, [])
       in
-      print tokens roles joins drops edits
+      print tokens roles drops edits

@@ -19,20 +19,20 @@ let locals_of env (holes : Blocks.hole list) =
          else None)
 
 (** A list that is kept until one of the parts that it is made from changes. *)
-type keep = { parts : Blocks.Guard.t; at : int }
+type keep = { parts : Blocks.Guard.watched; at : int }
 
 let dependency index = J.at_index (Names.field (Names.local Block_state) Deps) index
 
-let watch env ~at (guard : Blocks.Guard.t) body =
-  let when_stale (watched : J.expr Non_empty_list.t) =
+let watch env ~at (watched : Blocks.Guard.watched) body =
+  let when_stale (values : J.expr Non_empty_list.t) =
     let stale index value = J.binary J.StrictNotEqual (dependency (at + index)) value in
     let remember index value = J.ExprStmt (J.Assignment { left = dependency (at + index); right = value }) in
-    let (first :: rest) = Non_empty_list.mapi ~f:stale watched in
+    let (first :: rest) = Non_empty_list.mapi ~f:stale values in
     [
       J.If
         {
           test = List.fold_left (J.binary J.Or) first rest;
-          consequent = List.mapi remember (Non_empty_list.to_list watched) @ body;
+          consequent = List.mapi remember (Non_empty_list.to_list values) @ body;
           alternate = None;
         };
     ]
@@ -40,8 +40,7 @@ let watch env ~at (guard : Blocks.Guard.t) body =
   let value part =
     List.fold_left J.member (Env.jid_env env (After_typed.Reads.Part.root part)) (After_typed.Reads.Part.fields part)
   in
-  match guard with
-  | Always -> body
+  match watched with
   | Once -> when_stale [ J.bool true ]
   | On parts -> when_stale (Non_empty_list.map ~f:value parts)
 
@@ -52,11 +51,11 @@ let emit_rows ~emit_value ~emit_values env ~keep ({ mapping; row; items } : Bloc
     match keep with
     | None -> emit_values env ((fn :: arguments) @ [ items ])
     | Some { parts; at } ->
-        let held = dependency (at + Blocks.Guard.width parts) in
-        let gathered, list = emit_value env items in
+        let held = dependency (at + Blocks.Guard.watched_width parts) in
+        let sources, list = emit_value env items in
         let statements, called = emit_values env (fn :: arguments) in
         let store = J.ExprStmt (J.Assignment { left = held; right = list }) in
-        (watch env ~at parts (gathered @ [ store ]) @ statements, called @ [ held ])
+        (watch env ~at parts (sources @ [ store ]) @ statements, called @ [ held ])
   in
   let aimed table name =
     let noted declaration =
@@ -97,7 +96,8 @@ let emit_step ~emit_value ~emit_values env ({ guard; at; bodies } : (int * keep 
     let statements, value = emit_hole ~emit_value ~emit_values env ~keep hole in
     statements @ [ J.ExprStmt (J.call (Names.local Put) [ Names.local Block_state; J.int index; value ]) ]
   in
-  watch env ~at guard (List.concat_map refreshed (Non_empty_list.to_list bodies))
+  let body = List.concat_map refreshed (Non_empty_list.to_list bodies) in
+  match guard with Always -> body | Watch watched -> watch env ~at watched body
 
 let refresher_of ~emit_value ~emit_values env locals steps =
   let carrier = Names.local Carrier in
@@ -120,8 +120,8 @@ let emit ~emit_value ~emit_values env (e : O.Expr.t) : (J.stmt list * J.expr) op
     let keep slots (whole, (hole : Blocks.hole)) =
       let parts = Option.map (fun ({ items; _ } : Blocks.mapped) -> guard items) (Blocks.map_call hole.value) in
       match (hole.kind, parts) with
-      | Rows _, Some ((Once | On _) as parts) when not (Blocks.Guard.equal parts whole) ->
-          (slots + Blocks.Guard.width parts + 1, Some { parts; at = slots })
+      | Rows _, Some (Watch parts as own) when not (Blocks.Guard.equal own whole) ->
+          (slots + Blocks.Guard.watched_width parts + 1, Some { parts; at = slots })
       | (Rows _ | Text | Attribute | Attributes | Slot _ | Event _ | Children _ | Subtree), (Some _ | None) ->
           (slots, None)
     in

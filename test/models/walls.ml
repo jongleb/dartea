@@ -15,6 +15,11 @@ let give ~giver ~taker state =
 
 let start names state = match state.phase with Draft -> { state with phase = Settle names } | Settle _ -> state
 
+let needed_whole state =
+  let along found (taker, giver) = if List.mem taker found && not (List.mem giver found) then giver :: found else found in
+  let round found = List.fold_left along found state.gifts in
+  List.fold_left (fun found _ -> round found) state.whole state.gifts
+
 let stuck state without name =
   List.mem name state.whole
   || List.exists (fun (taker, giver) -> giver = name && not (List.mem taker without)) state.gifts

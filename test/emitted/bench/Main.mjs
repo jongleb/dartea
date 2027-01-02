@@ -73,23 +73,21 @@ const growth = (left, rowId, seed$2, rows) => {
     if (left === 0) {
       return [List.reverse(rows), [rowId, seed$2]];
     } else {
-      const $s1 = left - 1;
+      left = left - 1;
       const $s2 = rowId + 1;
-      const $s3 = seed$2 + 13;
-      const $s4 = { hd: { id: rowId, label: label(seed$2) }, tl: rows };
-      left = $s1;
+      const $s1 = seed$2 + 13;
+      rows = { hd: { id: rowId, label: label(seed$2) }, tl: rows };
       rowId = $s2;
-      seed$2 = $s3;
-      rows = $s4;
+      seed$2 = $s1;
       continue;
     }
   }
 };
 const build = (count$1, model) => {
-  const $s5 = growth(count$1, model.next, model.seed, 0);
-  const next = $s5[1][0];
-  const seed$3 = $s5[1][1];
-  const rows$1 = $s5[0];
+  const $s3 = growth(count$1, model.next, model.seed, 0);
+  const next = $s3[1][0];
+  const seed$3 = $s3[1][1];
+  const rows$1 = $s3[0];
   return [rows$1, { next: next, rows: model.rows, seed: seed$3, selected: model.selected }];
 };
 const init = $p0 => [{ next: 1, rows: 0, seed: 0, selected: 0 }, Platform$Cmd.none];
@@ -102,11 +100,11 @@ const bump = (index, row) => {
 };
 const swap = rows$2 => {
   const at = index$1 => List.head(List.drop(index$1, rows$2));
-  const $s6 = [at(1), at(998)];
-  if (typeof $s6[0] === "object") {
-    if (typeof $s6[1] === "object") {
-      const target = $s6[1]._0;
-      const second = $s6[0]._0;
+  const $s4 = [at(1), at(998)];
+  if (typeof $s4[0] === "object") {
+    if (typeof $s4[1] === "object") {
+      const target = $s4[1]._0;
+      const second = $s4[0]._0;
       return List.indexedMap((index$2, row$1) => {
   if (index$2 === 1) {
     return target;
@@ -128,16 +126,16 @@ const swap = rows$2 => {
 const update = (msg, model$1) => {
   if (msg.TAG === "Create") {
     const count$3 = msg._0;
-    const $s8 = build(count$3, model$1);
-    const rows$4 = $s8[0];
-    const next$2 = $s8[1];
+    const $s6 = build(count$3, model$1);
+    const rows$4 = $s6[0];
+    const next$2 = $s6[1];
     return [{ next: next$2.next, rows: rows$4, seed: next$2.seed, selected: next$2.selected }, Platform$Cmd.none];
   } else {
     if (msg.TAG === "Append") {
       const count$2 = msg._0;
-      const $s7 = build(count$2, model$1);
-      const rows$3 = $s7[0];
-      const next$1 = $s7[1];
+      const $s5 = build(count$2, model$1);
+      const rows$3 = $s5[0];
+      const next$1 = $s5[1];
       return [{ next: next$1.next, rows: $append$List(model$1.rows, rows$3), seed: next$1.seed, selected: next$1.selected }, Platform$Cmd.none];
     } else {
       if (msg === "Update") {

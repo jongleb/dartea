@@ -17,16 +17,14 @@ const fibUpTo = n$1 => {
       return acc;
     } else {
       if (acc === "") {
-        const $s3 = i + 1;
-        const $s4 = $$String.fromInt(fib(i));
-        i = $s3;
-        acc = $s4;
+        const $s2 = i + 1;
+        acc = $$String.fromInt(fib(i));
+        i = $s2;
         continue;
       } else {
         const $s1 = i + 1;
-        const $s2 = acc + (" " + $$String.fromInt(fib(i)));
+        acc = acc + (" " + $$String.fromInt(fib(i)));
         i = $s1;
-        acc = $s2;
         continue;
       }
     }

@@ -112,6 +112,7 @@ module Bundle = struct
     | Shadows_a_module of int  (** Its parameter is named as a module before it. *)
     | Shadows_a_neighbour of int
     | Holds_lines of int  (** A function with constants of its own. *)
+    | Second_name of { before : int; field : int }  (** Another name for a line above it, or for one of a module before. *)
     | Counts_calls of int  (** With a variable that the module keeps to itself. *)
 
   type module_ = { lines : line list; wall : wall option }
@@ -135,6 +136,7 @@ module Bundle = struct
           (2, Gen.map (fun at -> Shadows_a_neighbour at) small);
           (2, Gen.map (fun n -> Holds_lines n) small);
           (2, Gen.map (fun n -> Counts_calls n) small);
+          (3, Gen.map2 (fun before field -> Second_name { before; field }) small small);
         ]
     in
     let wall = Gen.oneof_weighted [ (4, Gen.return None); (1, Gen.map Option.some (Gen.oneof_list all_of_wall)) ] in
@@ -165,6 +167,10 @@ module Bundle = struct
               let neighbour = field (n mod place) in
               Printf.sprintf "(x) => { const inner = ((%s) => %s * 3)(x); return %s(inner); }" neighbour neighbour neighbour
           | Shadows_a_module n | Shadows_a_neighbour n -> Printf.sprintf "(text) => text - %d" n
+          | Second_name { field = n; _ } when place > 0 -> field (n mod place)
+          | Second_name { before; field = wanted } when at > 0 ->
+              Printf.sprintf "%s.%s" (name (before mod at)) (field (wanted mod size (before mod at)))
+          | Second_name { field = n; _ } -> Printf.sprintf "(x) => x * %d" n
           | Counts_calls _ -> Printf.sprintf "(x) => (count%d += 1) + x" place
           | Holds_lines n -> Printf.sprintf "(x) => { const a = x + %d; const b = a * 2; const hold = { a, b }; return hold.a + hold.b; }" n
         in
@@ -187,15 +193,12 @@ module Bundle = struct
         | Some Changes_a_field -> [ Printf.sprintf "%s.a = (x) => x - 50;" (name at) ]
         | Some (Counts_parameter | Field_changes | Returns_early) | None -> []
       in
-      String.concat "\n"
-        ((Printf.sprintf "const %s = ((%s) => {" (name at) (String.concat ", " (List.map (Printf.sprintf "P%d") parameters))
-         :: early)
-        @ List.mapi line lines @ taken
-        @ [
-            Printf.sprintf "return { %s };" (String.concat ", " (List.mapi (fun place _ -> field place) lines));
-            Printf.sprintf "})(%s);" (String.concat ", " (List.map name parameters));
-          ]
-        @ after)
+      let source =
+        List.map (fun before -> Printf.sprintf "import * as P%d from \"./%s.mjs\";" before (name before)) parameters
+        @ early @ List.mapi line lines @ taken
+        @ [ Printf.sprintf "export { %s };" (String.concat ", " (List.mapi (fun place _ -> field place) lines)) ]
+      in
+      String.concat "\n" (Codegen_js.Bundle.wrap { name = name at; source = String.concat "\n" source } :: after)
     in
     let shown =
       let calls at { lines; _ } = List.mapi (fun place _ -> Printf.sprintf "%s.%s(7)" (name at) (field place)) lines in
@@ -233,6 +236,11 @@ module Bundle = struct
         else true)
 end
 
+let test_a_source_may_end_with_a_declaration _ =
+  let minified source = String.trim (Codegen_js.Minify.minified Module source) in
+  assert_equal ~printer:Fun.id "let A" (String.sub (minified "let lengthy;") 0 5);
+  assert_equal ~printer:Fun.id "let A" (String.sub (minified "let lengthy") 0 5)
+
 let suite =
   QCheck_ounit.to_ounit2_test_list [ Bundle.law ]
   @ [
@@ -240,5 +248,6 @@ let suite =
     behaves "inner_names_shadow_like_before" ~renamed:"outerValue" shadowing;
     behaves "regex_templates_and_comments_survive" ~renamed:"divided" lexing;
     behaves "statements_keep_their_meaning" ~renamed:"found" statements;
+    ("a source may end with a declaration" >:: test_a_source_may_end_with_a_declaration);
     behaves "literals_shrink_without_changing" ~renamed:"flagged" literals;
   ]

@@ -20,26 +20,20 @@ const get = (targetKey, dict) => {
       const $s2 = ($s1 < 0) ? "LT" : ($s1 === 0) ? "EQ" : "GT";
       switch ($s2) {
         case "LT":
-          const $s3 = targetKey;
-          const $s4 = left;
-          targetKey = $s3;
-          dict = $s4;
+          dict = left;
           continue;
         case "EQ":
           return Maybe.Just(value);
         case "GT":
-          const $s5 = targetKey;
-          const $s6 = right;
-          targetKey = $s5;
-          dict = $s6;
+          dict = right;
           continue;
       }
     }
   }
 };
 const member = (key$1, dict$1) => {
-  const $s7 = get(key$1, dict$1);
-  if (typeof $s7 === "object") {
+  const $s3 = get(key$1, dict$1);
+  if (typeof $s3 === "object") {
     return true;
   } else {
     return false;
@@ -52,10 +46,8 @@ const sizeHelp = (n, dict$2) => {
     } else {
       const left$1 = dict$2._3;
       const right$1 = dict$2._4;
-      const $s8 = sizeHelp(n + 1, right$1);
-      const $s9 = left$1;
-      n = $s8;
-      dict$2 = $s9;
+      n = sizeHelp(n + 1, right$1);
+      dict$2 = left$1;
       continue;
     }
   }
@@ -136,9 +128,9 @@ const insertHelp = (key$3, value$2, dict$5) => {
     const nValue = dict$5._2;
     const nLeft = dict$5._3;
     const nRight = dict$5._4;
-    const $s10 = Dartea_runtime.$$cmp(key$3, nKey);
-    const $s11 = ($s10 < 0) ? "LT" : ($s10 === 0) ? "EQ" : "GT";
-    switch ($s11) {
+    const $s4 = Dartea_runtime.$$cmp(key$3, nKey);
+    const $s5 = ($s4 < 0) ? "LT" : ($s4 === 0) ? "EQ" : "GT";
+    switch ($s5) {
       case "LT":
         return balance(nColor, nKey, nValue, insertHelp(key$3, value$2, nLeft), nRight);
       case "EQ":
@@ -149,20 +141,20 @@ const insertHelp = (key$3, value$2, dict$5) => {
   }
 };
 const insert = (key$4, value$3, dict$6) => {
-  const $s12 = insertHelp(key$4, value$3, dict$6);
-  if (typeof $s12 === "object") {
-    if ($s12._0 === "$R") {
-      const k = $s12._1;
-      const v = $s12._2;
-      const l = $s12._3;
-      const r = $s12._4;
+  const $s6 = insertHelp(key$4, value$3, dict$6);
+  if (typeof $s6 === "object") {
+    if ($s6._0 === "$R") {
+      const k = $s6._1;
+      const v = $s6._2;
+      const l = $s6._3;
+      const r = $s6._4;
       return RBNode_elm_builtin(Black_elm_builtin, k, v, l, r);
     } else {
-      const x$1 = $s12;
+      const x$1 = $s6;
       return x$1;
     }
   } else {
-    const x = $s12;
+    const x = $s6;
     return x;
   }
 };
@@ -232,8 +224,7 @@ const getMin = dict$8 => {
     if (typeof dict$8 === "object") {
       if (typeof dict$8._3 === "object") {
         const left$3 = dict$8._3;
-        const $s13 = left$3;
-        dict$8 = $s13;
+        dict$8 = left$3;
         continue;
       } else {
         return dict$8;
@@ -265,13 +256,13 @@ const removeMin = dict$9 => {
             break $dt0$4;
           }
         }
-        const $s14 = moveRedLeft(dict$9);
-        if (typeof $s14 === "object") {
-          const nColor$1 = $s14._0;
-          const nKey$1 = $s14._1;
-          const nValue$1 = $s14._2;
-          const nLeft$1 = $s14._3;
-          const nRight$1 = $s14._4;
+        const $s7 = moveRedLeft(dict$9);
+        if (typeof $s7 === "object") {
+          const nColor$1 = $s7._0;
+          const nKey$1 = $s7._1;
+          const nValue$1 = $s7._2;
+          const nLeft$1 = $s7._3;
+          const nRight$1 = $s7._4;
           return balance(nColor$1, nKey$1, nValue$1, removeMin(nLeft$1), nRight$1);
         } else {
           return RBEmpty_elm_builtin;
@@ -405,13 +396,13 @@ const removeHelp = (targetKey$2, dict$12) => {
                 break $dt0$8;
               }
             }
-            const $s15 = moveRedLeft(dict$12);
-            if (typeof $s15 === "object") {
-              const nColor$2 = $s15._0;
-              const nKey$2 = $s15._1;
-              const nValue$2 = $s15._2;
-              const nLeft$2 = $s15._3;
-              const nRight$2 = $s15._4;
+            const $s8 = moveRedLeft(dict$12);
+            if (typeof $s8 === "object") {
+              const nColor$2 = $s8._0;
+              const nKey$2 = $s8._1;
+              const nValue$2 = $s8._2;
+              const nLeft$2 = $s8._3;
+              const nRight$2 = $s8._4;
               return balance(nColor$2, nKey$2, nValue$2, removeHelp(targetKey$2, nLeft$2), nRight$2);
             } else {
               return RBEmpty_elm_builtin;
@@ -437,10 +428,10 @@ const removeHelpEQGT = (targetKey$3, dict$13) => {
     const left$7 = dict$13._3;
     const right$6 = dict$13._4;
     if (Dartea_runtime.$$eq(targetKey$3, key$8)) {
-      const $s16 = getMin(right$6);
-      if (typeof $s16 === "object") {
-        const minKey = $s16._1;
-        const minValue = $s16._2;
+      const $s9 = getMin(right$6);
+      if (typeof $s9 === "object") {
+        const minKey = $s9._1;
+        const minValue = $s9._2;
         return balance(color$4, minKey, minValue, left$7, removeMin(right$6));
       } else {
         return RBEmpty_elm_builtin;
@@ -453,27 +444,27 @@ const removeHelpEQGT = (targetKey$3, dict$13) => {
   }
 };
 const remove = (key$9, dict$14) => {
-  const $s17 = removeHelp(key$9, dict$14);
-  if (typeof $s17 === "object") {
-    if ($s17._0 === "$R") {
-      const k$5 = $s17._1;
-      const v$5 = $s17._2;
-      const l$1 = $s17._3;
-      const r$1 = $s17._4;
+  const $s10 = removeHelp(key$9, dict$14);
+  if (typeof $s10 === "object") {
+    if ($s10._0 === "$R") {
+      const k$5 = $s10._1;
+      const v$5 = $s10._2;
+      const l$1 = $s10._3;
+      const r$1 = $s10._4;
       return RBNode_elm_builtin(Black_elm_builtin, k$5, v$5, l$1, r$1);
     } else {
-      const x$3 = $s17;
+      const x$3 = $s10;
       return x$3;
     }
   } else {
-    const x$2 = $s17;
+    const x$2 = $s10;
     return x$2;
   }
 };
 const update = (targetKey$4, alter, dictionary) => {
-  const $s18 = alter(get(targetKey$4, dictionary));
-  if (typeof $s18 === "object") {
-    const value$8 = $s18._0;
+  const $s11 = alter(get(targetKey$4, dictionary));
+  if (typeof $s11 === "object") {
+    const value$8 = $s11._0;
     return insert(targetKey$4, value$8, dictionary);
   } else {
     return remove(targetKey$4, dictionary);
@@ -489,12 +480,8 @@ const foldl = (func, acc, dict$15) => {
       const value$10 = dict$15._2;
       const left$8 = dict$15._3;
       const right$7 = dict$15._4;
-      const $s19 = func;
-      const $s20 = Dartea_runtime.$$apply3(func, key$11, value$10, foldl(func, acc, left$8));
-      const $s21 = right$7;
-      func = $s19;
-      acc = $s20;
-      dict$15 = $s21;
+      acc = Dartea_runtime.$$apply3(func, key$11, value$10, foldl(func, acc, left$8));
+      dict$15 = right$7;
       continue;
     }
   }
@@ -518,12 +505,8 @@ const foldr = (func$1, acc$1, t$1) => {
       const value$11 = t$1._2;
       const left$9 = t$1._3;
       const right$8 = t$1._4;
-      const $s22 = func$1;
-      const $s23 = Dartea_runtime.$$apply3(func$1, key$12, value$11, foldr(func$1, acc$1, right$8));
-      const $s24 = left$9;
-      func$1 = $s22;
-      acc$1 = $s23;
-      t$1 = $s24;
+      acc$1 = Dartea_runtime.$$apply3(func$1, key$12, value$11, foldr(func$1, acc$1, right$8));
+      t$1 = left$9;
       continue;
     }
   }
@@ -541,12 +524,7 @@ const merge = (leftStep, bothStep, rightStep, leftDict, rightDict, initialResult
       const lValue = list$1.hd[1];
       const rest = list$1.tl;
       if (Dartea_runtime.$$cmp(lKey, rKey) < 0) {
-        const $s25 = rKey;
-        const $s26 = rValue;
-        const $s27 = [rest, Dartea_runtime.$$apply3(leftStep, lKey, lValue, result)];
-        rKey = $s25;
-        rValue = $s26;
-        $p2 = $s27;
+        $p2 = [rest, Dartea_runtime.$$apply3(leftStep, lKey, lValue, result)];
         continue;
       } else {
         if (Dartea_runtime.$$cmp(lKey, rKey) > 0) {
@@ -558,9 +536,9 @@ const merge = (leftStep, bothStep, rightStep, leftDict, rightDict, initialResult
     }
   }
 };
-  const $s28 = foldl(stepState, [toList(leftDict), initialResult], rightDict);
-  const leftovers = $s28[0];
-  const intermediateResult = $s28[1];
+  const $s12 = foldl(stepState, [toList(leftDict), initialResult], rightDict);
+  const leftovers = $s12[0];
+  const intermediateResult = $s12[1];
   return List.foldl(($p0, result$1) => {
   const k$9 = $p0[0];
   const v$8 = $p0[1];

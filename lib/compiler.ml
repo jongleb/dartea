@@ -757,9 +757,9 @@ module Make (B : BACKEND) = struct
       let siblings = Canonical.Typedecl.siblings typed.typedecls in
       let declarations =
         let prepared = prepare ~imports:(imports_of progress.output) ~arities:progress.short ~typedecls typed in
-        let imported = Data.Name.Map.of_list (List.concat_map Interface.types imports) in
+        let imported = lazy (Data.Name.Map.of_list (List.concat_map Interface.types imports)) in
         if blocks_for resolved.name then
-          B.arrange ~imported:(fun name -> Data.Name.Map.find_opt name imported) prepared
+          B.arrange ~imported:(fun name -> Data.Name.Map.find_opt name (Lazy.force imported)) prepared
         else prepared
       in
       let global declaration =

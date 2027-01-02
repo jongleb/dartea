@@ -1,11 +1,6 @@
 type row = Named of Data.Name.t | Written of Optimized.Expr.t
 
 let declarations decls =
-  let rec binders (e : Optimized.Expr.t) =
-    List.fold_left
-      (fun found (bound, child) -> Data.Name.Set.union found (Data.Name.Set.union bound (binders child)))
-      Data.Name.Set.empty (Optimized.Expr.scoped_children e)
-  in
   let rec nodes (e : Optimized.Expr.t) = e :: List.concat_map nodes (Optimized.Expr.children e)
   in
   let row_of ~local ({ row; _ } : Blocks.mapped) =
@@ -54,7 +49,7 @@ let declarations decls =
     let decl = Optimized.Declaration.merge_lambdas decl in
     let home = Data.Located.unwrap decl.name in
     let bound =
-      Data.Name.Set.union (binders decl.body)
+      Data.Name.Set.union (Optimized.Expr.binders decl.body)
         (Data.Name.Set.of_list
            (List.map
               (fun (param : Optimized.Declaration.param) ->

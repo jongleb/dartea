@@ -112,14 +112,8 @@ const loopHelp = (state, callback$1, bites$6, offset$7) => {
     switch (step.TAG) {
       case "Loop":
         const newState = step._0;
-        const $s42 = newState;
-        const $s43 = callback$1;
-        const $s44 = bites$6;
-        const $s45 = newOffset$1;
-        state = $s42;
-        callback$1 = $s43;
-        bites$6 = $s44;
-        offset$7 = $s45;
+        state = newState;
+        offset$7 = newOffset$1;
         continue;
       case "Done":
         const result = step._0;
@@ -127,5 +121,5 @@ const loopHelp = (state, callback$1, bites$6, offset$7) => {
     }
   }
 };
-const loop = (state$1, callback$2) => ($s46, $s47) => loopHelp(state$1, callback$2, $s46, $s47);
+const loop = (state$1, callback$2) => ($s42, $s43) => loopHelp(state$1, callback$2, $s42, $s43);
 export { Done, Loop, andThen, bytes, decode, fail, float32, float64, loop, map, map2, map3, map4, map5, signedInt16, signedInt32, signedInt8, string, succeed, unsignedInt16, unsignedInt32, unsignedInt8 };

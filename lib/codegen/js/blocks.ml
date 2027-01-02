@@ -337,7 +337,8 @@ module Guard = struct
     | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         false
 
-  type t = Always | Once | On of After_typed.Reads.Part.t Non_empty_list.t [@@deriving equal]
+  type watched = Once | On of After_typed.Reads.Part.t Non_empty_list.t [@@deriving equal]
+  type t = Always | Watch of watched [@@deriving equal]
 
   (** Bodies that run together, and where the values that they watch are kept. *)
   type 'a step = { guard : t; at : int; bodies : 'a Non_empty_list.t }
@@ -345,7 +346,7 @@ module Guard = struct
   let of_expression ~summaries ~meanings (e : Expr.t) =
     let within parts =
       if List.compare_length_with parts After_typed.Reads.limit > 0 then None
-      else Some (Option.fold ~none:Once ~some:(fun parts -> On parts) (Non_empty_list.of_list parts))
+      else Some (Watch (Option.fold ~none:Once ~some:(fun parts -> On parts) (Non_empty_list.of_list parts)))
     in
     if atomic e || Option.is_some (After_typed.Reads.part ~meanings e) then Always
     else
@@ -354,7 +355,8 @@ module Guard = struct
         [ summaries; After_typed.Reads.unknown ]
       |> Option.value ~default:Always
 
-  let width guard = match guard with Always -> 0 | Once -> 1 | On parts -> Non_empty_list.length parts
+  let watched_width = function Once -> 1 | On parts -> Non_empty_list.length parts
+  let width = function Always -> 0 | Watch watched -> watched_width watched
 
   let steps guarded =
     let rec go at pending =
@@ -364,7 +366,7 @@ module Guard = struct
           let alike, others =
             match guard with
             | Always -> ([], rest)
-            | Once | On _ -> List.partition (fun (other, _) -> equal guard other) rest
+            | Watch _ -> List.partition (fun (other, _) -> equal guard other) rest
           in
           { guard; at; bodies = body :: List.map snd alike } :: go (at + width guard) others
     in

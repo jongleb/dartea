@@ -44,9 +44,9 @@ let gen_tree =
              ])
 
 (** Whether constants stay definitions, with their lists, or are written in place. *)
-type writing = Apart | In_place
+type style = Apart | In_place
 
-let written writing tree =
+let written style tree =
   let apart = ref [] in
   let define typ body =
     let name = Printf.sprintf "constant%d" (List.length !apart) in
@@ -81,7 +81,7 @@ let written writing tree =
     | Rows -> "ul [] (List.map (\\i -> li [] [ text (String.fromInt i) ]) (List.range 1 model))"
     | Branch (one, other) -> Printf.sprintf "(if model > 0 then %s else %s)" (elm ~within one) (elm ~within other)
     | Constant inner -> begin
-        match writing with
+        match style with
         | Apart when not (depends inner) -> define "Html Msg" (elm ~within:`Constant inner)
         | Apart | In_place -> elm ~within inner
       end
@@ -89,8 +89,8 @@ let written writing tree =
   let view = elm ~within:`View tree in
   (String.concat "" (List.rev !apart), view)
 
-let program_as writing tree =
-  let constants, view = written writing tree in
+let program_as style tree =
+  let constants, view = written style tree in
   Printf.sprintf
     {|module Main exposing (main)
 
@@ -197,6 +197,20 @@ let law_constants_leave_no_trace =
 
 type layer = Plain | Keyed_child | Attribute_apart [@@deriving enumerate]
 
+exception Too_long
+
+let at_once work =
+  let before = Sys.signal Sys.sigvtalrm (Signal_handle (fun _ -> raise Too_long)) in
+  let limit it_value = ignore (Unix.setitimer ITIMER_VIRTUAL { it_value; it_interval = 0. }) in
+  let settle () =
+    limit 0.;
+    Sys.set_signal Sys.sigvtalrm before
+  in
+  limit 10.;
+  match Fun.protect ~finally:settle work with
+  | found -> found
+  | exception Too_long -> Test.fail_report "more than ten seconds"
+
 let law_depth_costs_no_time =
   let program layers =
     let wrap inside layer =
@@ -230,23 +244,92 @@ main =
 |}
       (List.fold_left wrap {|text "x"|} layers)
   in
-  let exception Too_long in
-  let within seconds work =
-    let before = Sys.signal Sys.sigvtalrm (Signal_handle (fun _ -> raise Too_long)) in
-    let limit it_value = ignore (Unix.setitimer ITIMER_VIRTUAL { it_value; it_interval = 0. }) in
-    let settle () =
-      limit 0.;
-      Sys.set_signal Sys.sigvtalrm before
-    in
-    limit seconds;
-    Fun.protect ~finally:settle work
-  in
   Test.make ~name:"markup inside markup compiles at once, however deep it is" ~count:20 ~print:program
     (Gen.list_size (Gen.int_range 30 60) (Gen.oneof_list all_of_layer))
     (fun layers ->
-      match within 10. (fun () -> emitted (program layers)) with
-      | _ -> true
-      | exception Too_long -> Test.fail_report "more than ten seconds")
+      let (_ : string) = at_once (fun () -> emitted (program layers)) in
+      true)
+
+(** What every layer writes again. *)
+type echo =
+  | Constants
+  | Row_functions
+  | Row_functions_of_themselves
+  | Row_functions_that_only_they_call
+  | Choices
+[@@deriving enumerate]
+
+let law_echoes_keep_a_program_small =
+  let program (echo, depth) =
+    let layers write = String.concat "\n\n\n" (List.init depth (fun at -> write at (at + 1))) in
+    let declarations, children =
+      match echo with
+      | Constants ->
+          ( "echo0 =\n    text \"x\"\n\n\n" ^ layers (fun at next -> Printf.sprintf "echo%d =\n    div [] [ echo%d, echo%d ]" next at at),
+            Printf.sprintf "[ echo%d ]" depth )
+      | Row_functions ->
+          ( "echo0 item rest =\n    li [] [ text item ] :: rest\n\n\n"
+            ^ layers (fun at next ->
+                  Printf.sprintf
+                    "echo%d item rest =\n    li [] [ ul [] (List.foldr echo%d [] [ item ]), ol [] (List.foldr echo%d [] [ item ]) ] :: rest"
+                    next at at),
+            Printf.sprintf "(List.foldr echo%d [] [ model ])" depth )
+      | Row_functions_of_themselves ->
+          ( layers (fun _ at ->
+                Printf.sprintf
+                  "echo%d item rest =\n    li [] [ ul [] (List.foldr echo%d [] (shorter item)), ol [] (List.foldr echo%d [] (shorter item)) ] :: rest"
+                  at at at),
+            Printf.sprintf "(List.foldr echo%d [] [ model ])" depth )
+      | Row_functions_that_only_they_call ->
+          ( layers (fun _ at ->
+                Printf.sprintf "echo%d item rest =\n    li [] [ ul [] (List.foldr echo%d [] (shorter item)) ] :: rest" at at),
+            "[]" )
+      | Choices ->
+          let choice at _ =
+            Printf.sprintf
+              "        ( one%d, other%d ) =\n            case model of\n                \"\" ->\n                    ( \"a\", model )\n\n                _ ->\n                    ( model, \"b\" )"
+              at at
+          in
+          ( Printf.sprintf "chosen model =\n    let\n%s\n    in\n    [ %s ]" (layers choice)
+              (String.concat ", " (List.init depth (fun at -> Printf.sprintf "text (one%d ++ other%d)" at at))),
+            "(chosen model)" )
+    in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, div, li, ol, text, ul)
+
+
+%s
+
+
+shorter : String -> List String
+shorter item =
+    if item == "" then
+        []
+
+    else
+        [ String.dropLeft 1 item ]
+
+
+view : String -> Html ()
+view model =
+    div [] %s
+
+
+main : Program () String ()
+main =
+    Browser.sandbox { init = "abc", update = \_ model -> model, view = view }
+|}
+      declarations children
+  in
+  let size scenario = String.length (at_once (fun () -> emitted (program scenario))) in
+  Test.make ~name:"what is written again at every layer grows a program by the layer, not by the power" ~count:24 ~print:program
+    (Gen.pair (Gen.oneof_list all_of_echo) (Gen.int_range 8 24))
+    (fun (echo, depth) ->
+      let grown = size (echo, depth) - size (echo, 1) in
+      if grown <= 4000 * depth then true else Test.fail_reportf "%d layers add %d characters" depth grown)
 
 type edit = Swap of int * int | Remove of int | Insert of int | Reverse | Fresh of int list | Rotate | Surround
 
@@ -519,6 +602,7 @@ let suite =
       law_blocks_render_like_the_oracle;
       law_constants_leave_no_trace;
       law_depth_costs_no_time;
+      law_echoes_keep_a_program_small;
       law_keyed_rows_follow_every_edit;
       law_keyed_rows_survive_growth_at_both_ends;
       law_class_attributes_join_like_elm;

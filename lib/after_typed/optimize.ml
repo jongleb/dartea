@@ -376,6 +376,7 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
            cases)
     in
     let small = lazy (cases_size cases <= inline_size_limit) in
+    let rebuilt scrutinee = { e with Optimized.Expr.expr = Expr_pattern { matching with expr = scrutinee } } in
     let rec push (scrutinee : Optimized.Expr.t) : Optimized.Expr.t =
       match scrutinee.expr with
       | Expr_let { binding; body }
@@ -403,26 +404,26 @@ let reduce_known_matches (e : Optimized.Expr.t) : Optimized.Expr.t =
                        Optimized.Pattern.bound case.pattern)
                      inner.pattern_data_items)
                   (Lazy.force free) ->
-          {
-            e with
-            expr =
-              Expr_pattern
-                {
-                  inner with
-                  pattern_data_items =
-                    List.map
-                      (fun (case : Optimized.Expr.expr_pattern_case) ->
-                        { case with expr = push case.expr })
-                      inner.pattern_data_items;
-                };
-          }
-      | _ ->
-          let whole =
-            { e with expr = Expr_pattern { matching with expr = scrutinee } }
+          let inward =
+            {
+              e with
+              expr =
+                Expr_pattern
+                  {
+                    inner with
+                    pattern_data_items =
+                      List.map
+                        (fun (case : Optimized.Expr.expr_pattern_case) -> { case with expr = push case.expr })
+                        inner.pattern_data_items;
+                  };
+            }
           in
-          if is_pure scrutinee then
-            pick_known scrutinee cases |> Option.value ~default:whole
+          let whole = rebuilt scrutinee in
+          if Lazy.force small || expression_size inward <= expression_size whole + inline_size_limit then inward
           else whole
+      | _ ->
+          (if is_pure scrutinee then pick_known scrutinee cases else None)
+          |> Option.value ~default:(rebuilt scrutinee)
     in
     push matching.expr
   in

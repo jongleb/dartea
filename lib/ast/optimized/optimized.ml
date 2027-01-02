@@ -360,6 +360,9 @@ module Expr = struct
     | Expr_int _ | Expr_float _ | Expr_list _ | Expr_cons _ | Expr_tuple _ | Expr_cast _ ->
         List.map (fun child -> (Names.empty, child)) (children e)
 
+  let rec binders (e : t) : Names.t =
+    union_map (fun (bound, child) -> Names.union bound (binders child)) (scoped_children e)
+
   let rec substitute_types bindings (e : t) : t =
     let e = map_children e ~f:(substitute_types bindings) in
     let expr =

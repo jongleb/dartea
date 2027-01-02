@@ -1,55 +1,63 @@
 let free e = Optimized.Expr.free_variables ~bound:Data.Name.Set.empty e
 
-let map_of ~own ~imported ~bound (e : Optimized.Expr.t) =
-  let step_row (step : Optimized.Expr.t) =
-    let row ~item ~rest (body : Optimized.Expr.t) =
-      match body.expr with
-      | Expr_cons { head; tail = { expr = Expr_ident name; _ } }
-        when Data.Name.equal name (Data.Name.local (Data.Located.unwrap rest))
-             && not (Data.Name.Set.mem name (free head)) ->
-          Some (item, head)
-      | _ -> None
-    in
-    match step.expr with
-    | Expr_lambda { params = [ item; rest ]; body } -> row ~item ~rest:rest.name body
+(** A function that puts one row in front of the rows that it is given. *)
+type step = {
+  known : Optimized.Declaration.param list;
+  item : Optimized.Expr.expr_lambda_param;
+  row : Optimized.Expr.t;
+}
+
+let step_of (decl : Optimized.Declaration.t) =
+  let decl = Optimized.Declaration.merge_lambdas decl in
+  let count = List.length decl.params - 2 in
+  match (List.drop count decl.params, decl.body.expr) with
+  | [ item; rest ], Expr_cons { head; tail = { expr = Expr_ident name; _ } }
+    when Data.Name.equal name (Optimized.Declaration.parameter rest) && not (Data.Name.Set.mem name (free head)) ->
+      Some { known = List.take count decl.params; item = { name = item.name; typ = item.typ }; row = head }
+  | _ -> None
+
+(** A map that stands for a fold, and the names that are open inside it. *)
+type map = { map : Optimized.Expr.t; bound : Data.Name.Set.t }
+
+let map_of ~step ~own ~imported ~bound (e : Optimized.Expr.t) =
+  let row_of (given : Optimized.Expr.t) =
+    match given.expr with
+    | Expr_lambda _ ->
+        let written : Optimized.Declaration.t =
+          { name = Data.Located.dummy "step"; params = []; body = given; typ = given.typ }
+        in
+        Option.map (fun { item; row; _ } -> (bound, item, row)) (step_of written)
     | _ ->
-        let callee, arguments = Optimized.Expr.spine step in
+        let callee, arguments = Optimized.Expr.spine given in
         let rec steady (e : Optimized.Expr.t) =
           match e.expr with
           | Expr_ident _ | Expr_string _ | Expr_int _ | Expr_char _ | Expr_float _ | Expr_unit -> true
           | Expr_access { expr; _ } -> steady expr
           | _ -> false
         in
-        let given (decl : Optimized.Declaration.t) =
-          let decl = Optimized.Declaration.merge_lambdas decl in
-          let count = List.length arguments in
-          match List.drop count decl.params with
-          | [ item; rest ] when List.for_all steady arguments ->
-              let values =
-                Data.Name.Map.of_list
-                  (List.combine (List.map Optimized.Declaration.parameter (List.take count decl.params)) arguments)
-              in
-              let outer = Optimized.Expr.union_map free arguments in
-              let rec fill (e : Optimized.Expr.t) =
-                let held = Option.bind (Optimized.Expr.ident_of e) (fun name -> Data.Name.Map.find_opt name values) in
-                Option.value held ~default:(Optimized.Expr.map_children e ~f:fill)
-              in
-              let rec inner (e : Optimized.Expr.t) =
-                Optimized.Expr.union_map
-                  (fun (binders, child) -> Data.Name.Set.union binders (inner child))
-                  (Optimized.Expr.scoped_children e)
-              in
-              let local = inner decl.body in
-              let clear =
-                Data.Name.Set.disjoint (Data.Name.Set.add (Optimized.Declaration.parameter item) local) outer
-                && Data.Name.Set.disjoint local (Optimized.Declaration.bound decl)
-              in
-              Option.bind (row ~item:{ Optimized.Expr.name = item.name; typ = item.typ } ~rest:rest.name decl.body)
-                (fun (item, head) -> if clear then Some (item, fill head) else None)
-          | _ -> None
+        let filled name { known; item; row } =
+          let parameters = List.map Optimized.Declaration.parameter known in
+          let outer = Optimized.Expr.union_map free arguments in
+          let local =
+            Data.Name.Set.add (Data.Name.local (Data.Located.unwrap item.name)) (Optimized.Expr.binders row)
+          in
+          if
+            List.compare_lengths parameters arguments = 0
+            && List.for_all steady arguments
+            && Data.Name.Set.disjoint local outer
+            && List.for_all (fun parameter -> not (Data.Name.Set.mem parameter local)) parameters
+          then
+            let values = Data.Name.Map.of_list (List.combine parameters arguments) in
+            let rec fill (e : Optimized.Expr.t) =
+              match Option.bind (Optimized.Expr.ident_of e) (fun name -> Data.Name.Map.find_opt name values) with
+              | Some value -> value
+              | None -> Optimized.Expr.map_children e ~f:fill
+            in
+            Some (Data.Name.Set.add name bound, item, fill row)
+          else None
         in
         Option.bind (Optimized.Expr.ident_of callee) (fun name ->
-            if Data.Name.Set.mem name bound then None else Option.bind (Data.Name.Map.find_opt name own) given)
+            if Data.Name.Set.mem name bound then None else Option.bind (step name) (filled name))
   in
   let folds (typ : Typed.Type.t) =
     match Typed.Type.zonk typ with
@@ -68,13 +76,13 @@ let map_of ~own ~imported ~bound (e : Optimized.Expr.t) =
   in
   match Optimized.Expr.spine e with
   | ( ({ expr = Expr_ident fold; _ } as folder),
-      [ step; ({ expr = Expr_list []; _ } as start); source ] )
+      [ given; ({ expr = Expr_list []; _ } as start); source ] )
     when (not (Data.Name.Set.mem fold bound)) && Option.fold ~none:false ~some:folds (typ fold) ->
       Option.map
-        (fun ((item : Optimized.Expr.expr_lambda_param), (head : Optimized.Expr.t)) ->
-          let items = Typed.Type.TCustom (Typed.Type.list_name, [ item.typ ]) in
+        (fun (bound, (item : Optimized.Expr.expr_lambda_param), (head : Optimized.Expr.t)) ->
+          let items = Typed.Type.list_of item.typ in
           let value name typ : Optimized.Expr.t = { typ; expr = Expr_ident (Data.Name.local name) } in
-          let param name typ : Optimized.Expr.expr_lambda_param = { name = Data.Located.at Data.Region.nowhere name; typ } in
+          let param name typ : Optimized.Expr.expr_lambda_param = { name = Data.Located.dummy name; typ } in
           let pair step result = Typed.Type.TFun (item.typ, TFun (step, result)) in
           let collect : Optimized.Expr.t =
             {
@@ -95,6 +103,6 @@ let map_of ~own ~imported ~bound (e : Optimized.Expr.t) =
           let map : Optimized.Expr.t =
             { typ = TFun (row.typ, TFun (items, e.typ)); expr = Expr_ident (Html_calls.Known.name List_map) }
           in
-          Optimized.Expr.apply map [ row; list ])
-        (step_row step)
+          { map = Optimized.Expr.apply map [ row; list ]; bound })
+        (row_of given)
   | _ -> None

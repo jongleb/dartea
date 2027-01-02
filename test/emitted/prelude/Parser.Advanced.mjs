@@ -56,31 +56,27 @@ const bagToList = (bag, list) => {
       if (bag.TAG === "AddRight") {
         const bag1$1 = bag._0;
         const x$2 = bag._1;
-        const $s5 = bag1$1;
-        const $s6 = { hd: x$2, tl: list };
-        bag = $s5;
-        list = $s6;
+        bag = bag1$1;
+        list = { hd: x$2, tl: list };
         continue;
       } else {
         const bag1 = bag._0;
         const bag2 = bag._1;
-        const $s3 = bag1;
-        const $s4 = bagToList(bag2, list);
-        bag = $s3;
-        list = $s4;
+        bag = bag1;
+        list = bagToList(bag2, list);
         continue;
       }
     }
   }
 };
 const run = ($p0, src) => {
-  const $s7 = $p0({ col: 1, context: 0, indent: 1, offset: 0, row: 1, src: src });
-  switch ($s7.TAG) {
+  const $s3 = $p0({ col: 1, context: 0, indent: 1, offset: 0, row: 1, src: src });
+  switch ($s3.TAG) {
     case "Good":
-      const value = $s7._1;
+      const value = $s3._1;
       return Result.Ok(value);
     case "Bad":
-      const bag$1 = $s7._1;
+      const bag$1 = $s3._1;
       return Result.Err(bagToList(bag$1, 0));
   }
 };
@@ -90,49 +86,49 @@ const fromInfo = (row, col, x$4, context) => AddRight(Empty, DeadEnd(row, col, x
 const succeed = a$1 => s$1 => Good(false, a$1, s$1);
 const problem = x$5 => s$2 => Bad(false, fromState(s$2, x$5));
 const map = (func$1, $p1$1) => s0$1 => {
-  const $s8 = $p1$1(s0$1);
-  switch ($s8.TAG) {
+  const $s4 = $p1$1(s0$1);
+  switch ($s4.TAG) {
     case "Good":
-      const p$1 = $s8._0;
-      const a$2 = $s8._1;
-      const s1$1 = $s8._2;
+      const p$1 = $s4._0;
+      const a$2 = $s4._1;
+      const s1$1 = $s4._2;
       return Good(p$1, Dartea_runtime.$$apply1(func$1, a$2), s1$1);
     case "Bad":
-      const p$2 = $s8._0;
-      const x$6 = $s8._1;
+      const p$2 = $s4._0;
+      const x$6 = $s4._1;
       return Bad(p$2, x$6);
   }
 };
 const andThen = (callback, $p1$2) => s0$2 => {
-  const $s9 = $p1$2(s0$2);
-  switch ($s9.TAG) {
+  const $s5 = $p1$2(s0$2);
+  switch ($s5.TAG) {
     case "Bad":
-      const p$3 = $s9._0;
-      const x$7 = $s9._1;
+      const p$3 = $s5._0;
+      const x$7 = $s5._1;
       return Bad(p$3, x$7);
     case "Good":
-      const p1$1 = $s9._0;
-      const a$3 = $s9._1;
-      const s1$2 = $s9._2;
-      const $s10 = callback(a$3);
-      const parseB = $s10;
-      const $s11 = parseB(s1$2);
-      switch ($s11.TAG) {
+      const p1$1 = $s5._0;
+      const a$3 = $s5._1;
+      const s1$2 = $s5._2;
+      const $s6 = callback(a$3);
+      const parseB = $s6;
+      const $s7 = parseB(s1$2);
+      switch ($s7.TAG) {
         case "Bad":
-          const p2$2 = $s11._0;
-          const x$8 = $s11._1;
+          const p2$2 = $s7._0;
+          const x$8 = $s7._1;
           return Bad(p1$1 || p2$2, x$8);
         case "Good":
-          const p2$3 = $s11._0;
-          const b$1 = $s11._1;
-          const s2$1 = $s11._2;
+          const p2$3 = $s7._0;
+          const b$1 = $s7._1;
+          const s2$1 = $s7._2;
           return Good(p1$1 || p2$3, b$1, s2$1);
       }
   }
 };
 const lazy = thunk => s$3 => {
-  const $s12 = thunk(null);
-  const parse = $s12;
+  const $s8 = thunk(null);
+  const parse = $s8;
   return parse(s$3);
 };
 const oneOfHelp = (s0$3, bag$2, parsers) => {
@@ -142,24 +138,20 @@ const oneOfHelp = (s0$3, bag$2, parsers) => {
     } else {
       const parse$1 = parsers.hd;
       const remainingParsers = parsers.tl;
-      const $s13 = parse$1(s0$3);
-      switch ($s13.TAG) {
+      const $s9 = parse$1(s0$3);
+      switch ($s9.TAG) {
         case "Good":
-          const step = $s13;
+          const step = $s9;
           return step;
         case "Bad":
-          const step$1 = $s13;
-          const p$4 = $s13._0;
-          const x$9 = $s13._1;
+          const step$1 = $s9;
+          const p$4 = $s9._0;
+          const x$9 = $s9._1;
           if (p$4) {
             return step$1;
           } else {
-            const $s14 = s0$3;
-            const $s15 = Append(bag$2, x$9);
-            const $s16 = remainingParsers;
-            s0$3 = $s14;
-            bag$2 = $s15;
-            parsers = $s16;
+            bag$2 = Append(bag$2, x$9);
+            parsers = remainingParsers;
             continue;
           }
       }
@@ -169,47 +161,42 @@ const oneOfHelp = (s0$3, bag$2, parsers) => {
 const oneOf = parsers$1 => s$4 => oneOfHelp(s$4, Empty, parsers$1);
 const loopHelp = (p$5, state, callback$1, s0$4) => {
   while (true) {
-    const $s17 = callback$1(state);
-    const parse$2 = $s17;
-    const $s18 = parse$2(s0$4);
-    switch ($s18.TAG) {
+    const $s10 = callback$1(state);
+    const parse$2 = $s10;
+    const $s11 = parse$2(s0$4);
+    switch ($s11.TAG) {
       case "Good":
-        const p1$2 = $s18._0;
-        const step$2 = $s18._1;
-        const s1$3 = $s18._2;
+        const p1$2 = $s11._0;
+        const step$2 = $s11._1;
+        const s1$3 = $s11._2;
         switch (step$2.TAG) {
           case "Loop":
             const newState = step$2._0;
-            const $s19 = p$5 || p1$2;
-            const $s20 = newState;
-            const $s21 = callback$1;
-            const $s22 = s1$3;
-            p$5 = $s19;
-            state = $s20;
-            callback$1 = $s21;
-            s0$4 = $s22;
+            p$5 = p$5 || p1$2;
+            state = newState;
+            s0$4 = s1$3;
             continue;
           case "Done":
             const result = step$2._0;
             return Good(p$5 || p1$2, result, s1$3);
         }
       case "Bad":
-        const p1$3 = $s18._0;
-        const x$10 = $s18._1;
+        const p1$3 = $s11._0;
+        const x$10 = $s11._1;
         return Bad(p$5 || p1$3, x$10);
     }
   }
 };
 const loop = (state$1, callback$2) => s$5 => loopHelp(false, state$1, callback$2, s$5);
 const backtrackable = $p0$1 => s0$5 => {
-  const $s23 = $p0$1(s0$5);
-  switch ($s23.TAG) {
+  const $s12 = $p0$1(s0$5);
+  switch ($s12.TAG) {
     case "Bad":
-      const x$11 = $s23._1;
+      const x$11 = $s12._1;
       return Bad(false, x$11);
     case "Good":
-      const a$4 = $s23._1;
-      const s1$4 = $s23._2;
+      const a$4 = $s12._1;
+      const s1$4 = $s12._2;
       return Good(false, a$4, s1$4);
   }
 };
@@ -219,10 +206,10 @@ const token = $p0$2 => {
   const expecting = $p0$2._1;
   const progress = Basics.not($$String.isEmpty(str));
   return s$7 => {
-  const $s24 = Dartea_parser.$$Parser$isSubString(str, s$7.offset, s$7.row, s$7.col, s$7.src);
-  const newOffset = $s24[0];
-  const newRow = $s24[1];
-  const newCol = $s24[2];
+  const $s13 = Dartea_parser.$$Parser$isSubString(str, s$7.offset, s$7.row, s$7.col, s$7.src);
+  const newOffset = $s13[0];
+  const newRow = $s13[1];
+  const newCol = $s13[2];
   if (newOffset === Basics.negate(1)) {
     return Bad(false, fromState(s$7, expecting));
   } else {
@@ -236,10 +223,10 @@ const keyword = $p0$3 => {
   const expecting$1 = $p0$3._1;
   const progress$1 = Basics.not($$String.isEmpty(kwd));
   return s$8 => {
-  const $s25 = Dartea_parser.$$Parser$isSubString(kwd, s$8.offset, s$8.row, s$8.col, s$8.src);
-  const newOffset$1 = $s25[0];
-  const newRow$1 = $s25[1];
-  const newCol$1 = $s25[2];
+  const $s14 = Dartea_parser.$$Parser$isSubString(kwd, s$8.offset, s$8.row, s$8.col, s$8.src);
+  const newOffset$1 = $s14[0];
+  const newRow$1 = $s14[1];
+  const newCol$1 = $s14[2];
   if ((newOffset$1 === Basics.negate(1)) || (0 <= Dartea_parser.$$Parser$isSubChar(c => Char.isAlphaNum(c) || (c === "_"), newOffset$1, s$8.src))) {
     return Bad(false, fromState(s$8, expecting$1));
   } else {
@@ -303,11 +290,11 @@ const finalizeFloat = (invalid$1, expecting$2, intSettings, floatSettings, intPa
             return Bad(true, fromState(s$11, invalid$1));
           case "Ok":
             const toValue$1 = floatSettings._0;
-            const $s26 = $$String.toFloat($$String.slice(s$11.offset, floatOffset, s$11.src));
-            if ($s26 === "Nothing") {
+            const $s15 = $$String.toFloat($$String.slice(s$11.offset, floatOffset, s$11.src));
+            if ($s15 === "Nothing") {
               return Bad(true, fromState(s$11, invalid$1));
             } else {
-              const n$1 = $s26._0;
+              const n$1 = $s15._0;
               return Good(true, Dartea_runtime.$$apply1(toValue$1, n$1), bumpOffset(floatOffset, s$11));
             }
         }
@@ -346,16 +333,16 @@ const end = x$14 => s$13 => {
   }
 };
 const mapChompedString = (func$2, $p1$3) => s0$6 => {
-  const $s27 = $p1$3(s0$6);
-  switch ($s27.TAG) {
+  const $s16 = $p1$3(s0$6);
+  switch ($s16.TAG) {
     case "Bad":
-      const p$6 = $s27._0;
-      const x$15 = $s27._1;
+      const p$6 = $s16._0;
+      const x$15 = $s16._1;
       return Bad(p$6, x$15);
     case "Good":
-      const p$7 = $s27._0;
-      const a$6 = $s27._1;
-      const s1$5 = $s27._2;
+      const p$7 = $s16._0;
+      const a$6 = $s16._1;
+      const s1$5 = $s16._2;
       return Good(p$7, Dartea_runtime.$$apply2(func$2, $$String.slice(s0$6.offset, s1$5.offset, s0$6.src), a$6), s1$5);
   }
 };
@@ -379,28 +366,13 @@ const chompWhileHelp = (isGood$1, offset$2, row$1, col$1, s0$7) => {
       return Good(s0$7.offset < offset$2, null, { col: col$1, context: s0$7.context, indent: s0$7.indent, offset: offset$2, row: row$1, src: s0$7.src });
     } else {
       if (newOffset$5 === Basics.negate(2)) {
-        const $s33 = isGood$1;
-        const $s34 = offset$2 + 1;
-        const $s35 = row$1 + 1;
-        const $s36 = 1;
-        const $s37 = s0$7;
-        isGood$1 = $s33;
-        offset$2 = $s34;
-        row$1 = $s35;
-        col$1 = $s36;
-        s0$7 = $s37;
+        offset$2 = offset$2 + 1;
+        row$1 = row$1 + 1;
+        col$1 = 1;
         continue;
       } else {
-        const $s28 = isGood$1;
-        const $s29 = newOffset$5;
-        const $s30 = row$1;
-        const $s31 = col$1 + 1;
-        const $s32 = s0$7;
-        isGood$1 = $s28;
-        offset$2 = $s29;
-        row$1 = $s30;
-        col$1 = $s31;
-        s0$7 = $s32;
+        offset$2 = newOffset$5;
+        col$1 = col$1 + 1;
         continue;
       }
     }
@@ -411,10 +383,10 @@ const chompUntil = $p0$4 => {
   const str$1 = $p0$4._0;
   const expecting$6 = $p0$4._1;
   return s$16 => {
-  const $s38 = Dartea_parser.$$Parser$findSubString(str$1, s$16.offset, s$16.row, s$16.col, s$16.src);
-  const newOffset$6 = $s38[0];
-  const newRow$2 = $s38[1];
-  const newCol$2 = $s38[2];
+  const $s17 = Dartea_parser.$$Parser$findSubString(str$1, s$16.offset, s$16.row, s$16.col, s$16.src);
+  const newOffset$6 = $s17[0];
+  const newRow$2 = $s17[1];
+  const newCol$2 = $s17[2];
   if (newOffset$6 === Basics.negate(1)) {
     return Bad(false, fromInfo(newRow$2, newCol$2, expecting$6, s$16.context));
   } else {
@@ -423,41 +395,41 @@ const chompUntil = $p0$4 => {
 };
 };
 const chompUntilEndOr = str$2 => s$17 => {
-  const $s39 = Dartea_parser.$$Parser$findSubString(str$2, s$17.offset, s$17.row, s$17.col, s$17.src);
-  const newOffset$7 = $s39[0];
-  const newRow$3 = $s39[1];
-  const newCol$3 = $s39[2];
+  const $s18 = Dartea_parser.$$Parser$findSubString(str$2, s$17.offset, s$17.row, s$17.col, s$17.src);
+  const newOffset$7 = $s18[0];
+  const newRow$3 = $s18[1];
+  const newCol$3 = $s18[2];
   const adjustedOffset = (newOffset$7 < 0) ? $$String.length(s$17.src) : newOffset$7;
   return Good(s$17.offset < adjustedOffset, null, { col: newCol$3, context: s$17.context, indent: s$17.indent, offset: adjustedOffset, row: newRow$3, src: s$17.src });
 };
 const Located = ($a0$1, $a1$1, $a2$1) => ({ col: $a1$1, context: $a2$1, row: $a0$1 });
 const changeContext = (newContext, s$18) => ({ col: s$18.col, context: newContext, indent: s$18.indent, offset: s$18.offset, row: s$18.row, src: s$18.src });
 const inContext = (context$1, $p1$4) => s0$8 => {
-  const $s40 = $p1$4(changeContext({ hd: Located(s0$8.row, s0$8.col, context$1), tl: s0$8.context }, s0$8));
-  switch ($s40.TAG) {
+  const $s19 = $p1$4(changeContext({ hd: Located(s0$8.row, s0$8.col, context$1), tl: s0$8.context }, s0$8));
+  switch ($s19.TAG) {
     case "Good":
-      const p$8 = $s40._0;
-      const a$7 = $s40._1;
-      const s1$6 = $s40._2;
+      const p$8 = $s19._0;
+      const a$7 = $s19._1;
+      const s1$6 = $s19._2;
       return Good(p$8, a$7, changeContext(s0$8.context, s1$6));
     case "Bad":
-      const step$3 = $s40;
+      const step$3 = $s19;
       return step$3;
   }
 };
 const getIndent = s$19 => Good(false, s$19.indent, s$19);
 const changeIndent = (newIndent, s$20) => ({ col: s$20.col, context: s$20.context, indent: newIndent, offset: s$20.offset, row: s$20.row, src: s$20.src });
 const withIndent = (newIndent$1, $p1$5) => s0$9 => {
-  const $s41 = $p1$5(changeIndent(newIndent$1, s0$9));
-  switch ($s41.TAG) {
+  const $s20 = $p1$5(changeIndent(newIndent$1, s0$9));
+  switch ($s20.TAG) {
     case "Good":
-      const p$9 = $s41._0;
-      const a$8 = $s41._1;
-      const s1$7 = $s41._2;
+      const p$9 = $s20._0;
+      const a$8 = $s20._1;
+      const s1$7 = $s20._2;
       return Good(p$9, a$8, changeIndent(s0$9.indent, s1$7));
     case "Bad":
-      const p$10 = $s41._0;
-      const x$16 = $s41._1;
+      const p$10 = $s20._0;
+      const x$16 = $s20._1;
       return Bad(p$10, x$16);
   }
 };
@@ -473,36 +445,13 @@ const varHelp = (isGood$3, offset$3, row$2, col$2, src$3, indent, context$2) => 
       return { col: col$2, context: context$2, indent: indent, offset: offset$3, row: row$2, src: src$3 };
     } else {
       if (newOffset$8 === Basics.negate(2)) {
-        const $s49 = isGood$3;
-        const $s50 = offset$3 + 1;
-        const $s51 = row$2 + 1;
-        const $s52 = 1;
-        const $s53 = src$3;
-        const $s54 = indent;
-        const $s55 = context$2;
-        isGood$3 = $s49;
-        offset$3 = $s50;
-        row$2 = $s51;
-        col$2 = $s52;
-        src$3 = $s53;
-        indent = $s54;
-        context$2 = $s55;
+        offset$3 = offset$3 + 1;
+        row$2 = row$2 + 1;
+        col$2 = 1;
         continue;
       } else {
-        const $s42 = isGood$3;
-        const $s43 = newOffset$8;
-        const $s44 = row$2;
-        const $s45 = col$2 + 1;
-        const $s46 = src$3;
-        const $s47 = indent;
-        const $s48 = context$2;
-        isGood$3 = $s42;
-        offset$3 = $s43;
-        row$2 = $s44;
-        col$2 = $s45;
-        src$3 = $s46;
-        indent = $s47;
-        context$2 = $s48;
+        offset$3 = newOffset$8;
+        col$2 = col$2 + 1;
         continue;
       }
     }
@@ -543,15 +492,15 @@ const sequenceEnd = (ender$2, ws$3, parseItem$3, sep$3, trailing) => {
   switch (trailing) {
     case "Forbidden":
       const state$2 = { hd: item$3, tl: 0 };
-      const callback$3 = $s56 => sequenceEndForbidden(ender$2, ws$3, parseItem$3, sep$3, $s56);
+      const callback$3 = $s21 => sequenceEndForbidden(ender$2, ws$3, parseItem$3, sep$3, $s21);
       return s$32 => loopHelp(false, state$2, callback$3, s$32);
     case "Optional":
       const state$3 = { hd: item$3, tl: 0 };
-      const callback$4 = $s57 => sequenceEndOptional(ender$2, ws$3, parseItem$3, sep$3, $s57);
+      const callback$4 = $s22 => sequenceEndOptional(ender$2, ws$3, parseItem$3, sep$3, $s22);
       return s$33 => loopHelp(false, state$3, callback$4, s$33);
     case "Mandatory":
       const state$4 = { hd: item$3, tl: 0 };
-      const callback$5 = $s58 => sequenceEndMandatory(ws$3, parseItem$3, sep$3, $s58);
+      const callback$5 = $s23 => sequenceEndMandatory(ws$3, parseItem$3, sep$3, $s23);
       return map2(Basics.always, map2(revAlways, ws$3, map2(revAlways, sep$3, map2(revAlways, ws$3, s$34 => loopHelp(false, state$4, callback$5, s$34)))), ender$2);
   }
 };
@@ -573,16 +522,16 @@ const nestableComment = ($p0$13, $p1$6) => {
   const close$1 = $p1$6;
   const cStr = $p1$6._0;
   const cX = $p1$6._1;
-  const $s59 = $$String.uncons(oStr);
-  if ($s59 === "Nothing") {
+  const $s24 = $$String.uncons(oStr);
+  if ($s24 === "Nothing") {
     return s$38 => Bad(false, fromState(s$38, oX));
   } else {
-    const openChar = $s59._0[0];
-    const $s60 = $$String.uncons(cStr);
-    if ($s60 === "Nothing") {
+    const openChar = $s24._0[0];
+    const $s25 = $$String.uncons(cStr);
+    if ($s25 === "Nothing") {
       return s$37 => Bad(false, fromState(s$37, cX));
     } else {
-      const closeChar = $s60._0[0];
+      const closeChar = $s25._0[0];
       const isNotRelevant$1 = $$char$1 => ($$char$1 !== openChar) && ($$char$1 !== closeChar);
       const chompOpen = token(open$1);
       return map2(Basics.always, chompOpen, nestableHelp(isNotRelevant$1, chompOpen, token(close$1), cX, 1));

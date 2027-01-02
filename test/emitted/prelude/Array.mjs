@@ -27,10 +27,8 @@ const compressNodes = (nodes, acc) => {
     if (remainingNodes === 0) {
       return List.reverse(newAcc);
     } else {
-      const $s2 = remainingNodes;
-      const $s3 = newAcc;
-      nodes = $s2;
-      acc = $s3;
+      nodes = remainingNodes;
+      acc = newAcc;
       continue;
     }
   }
@@ -41,10 +39,8 @@ const treeFromBuilder = (nodeList, nodeListSize) => {
     if (newNodeSize === 1) {
       return Tuple.first(Elm$JsArray.initializeFromList(32, nodeList));
     } else {
-      const $s4 = compressNodes(nodeList, 0);
-      const $s5 = newNodeSize;
-      nodeList = $s4;
-      nodeListSize = $s5;
+      nodeList = compressNodes(nodeList, 0);
+      nodeListSize = newNodeSize;
       continue;
     }
   }
@@ -57,8 +53,8 @@ const builderToArray = (reverseNodeList, builder) => {
     const depth = Basics.floor(Basics.logBase(Basics.toFloat(32), Basics.toFloat(treeLen - 1)));
     const correctNodeList = reverseNodeList ? List.reverse(builder.nodeList) : builder.nodeList;
     const tree = treeFromBuilder(correctNodeList, builder.nodeListSize);
-    const $s6 = depth * shiftStep;
-    return Array_elm_builtin(Elm$JsArray.length(builder.tail) + treeLen, (5 > $s6) ? 5 : $s6, tree, builder.tail);
+    const $s2 = depth * shiftStep;
+    return Array_elm_builtin(Elm$JsArray.length(builder.tail) + treeLen, (5 > $s2) ? 5 : $s2, tree, builder.tail);
   }
 };
 const initializeHelp = (fn, fromIndex, len$2, nodeList$1, tail) => {
@@ -67,16 +63,8 @@ const initializeHelp = (fn, fromIndex, len$2, nodeList$1, tail) => {
       return builderToArray(false, { nodeList: nodeList$1, nodeListSize: (len$2 / 32) | 0, tail: tail });
     } else {
       const leaf = Leaf(Elm$JsArray.initialize(32, fromIndex, fn));
-      const $s7 = fn;
-      const $s8 = fromIndex - 32;
-      const $s9 = len$2;
-      const $s10 = { hd: leaf, tl: nodeList$1 };
-      const $s11 = tail;
-      fn = $s7;
-      fromIndex = $s8;
-      len$2 = $s9;
-      nodeList$1 = $s10;
-      tail = $s11;
+      fromIndex = fromIndex - 32;
+      nodeList$1 = { hd: leaf, tl: nodeList$1 };
       continue;
     }
   }
@@ -94,18 +82,15 @@ const initialize = (len$3, fn$1) => {
 const repeat = (n, e) => initialize(n, $p0$2 => e);
 const fromListHelp = (list, nodeList$2, nodeListSize$1) => {
   while (true) {
-    const $s12 = Elm$JsArray.initializeFromList(32, list);
-    const jsArray = $s12[0];
-    const remainingItems = $s12[1];
+    const $s3 = Elm$JsArray.initializeFromList(32, list);
+    const jsArray = $s3[0];
+    const remainingItems = $s3[1];
     if (Elm$JsArray.length(jsArray) < 32) {
       return builderToArray(true, { nodeList: nodeList$2, nodeListSize: nodeListSize$1, tail: jsArray });
     } else {
-      const $s13 = remainingItems;
-      const $s14 = { hd: Leaf(jsArray), tl: nodeList$2 };
-      const $s15 = nodeListSize$1 + 1;
-      list = $s13;
-      nodeList$2 = $s14;
-      nodeListSize$1 = $s15;
+      list = remainingItems;
+      nodeList$2 = { hd: Leaf(jsArray), tl: nodeList$2 };
+      nodeListSize$1 = nodeListSize$1 + 1;
       continue;
     }
   }
@@ -120,19 +105,15 @@ const fromList = list$1 => {
 const getHelp = (shift, index, tree$1) => {
   while (true) {
     const pos = Bitwise.and(bitMask, Bitwise.shiftRightZfBy(shift, index));
-    const $s16 = Elm$JsArray.unsafeGet(pos, tree$1);
-    switch ($s16.TAG) {
+    const $s4 = Elm$JsArray.unsafeGet(pos, tree$1);
+    switch ($s4.TAG) {
       case "SubTree":
-        const subTree = $s16._0;
-        const $s17 = shift - shiftStep;
-        const $s18 = index;
-        const $s19 = subTree;
-        shift = $s17;
-        index = $s18;
-        tree$1 = $s19;
+        const subTree = $s4._0;
+        shift = shift - shiftStep;
+        tree$1 = subTree;
         continue;
       case "Leaf":
-        const values = $s16._0;
+        const values = $s4._0;
         return Elm$JsArray.unsafeGet(Bitwise.and(bitMask, index), values);
     }
   }
@@ -154,14 +135,14 @@ const get = (index$1, $p1) => {
 };
 const setHelp = (shift$1, index$2, value, tree$3) => {
   const pos$1 = Bitwise.and(bitMask, Bitwise.shiftRightZfBy(shift$1, index$2));
-  const $s20 = Elm$JsArray.unsafeGet(pos$1, tree$3);
-  switch ($s20.TAG) {
+  const $s5 = Elm$JsArray.unsafeGet(pos$1, tree$3);
+  switch ($s5.TAG) {
     case "SubTree":
-      const subTree$1 = $s20._0;
+      const subTree$1 = $s5._0;
       const newSub = setHelp(shift$1 - shiftStep, index$2, value, subTree$1);
       return Elm$JsArray.unsafeSet(pos$1, SubTree(newSub), tree$3);
     case "Leaf":
-      const values$1 = $s20._0;
+      const values$1 = $s5._0;
       const newLeaf = Elm$JsArray.unsafeSet(Bitwise.and(bitMask, index$2), value, values$1);
       return Elm$JsArray.unsafeSet(pos$1, Leaf(newLeaf), tree$3);
   }
@@ -430,21 +411,15 @@ const sliceLeft = (from, $p1$8) => {
 const fetchNewTail = (shift$3, end, treeEnd, tree$16) => {
   while (true) {
     const pos$3 = Bitwise.and(bitMask, Bitwise.shiftRightZfBy(shift$3, treeEnd));
-    const $s21 = Elm$JsArray.unsafeGet(pos$3, tree$16);
-    switch ($s21.TAG) {
+    const $s6 = Elm$JsArray.unsafeGet(pos$3, tree$16);
+    switch ($s6.TAG) {
       case "SubTree":
-        const sub = $s21._0;
-        const $s22 = shift$3 - shiftStep;
-        const $s23 = end;
-        const $s24 = treeEnd;
-        const $s25 = sub;
-        shift$3 = $s22;
-        end = $s23;
-        treeEnd = $s24;
-        tree$16 = $s25;
+        const sub = $s6._0;
+        shift$3 = shift$3 - shiftStep;
+        tree$16 = sub;
         continue;
       case "Leaf":
-        const values$5 = $s21._0;
+        const values$5 = $s6._0;
         return Elm$JsArray.slice(0, Bitwise.and(bitMask, end), values$5);
     }
   }
@@ -454,16 +429,12 @@ const hoistTree = (oldShift, newShift$1, tree$17) => {
     if ((oldShift <= newShift$1) || (Elm$JsArray.length(tree$17) === 0)) {
       return tree$17;
     } else {
-      const $s26 = Elm$JsArray.unsafeGet(0, tree$17);
-      switch ($s26.TAG) {
+      const $s7 = Elm$JsArray.unsafeGet(0, tree$17);
+      switch ($s7.TAG) {
         case "SubTree":
-          const sub$1 = $s26._0;
-          const $s27 = oldShift - shiftStep;
-          const $s28 = newShift$1;
-          const $s29 = sub$1;
-          oldShift = $s27;
-          newShift$1 = $s28;
-          tree$17 = $s29;
+          const sub$1 = $s7._0;
+          oldShift = oldShift - shiftStep;
+          tree$17 = sub$1;
           continue;
         case "Leaf":
           return tree$17;
@@ -473,10 +444,10 @@ const hoistTree = (oldShift, newShift$1, tree$17) => {
 };
 const sliceTree = (shift$4, endIdx, tree$18) => {
   const lastPos = Bitwise.and(bitMask, Bitwise.shiftRightZfBy(shift$4, endIdx));
-  const $s30 = Elm$JsArray.unsafeGet(lastPos, tree$18);
-  switch ($s30.TAG) {
+  const $s8 = Elm$JsArray.unsafeGet(lastPos, tree$18);
+  switch ($s8.TAG) {
     case "SubTree":
-      const sub$2 = $s30._0;
+      const sub$2 = $s8._0;
       const newSub$4 = sliceTree(shift$4 - shiftStep, endIdx, sub$2);
       if (Elm$JsArray.length(newSub$4) === 0) {
         return Elm$JsArray.slice(0, lastPos, tree$18);
@@ -500,10 +471,10 @@ const sliceRight = (end$1, $p1$9) => {
       return Array_elm_builtin(end$1, startShift$4, tree$19, Elm$JsArray.slice(0, Bitwise.and(bitMask, end$1), tail$15));
     } else {
       const endIdx$1 = Bitwise.shiftLeftBy(5, Bitwise.shiftRightZfBy(5, end$1));
-      const $s31 = endIdx$1 - 1;
-      const depth$1 = Basics.floor(Basics.logBase(Basics.toFloat(32), Basics.toFloat((1 > $s31) ? 1 : $s31)));
-      const $s32 = depth$1 * shiftStep;
-      const newShift$2 = (5 > $s32) ? 5 : $s32;
+      const $s9 = endIdx$1 - 1;
+      const depth$1 = Basics.floor(Basics.logBase(Basics.toFloat(32), Basics.toFloat((1 > $s9) ? 1 : $s9)));
+      const $s10 = depth$1 * shiftStep;
+      const newShift$2 = (5 > $s10) ? 5 : $s10;
       return Array_elm_builtin(end$1, newShift$2, hoistTree(startShift$4, newShift$2, sliceTree(startShift$4, endIdx$1, tree$19)), fetchNewTail(startShift$4, end$1, endIdx$1, tree$19));
     }
   }
