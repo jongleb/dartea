@@ -8,6 +8,7 @@ type tree =
   | Dynamic_text
   | Rows
   | Branch of tree * tree
+  | Constant of tree  (** Written as a definition of its own. *)
 
 let tags = [ "div"; "span"; "p"; "section"; "b" ]
 let words = [ "ab"; "cd"; "ef"; "gh" ]
@@ -39,24 +40,57 @@ let gen_tree =
                  (Gen.oneof_list tags) gen_attribute
                  (Gen.list_size (Gen.int_range 0 3) (self (size / 2)));
                Gen.map2 (fun one other -> Branch (one, other)) (self (size / 2)) (self (size / 2));
+               Gen.map (fun tree -> Constant tree) (self (size - 1));
              ])
 
-let rec elm tree =
-  match tree with
-  | Element { tag; attribute; children } ->
-      let attributes =
-        match attribute with
-        | Bare -> "[]"
-        | Static_class word -> Printf.sprintf "[ class \"%s\" ]" word
-        | Dynamic_class -> "[ class (if model > 0 then \"on\" else \"off\") ]"
-      in
-      Printf.sprintf "%s %s [ %s ]" tag attributes (String.concat ", " (List.map elm children))
-  | Static word -> Printf.sprintf "text \"%s\"" word
-  | Dynamic_text -> "text (String.fromInt model)"
-  | Rows -> "ul [] (List.map (\\i -> li [] [ text (String.fromInt i) ]) (List.range 1 model))"
-  | Branch (one, other) -> Printf.sprintf "(if model > 0 then %s else %s)" (elm one) (elm other)
+(** Whether constants stay definitions, with their lists, or are written in place. *)
+type writing = Apart | In_place
 
-let program tree =
+let written writing tree =
+  let apart = ref [] in
+  let define typ body =
+    let name = Printf.sprintf "constant%d" (List.length !apart) in
+    apart := Printf.sprintf "%s : %s\n%s =\n    %s\n\n\n" name typ name body :: !apart;
+    name
+  in
+  let rec depends tree =
+    match tree with
+    | Element { attribute; children; _ } -> begin
+        match attribute with Dynamic_class -> true | Bare | Static_class _ -> List.exists depends children
+      end
+    | Static _ -> false
+    | Dynamic_text | Rows | Branch _ -> true
+    | Constant inner -> depends inner
+  in
+  let rec elm ~within tree =
+    let list typ items =
+      let body = Printf.sprintf "[ %s ]" (String.concat ", " items) in
+      match within with `Constant -> define (Printf.sprintf "List (%s)" typ) body | `View -> body
+    in
+    match tree with
+    | Element { tag; attribute; children } ->
+        let attributes =
+          match attribute with
+          | Bare -> "[]"
+          | Static_class word -> list "Html.Attribute Msg" [ Printf.sprintf "class \"%s\"" word ]
+          | Dynamic_class -> "[ class (if model > 0 then \"on\" else \"off\") ]"
+        in
+        Printf.sprintf "%s %s %s" tag attributes (list "Html Msg" (List.map (elm ~within) children))
+    | Static word -> Printf.sprintf "text \"%s\"" word
+    | Dynamic_text -> "text (String.fromInt model)"
+    | Rows -> "ul [] (List.map (\\i -> li [] [ text (String.fromInt i) ]) (List.range 1 model))"
+    | Branch (one, other) -> Printf.sprintf "(if model > 0 then %s else %s)" (elm ~within one) (elm ~within other)
+    | Constant inner -> begin
+        match writing with
+        | Apart when not (depends inner) -> define "Html Msg" (elm ~within:`Constant inner)
+        | Apart | In_place -> elm ~within inner
+      end
+  in
+  let view = elm ~within:`View tree in
+  (String.concat "" (List.rev !apart), view)
+
+let program_as writing tree =
+  let constants, view = written writing tree in
   Printf.sprintf
     {|module Main exposing (main)
 
@@ -70,7 +104,7 @@ type Msg
     = Bump
 
 
-view : Int -> Html Msg
+%sview : Int -> Html Msg
 view model =
     div [] [ button [ onClick Bump ] [], %s ]
 
@@ -79,7 +113,9 @@ main : Program () Int Msg
 main =
     Browser.sandbox { init = 0, update = \_ model -> model + 1, view = view }
 |}
-    (elm tree)
+    constants view
+
+let program tree = program_as Apart tree
 
 let rec expect tree model =
   match tree with
@@ -99,6 +135,7 @@ let rec expect tree model =
       let rows = List.init model (fun index -> Printf.sprintf "<li>%d</li>" (index + 1)) in
       Printf.sprintf "<ul>%s</ul>" (String.concat "" rows)
   | Branch (one, other) -> expect (if model > 0 then one else other) model
+  | Constant inner -> expect inner model
 
 let page tree model = Printf.sprintf "<body><div><button></button>%s</div></body>" (expect tree model)
 
@@ -127,6 +164,89 @@ let law_blocks_render_like_the_oracle =
       let actual = Dartea_test_delivery.printed_by ~program:(program tree) ~stub in
       if String.equal expected actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" expected actual)
+
+let emitted program =
+  Node_runner.output_of
+    (Dartea.Compiler.compile_modules ~entry:(Some "Main") (Project.Sources.of_list [ Node_runner.source "Main.elm" program ]))
+  |> Dartea.Delivery.Esm_folder.files ~entry:None ~output:"." ~size:Readable ~chunks:[]
+  |> List.map (fun (file : Dartea.Delivery.file) -> file.content)
+  |> String.concat "\n"
+
+let law_constants_leave_no_trace =
+  let rec in_template tree =
+    let rec plain tree =
+      match tree with
+      | Constant inner -> plain inner
+      | Element element -> Element { element with children = List.map plain element.children }
+      | Branch (one, other) -> Branch (plain one, plain other)
+      | Static _ | Dynamic_text | Rows -> tree
+    in
+    match tree with
+    | Branch _ -> plain tree
+    | Constant inner -> Constant (in_template inner)
+    | Element element -> Element { element with children = List.map in_template element.children }
+    | Static _ | Dynamic_text | Rows -> tree
+  in
+  Test.make ~name:"markup in constants gives the very JavaScript that it gives in place" ~count:200 ~print:program
+    (Gen.map in_template gen_tree)
+    (fun tree ->
+      let apart = emitted (program_as Apart tree) in
+      let in_place = emitted (program_as In_place tree) in
+      if String.equal apart in_place then true
+      else Test.fail_reportf "in constants:\n%s\nin place:\n%s" apart in_place)
+
+type layer = Plain | Keyed_child | Attribute_apart [@@deriving enumerate]
+
+let law_depth_costs_no_time =
+  let program layers =
+    let wrap inside layer =
+      match layer with
+      | Plain -> Printf.sprintf "div [] [ %s ]" inside
+      | Keyed_child -> Printf.sprintf "Keyed.node \"div\" [] [ ( \"key\", %s ) ]" inside
+      | Attribute_apart -> Printf.sprintf "div attributes [ %s ]" inside
+    in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Html exposing (Attribute, Html, div, text)
+import Html.Attributes exposing (class)
+import Html.Keyed as Keyed
+
+
+attributes : List (Attribute msg)
+attributes =
+    [ class "deep" ]
+
+
+view : Int -> Html ()
+view _ =
+    %s
+
+
+main : Program () Int ()
+main =
+    Browser.sandbox { init = 0, update = \_ model -> model, view = view }
+|}
+      (List.fold_left wrap {|text "x"|} layers)
+  in
+  let exception Too_long in
+  let within seconds work =
+    let before = Sys.signal Sys.sigvtalrm (Signal_handle (fun _ -> raise Too_long)) in
+    let limit it_value = ignore (Unix.setitimer ITIMER_VIRTUAL { it_value; it_interval = 0. }) in
+    let settle () =
+      limit 0.;
+      Sys.set_signal Sys.sigvtalrm before
+    in
+    limit seconds;
+    Fun.protect ~finally:settle work
+  in
+  Test.make ~name:"markup inside markup compiles at once, however deep it is" ~count:20 ~print:program
+    (Gen.list_size (Gen.int_range 30 60) (Gen.oneof_list all_of_layer))
+    (fun layers ->
+      match within 10. (fun () -> emitted (program layers)) with
+      | _ -> true
+      | exception Too_long -> Test.fail_report "more than ten seconds")
 
 type edit = Swap of int * int | Remove of int | Insert of int | Reverse | Fresh of int list | Rotate | Surround
 
@@ -397,6 +517,8 @@ let law_class_attributes_join_like_elm =
 let suite =
   QCheck_ounit.to_ounit2_test_list [
       law_blocks_render_like_the_oracle;
+      law_constants_leave_no_trace;
+      law_depth_costs_no_time;
       law_keyed_rows_follow_every_edit;
       law_keyed_rows_survive_growth_at_both_ends;
       law_class_attributes_join_like_elm;

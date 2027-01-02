@@ -123,6 +123,7 @@ module Ir_backend : Dartea.Compiler.BACKEND = struct
   let runtime_modules _ = []
   let platform_kernel _ = None
   let through _ = None
+  let arrange ~imported:_ declarations = declarations
 
   let emit_module ~blocks:_ ~arities ~constructors ~built:_ ~siblings
       ~typedecls:_ ~shapes:_ ~imports:_ ~exports:_ declarations =
@@ -135,6 +136,7 @@ module Checked_backend : Dartea.Compiler.BACKEND = struct
   let extension = "problems"
   let platform_kernel _ = None
   let through _ = None
+  let arrange ~imported:_ declarations = declarations
   let runtime_modules _ = []
 
   let emit_module ~blocks:_ ~arities ~constructors ~built:_ ~siblings

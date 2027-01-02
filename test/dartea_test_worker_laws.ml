@@ -177,7 +177,7 @@ let names = List.init count (Printf.sprintf "W%d")
 let heard ~ground ~folder ~opened workers =
   Sample.written ~folder ~path:"run.js"
     (Printf.sprintf
-       {|console.warn = () => {};
+       {|console.warn = console.error = () => {};
 const main = async () => {
 %s
 const tick = () => new Promise((settle) => setTimeout(settle, %d));

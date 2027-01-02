@@ -5,6 +5,9 @@ module type BACKEND = sig
   val platform_kernel : Data.Name.t -> int option
   val through : Optimized.Expr.t -> Optimized.Expr.t list option
 
+  val arrange :
+    imported:(Data.Name.t -> Typed.Type.t option) -> Optimized.Declaration.t list -> Optimized.Declaration.t list
+
   val emit_module :
     blocks:bool ->
     arities:(Data.Name.t * int) list ->
@@ -38,6 +41,8 @@ module Js_backend : BACKEND = struct
       (fun (_, holes) ->
         List.map (fun (hole : Codegen_js.Blocks.hole) -> hole.value) holes)
       (Codegen_js.Blocks.of_expression ~declared:(Fun.const None) expression)
+
+  let arrange ~imported declarations = Codegen_js.Templates.declarations ~imported declarations
 
   let emit_module ~blocks ~arities ~constructors ~built ~siblings
       ~typedecls ~shapes ~imports ~exports decls =
@@ -750,7 +755,13 @@ module Make (B : BACKEND) = struct
       let typedecls = shaped_types typed in
       let constructors = List.concat_map Optimized.Typedecl.built (List.rev typedecls) in
       let siblings = Canonical.Typedecl.siblings typed.typedecls in
-      let declarations = prepare ~imports:(imports_of progress.output) ~arities:progress.short ~typedecls typed in
+      let declarations =
+        let prepared = prepare ~imports:(imports_of progress.output) ~arities:progress.short ~typedecls typed in
+        let imported = Data.Name.Map.of_list (List.concat_map Interface.types imports) in
+        if blocks_for resolved.name then
+          B.arrange ~imported:(fun name -> Data.Name.Map.find_opt name imported) prepared
+        else prepared
+      in
       let global declaration =
         Data.Name.global ~module_name:resolved.name ~exported_name:(name_of_declaration declaration)
       in

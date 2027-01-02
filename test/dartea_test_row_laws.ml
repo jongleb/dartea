@@ -48,8 +48,19 @@ type passing = Fields | Whole_model
 (** What the rows are known by: a number, or a type of its own around the number. *)
 type ids = Numbers | Wrapped [@@deriving enumerate]
 
+type fold = List_right | List_left | Array_right | Array_left | Own_right [@@deriving enumerate]
+type step = Whole_row | Lambda [@@deriving enumerate]
+
+(** How the view goes over the rows. *)
+type walk =
+  | Map
+  | Fold of fold * step
+  | Filter  (** Only the rows with a small score. *)
+[@@deriving enumerate]
+
 type scenario = {
   table : table;
+  walk : walk;
   passing : passing;
   ids : ids;
   row : piece list;
@@ -116,17 +127,19 @@ let gen_scenario =
       ]
   in
   Gen.bind (Gen.oneof_list [ Plain; Indexed; Keyed; Keyed_lazy; Lazy_rows ]) (fun table ->
+      let walks = match table with Indexed -> [ Map; Filter ] | Plain | Keyed | Keyed_lazy | Lazy_rows -> all_of_walk in
       Gen.map3
-        (fun (passing, ids, row) start messages -> { table; passing; ids; row; start; messages })
+        (fun (passing, ids, (walk, row)) start messages -> { table; walk; passing; ids; row; start; messages })
         (Gen.triple
            (Gen.oneof_list [ Fields; Whole_model ])
            (Gen.oneof_list all_of_ids)
-           (Gen.list_size (Gen.int_range 1 3) (gen_piece table 2)))
+           (Gen.pair (Gen.oneof_list walks)
+           (Gen.list_size (Gen.int_range 1 3) (gen_piece table 2))))
         (Gen.bind (Gen.pair (Gen.shuffle_list [ 1; 2; 3; 4; 5 ]) (Gen.int_range 0 5)) (fun (ids, count) ->
              Gen.flatten_list (List.map gen_row (List.filteri (fun at _ -> at < count) ids))))
         (Gen.list_size (Gen.int_range 1 10) gen_message))
 
-let program { table; passing; ids; row; start; messages } =
+let program { table; walk; passing; ids; row; start; messages } =
   let as_id written = match ids with Numbers -> written | Wrapped -> Printf.sprintf "(Id %s)" written in
   let known id = as_id (string_of_int id) in
   let field name = match passing with Fields -> name | Whole_model -> "model." ^ name in
@@ -172,11 +185,43 @@ let program { table; passing; ids; row; start; messages } =
     | Whole_model -> "model"
   in
   let index, index_type = match table with Indexed -> ([ "index" ], [ "Int" ]) | Plain | Keyed | Keyed_lazy | Lazy_rows -> ([], []) in
-  let lazy_row =
-    match passing with
-    | Fields -> "lazy5 viewRow model.selected model.mark model.word model.count"
-    | Whole_model -> "lazy2 viewRow model"
+  let shown_row given =
+    let lazy_row = (match passing with Fields -> "lazy5" | Whole_model -> "lazy2") ^ " viewRow " ^ given in
+    let keyed shown = Printf.sprintf "( String.fromInt (number row.id), %s row )" shown in
+    match table with
+    | Plain | Indexed -> Printf.sprintf "viewRow %s row" given
+    | Lazy_rows -> lazy_row ^ " row"
+    | Keyed -> keyed ("viewRow " ^ given)
+    | Keyed_lazy -> keyed lazy_row
   in
+  let rows =
+    match walk with
+    | Map | Filter ->
+        let items = match walk with Filter -> "(List.filter small model.rows)" | Map | Fold _ -> "model.rows" in
+        begin
+          match table with
+          | Plain -> Printf.sprintf "(List.map (viewRow %s) %s)" given items
+          | Indexed -> Printf.sprintf "(List.indexedMap (viewRow %s) %s)" given items
+          | Keyed | Keyed_lazy | Lazy_rows -> Printf.sprintf "(List.map (\\row -> %s) %s)" (shown_row given) items
+        end
+    | Fold (fold, step) ->
+        let written =
+          match step with
+          | Whole_row -> Printf.sprintf "(putRow %s)" given
+          | Lambda -> Printf.sprintf "(\\row rest -> %s :: rest)" (shown_row given)
+        in
+        let name, source =
+          match fold with
+          | List_right -> ("List.foldr", "model.rows")
+          | List_left -> ("List.foldl", "model.rows")
+          | Array_right -> ("Array.foldr", "(Array.fromList model.rows)")
+          | Array_left -> ("Array.foldl", "(Array.fromList model.rows)")
+          | Own_right -> ("foldChain", "(chain model.rows)")
+        in
+        Printf.sprintf "(%s %s [] %s)" name written source
+  in
+  let element = match table with Plain | Indexed | Lazy_rows -> "ul" | Keyed | Keyed_lazy -> "Html.Keyed.node \"ul\"" in
+  let row_type = match table with Plain | Indexed | Lazy_rows -> "Html Msg" | Keyed | Keyed_lazy -> "( String, Html Msg )" in
   let elm_row { id; label; score } =
     Printf.sprintf "{ id = %s, label = \"%s\", score = %d }" (known id) label score
   in
@@ -197,6 +242,7 @@ let program { table; passing; ids; row; start; messages } =
   Printf.sprintf
     {|module Main exposing (main)
 
+import Array
 import Browser
 import Html exposing (Html, button, div, li, span, text, ul)
 import Html.Attributes exposing (class)
@@ -313,6 +359,32 @@ viewRow %s =
     li [] [ %s ]
 
 
+type Chain a
+    = End
+    | Link a (Chain a)
+
+
+chain : List a -> Chain a
+chain items =
+    List.foldr Link End items
+
+
+foldChain : (a -> b -> b) -> b -> Chain a -> b
+foldChain step start items =
+    case items of
+        End ->
+            start
+
+        Link item rest ->
+            step item (foldChain step start rest)
+
+
+small : Row -> Bool
+small row =
+    row.score < 4
+
+
+%s
 view : Model -> Html Msg
 view model =
     div []
@@ -336,16 +408,16 @@ main =
     (String.concat " -> " (types @ index_type @ [ "Row"; "Html Msg" ]))
     (String.concat " " (parameters @ index @ [ "row" ]))
     (String.concat ", " (List.map piece row))
+    (match walk with
+    | Fold (_, Whole_row) ->
+        Printf.sprintf "putRow : %s\nputRow %s =\n    %s :: rest\n\n"
+          (String.concat " -> " (types @ [ "Row"; "List (" ^ row_type ^ ")"; "List (" ^ row_type ^ ")" ]))
+          (String.concat " " (parameters @ [ "row"; "rest" ]))
+          (shown_row (String.concat " " parameters))
+    | Map | Filter | Fold (_, Lambda) -> "")
     (String.concat ", "
        (List.map (fun message -> Printf.sprintf "button [ onClick (%s) ] []" (elm_message message)) messages))
-    (match table with
-    | Plain -> Printf.sprintf "ul [] (List.map (viewRow %s) model.rows)" given
-    | Indexed -> Printf.sprintf "ul [] (List.indexedMap (viewRow %s) model.rows)" given
-    | Lazy_rows -> Printf.sprintf "ul [] (List.map (\\row -> %s row) model.rows)" lazy_row
-    | Keyed ->
-        Printf.sprintf "Html.Keyed.node \"ul\" [] (List.map (\\row -> ( String.fromInt (number row.id), viewRow %s row )) model.rows)" given
-    | Keyed_lazy ->
-        Printf.sprintf "Html.Keyed.node \"ul\" [] (List.map (\\row -> ( String.fromInt (number row.id), %s row )) model.rows)" lazy_row)
+    (Printf.sprintf "%s [] %s" element rows)
     (String.concat ", " (List.map elm_row start))
     (known 2)
 
@@ -370,7 +442,13 @@ let changed model message =
   | Turn -> { model with rows = List.rev model.rows }
   | Bump -> { model with count = model.count + 1 }
 
-let page { row = pieces; _ } model =
+let page { row = pieces; walk; _ } model =
+  let walked =
+    match walk with
+    | Map | Fold ((List_right | Array_right | Own_right), _) -> model.rows
+    | Fold ((List_left | Array_left), _) -> List.rev model.rows
+    | Filter -> List.filter (fun (row : row) -> row.score < 4) model.rows
+  in
   let shown_row index (row : row) =
     let rec holds asked =
       match asked with
@@ -401,7 +479,7 @@ let page { row = pieces; _ } model =
     in
     "<li>" ^ String.concat "" (List.map piece pieces) ^ "</li>"
   in
-  "<ul>" ^ String.concat "" (List.mapi shown_row model.rows) ^ "</ul>"
+  "<ul>" ^ String.concat "" (List.mapi shown_row walked) ^ "</ul>"
 
 let stub =
   Sample.dom
@@ -609,14 +687,166 @@ let law_a_row_runs_only_for_a_new_item =
       if String.equal wanted actual then true
       else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
 
-let law_a_wrapper_leaves_no_trace =
-  let emitted scenario =
-    Node_runner.output_of
-      (Dartea.Compiler.compile_modules ~entry:None (Project.Sources.of_list [ Node_runner.source "Main.elm" (program scenario) ]))
-    |> Dartea.Delivery.Esm_folder.files ~entry:None ~output:"." ~size:Readable ~chunks:[]
-    |> List.map (fun (file : Dartea.Delivery.file) -> file.content)
-    |> String.concat "\n"
+(** How a fold does more than put one row for every item in front of the rest, or hides a name. *)
+type fold_step =
+  | Counts_the_rest
+  | Skips_odd
+  | Puts_two
+  | Starts_with_one
+  | Ends_with_its_own  (** A fold that knows what it builds and adds to it. *)
+  | Item_named_as_outer
+  | Inner_named_as_outer
+  | Rest_shadowed
+[@@deriving enumerate]
+
+let law_any_fold_shows_what_it_builds =
+  let gen =
+    Gen.triple (Gen.oneof_list all_of_fold_step) (Gen.list_size (Gen.int_range 0 5) (Gen.int_range 0 9)) (Gen.int_range 1 3)
   in
+  let program (step, items, clicks) =
+    let item, body =
+      match step with
+      | Counts_the_rest -> ("item", "line (item + given + 100 * List.length rest) :: rest")
+      | Skips_odd -> ("item", "if modBy 2 item == 1 then rest else line (item + given) :: rest")
+      | Puts_two -> ("item", "line (item + given) :: line item :: rest")
+      | Starts_with_one | Ends_with_its_own -> ("item", "line (item + given) :: rest")
+      | Item_named_as_outer -> ("outer", "line (outer * 10 + given) :: rest")
+      | Inner_named_as_outer -> ("item", "line (List.sum (List.map (\\outer -> outer * 10 + given) [ item, 1 ])) :: rest")
+      | Rest_shadowed -> ("item", "(case rest of\n        [] -> line (item + given)\n        _ -> line item) :: rest")
+    in
+    let fold, start =
+      match step with
+      | Starts_with_one -> ("List.foldr", "[ line 77 ]")
+      | Ends_with_its_own -> ("sealed", "[]")
+      | Counts_the_rest | Skips_odd | Puts_two | Item_named_as_outer | Inner_named_as_outer | Rest_shadowed -> ("List.foldr", "[]")
+    in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+
+
+type Msg
+    = Bump
+
+
+line : Int -> Html Msg
+line number =
+    li [] [ text (String.fromInt number) ]
+
+
+sealed : (Int -> List (Html Msg) -> List (Html Msg)) -> List (Html Msg) -> List Int -> List (Html Msg)
+sealed step start items =
+    List.foldr step start items ++ [ line 88 ]
+
+
+putRow : Int -> Int -> List (Html Msg) -> List (Html Msg)
+putRow given %s rest =
+    %s
+
+
+view : Int -> Html Msg
+view outer =
+    div [] [ div [] [ %s ], ul [] (%s (putRow outer) %s [ %s ]) ]
+
+
+main : Program () Int Msg
+main =
+    Browser.sandbox { init = 1, update = \Bump model -> model + 1, view = view }
+|}
+      item body
+      (String.concat ", " (List.init clicks (fun _ -> "button [ onClick Bump ] []")))
+      fold start
+      (String.concat ", " (List.map string_of_int items))
+  in
+  Test.make ~name:"a fold over rows shows what it builds, whatever its step does" ~count:120 ~print:program gen
+    (fun ((step, items, clicks) as scenario) ->
+      let shown given =
+        let put item rest =
+          match step with
+          | Counts_the_rest -> (item + given + (100 * List.length rest)) :: rest
+          | Skips_odd -> if item mod 2 = 1 then rest else (item + given) :: rest
+          | Puts_two -> (item + given) :: item :: rest
+          | Starts_with_one | Ends_with_its_own -> (item + given) :: rest
+          | Item_named_as_outer -> ((item * 10) + given) :: rest
+          | Inner_named_as_outer -> ((item * 10) + given + 10 + given) :: rest
+          | Rest_shadowed -> (if List.is_empty rest then item + given else item) :: rest
+        in
+        let start =
+          match step with
+          | Starts_with_one -> [ 77 ]
+          | Ends_with_its_own -> [ 88 ]
+          | Counts_the_rest | Skips_odd | Puts_two | Item_named_as_outer | Inner_named_as_outer | Rest_shadowed -> []
+        in
+        String.concat " " ("rows" :: List.map string_of_int (List.fold_right put items start))
+      in
+      let wanted = String.concat "\n" (List.init (clicks + 1) (fun at -> shown (at + 1))) in
+      let look = {|["rows", ...found(host, "ul").childNodes.map((row) => row.childNodes.map(({ text }) => text).join(""))].join(" ")|} in
+      let actual = Dartea_test_delivery.printed_by ~program:(program scenario) ~stub:(Sample.runs_of ~look) in
+      if String.equal wanted actual then true
+      else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
+
+type place = Child | Children | Attribute | Attributes [@@deriving enumerate]
+
+let law_work_in_a_constant_is_done_once =
+  let gen = Gen.triple (Gen.oneof_list all_of_place) (Gen.int_range 1 5) (Gen.int_range 1 4) in
+  let program (place, rows, clicks) =
+    let typ, made, attributes, children =
+      match place with
+      | Child -> ("Html Msg", {|text (Debug.log "run" "ab")|}, "[]", "[ made, text (String.fromInt row) ]")
+      | Children -> ("List (Html Msg)", {|[ text (Debug.log "run" "ab") ]|}, "[ title (String.fromInt row) ]", "made")
+      | Attribute -> ("Attribute Msg", {|title (Debug.log "run" "ab")|}, "[ made ]", "[ text (String.fromInt row) ]")
+      | Attributes -> ("List (Attribute Msg)", {|[ title (Debug.log "run" "ab") ]|}, "made", "[ text (String.fromInt row) ]")
+    in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Browser
+import Html exposing (Attribute, Html, button, div, li, text, ul)
+import Html.Attributes exposing (title)
+import Html.Events exposing (onClick)
+
+
+type Msg
+    = Bump
+
+
+made : %s
+made =
+    %s
+
+
+viewRow : Int -> Html Msg
+viewRow row =
+    li %s %s
+
+
+view : Int -> Html Msg
+view model =
+    div [] [ div [] [ %s ], ul [] (List.map viewRow (List.range model (model + %d))) ]
+
+
+main : Program () Int Msg
+main =
+    Browser.sandbox { init = 1, update = \Bump model -> model + 1, view = view }
+|}
+      typ made attributes children
+      (String.concat ", " (List.init clicks (fun _ -> "button [ onClick Bump ] []")))
+      (rows - 1)
+  in
+  Test.make ~name:"work in a constant is done once, however many rows show it" ~count:30 ~print:program gen
+    (fun ((_, rows, clicks) as scenario) ->
+      let line runs = Printf.sprintf "%d %d" runs rows in
+      let wanted = String.concat "\n" (line 1 :: List.init clicks (fun _ -> line 0)) in
+      let look = {|runs + " " + found(host, "ul").childNodes.length|} in
+      let actual = Dartea_test_delivery.printed_by ~program:(program scenario) ~stub:(Sample.runs_of ~look) in
+      if String.equal wanted actual then true
+      else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
+
+let law_a_wrapper_leaves_no_trace =
+  let emitted scenario = Dartea_test_block_laws.emitted (program scenario) in
   Test.make ~name:"ids of an own type give the very JavaScript that plain numbers give" ~count:60 ~print:program gen_scenario
     (fun scenario ->
       let named_alike = Str.global_replace (Str.regexp "\\$Maybe\\$Id") "$Maybe$Int" in
@@ -628,4 +858,138 @@ let law_a_wrapper_leaves_no_trace =
         let differ = List.filter (fun line -> not (List.mem line (lines plain))) (lines wrapped) in
         Test.fail_reportf "only with an own type:\n%s" (String.concat "\n" differ))
 
-let suite = QCheck_ounit.to_ounit2_test_list [ law_rows_follow_every_message; law_a_wrapper_leaves_no_trace; law_a_row_runs_only_for_a_new_item ]
+(** How a list that the rows come from is made. *)
+type source = As_it_is | Small_ones | Gathered of fold [@@deriving enumerate]
+
+let law_a_selection_touches_two_rows =
+  let gen =
+    Gen.triple (Gen.oneof_list all_of_source) (Gen.int_range 1 12)
+      (Gen.list_size (Gen.int_range 1 8) (Gen.int_range 0 14))
+  in
+  let program (source, count, clicks) =
+    let rows =
+      match source with
+      | As_it_is -> "List.map (viewRow model.selected) model.rows"
+      | Small_ones -> "List.map (viewRow model.selected) (List.filter small model.rows)"
+      | Gathered fold ->
+          let name, made =
+            match fold with
+            | List_right -> ("List.foldr", "model.rows")
+            | List_left -> ("List.foldl", "model.rows")
+            | Array_right -> ("Array.foldr", "model.array")
+            | Array_left -> ("Array.foldl", "model.array")
+            | Own_right -> ("foldChain", "(List.foldr Link End model.rows)")
+          in
+          Printf.sprintf "%s (putRow model.selected) [] %s" name made
+    in
+    Printf.sprintf
+      {|module Main exposing (main)
+
+import Array exposing (Array)
+import Browser
+import Html exposing (Html, button, div, li, ol, text, ul)
+import Html.Events exposing (onClick)
+
+
+type alias Model =
+    { selected : Int, rows : List Int, array : Array Int, more : List Int }
+
+
+type Msg
+    = Select Int
+
+
+type Chain a
+    = End
+    | Link a (Chain a)
+
+
+foldChain : (a -> b -> b) -> b -> Chain a -> b
+foldChain step start items =
+    case items of
+        End ->
+            start
+
+        Link item rest ->
+            step item (foldChain step start rest)
+
+
+small : Int -> Bool
+small row =
+    let
+        _ =
+            Debug.log "kept" ()
+    in
+    modBy 3 row /= 0
+
+
+viewRow : Int -> Int -> Html Msg
+viewRow selected row =
+    let
+        _ =
+            Debug.log "run" ()
+    in
+    li [] [ text (if selected == row then "on" else "off") ]
+
+
+putRow : Int -> Int -> List (Html Msg) -> List (Html Msg)
+putRow selected row rest =
+    viewRow selected row :: rest
+
+
+view : Model -> Html Msg
+view model =
+    div [] [ div [] [ %s ], ul [] (%s), ol [] (List.foldr (putRow model.selected) [] model.more) ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox
+        { init = { selected = 0, rows = List.range 1 %d, array = Array.fromList (List.range 1 %d), more = List.range 1 %d }
+        , update = \(Select id) model -> { model | selected = id }
+        , view = view
+        }
+|}
+      (String.concat ", " (List.map (Printf.sprintf "button [ onClick (Select %d) ] []") clicks))
+      rows count count count
+  in
+  Test.make ~name:"a selection runs the two rows it concerns and never makes the list again" ~count:60 ~print:program gen
+    (fun ((source, count, clicks) as scenario) ->
+      let everything = List.init count succ in
+      let shown, sifted =
+        match source with
+        | As_it_is | Gathered (List_right | Array_right | Own_right) -> (everything, 0)
+        | Gathered (List_left | Array_left) -> (List.rev everything, 0)
+        | Small_ones -> (List.filter (fun row -> row mod 3 <> 0) everything, count)
+      in
+      let line runs selected =
+        string_of_int runs ^ " "
+        ^ String.concat "" (List.map (fun row -> Printf.sprintf "<li>%s</li>" (if row = selected then "on" else "off")) shown)
+      in
+      let _, lines =
+        List.fold_left
+          (fun (held, lines) selected ->
+            let touched = List.filter (fun row -> row = held || row = selected) (shown @ everything) in
+            let runs = if held = selected then 0 else List.length touched in
+            (selected, line runs selected :: lines))
+          (0, [ line (sifted + List.length shown + count) 0 ])
+          clicks
+      in
+      let wanted = String.concat "\n" (List.rev lines) in
+      let look =
+        {|runs + " " + found(host, "ul").childNodes.map((row) => "<li>" + row.childNodes.map(({ text }) => text).join("") + "</li>").join("")|}
+      in
+      let actual = Dartea_test_delivery.printed_by ~program:(program scenario) ~stub:(Sample.runs_of ~look) in
+      if String.equal wanted actual then true
+      else Test.fail_reportf "expected:\n%s\nbut got:\n%s" wanted actual)
+
+let suite =
+  QCheck_ounit.to_ounit2_test_list
+    [
+      law_a_selection_touches_two_rows;
+      law_any_fold_shows_what_it_builds;
+      law_work_in_a_constant_is_done_once;
+      law_rows_follow_every_message;
+      law_a_wrapper_leaves_no_trace;
+      law_a_row_runs_only_for_a_new_item;
+    ]

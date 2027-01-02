@@ -19,6 +19,13 @@ let arity (value : value) =
   let (Typed.Type.Scheme (_, ty)) = value.scheme in
   Typed.Type.arrows ty
 
+let types interface =
+  List.map
+    (fun (value : value) ->
+      let (Typed.Type.Scheme (_, ty)) = value.scheme in
+      (value.name, ty))
+    interface.values
+
 let qualify ~module_name ~declared_types name =
   match name with
   | Data.Name.Local text when Exports.Names.mem text declared_types ->
